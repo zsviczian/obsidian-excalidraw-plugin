@@ -129,7 +129,9 @@ export function getFontMetrics(fontData: ArrayBuffer): FontMetrics | null {
   const descender = view.getInt16(
     tables.hhea.offset + HHEA_DESCENDER_POSITION,
   );
-  if (unitsPerEm === 0) {
+  // A browser can render the glyphs of a font whose hhea metrics collapse.
+  // Let the caller use its fallback metrics instead of making canvas text zero-height.
+  if (unitsPerEm === 0 || ascender <= descender) {
     return null;
   }
 

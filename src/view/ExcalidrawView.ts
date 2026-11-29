@@ -6452,68 +6452,122 @@ export default class ExcalidrawView
     //I let Excalidraw handle the paste first, e.g. to split text by lines
     //Only process text if it includes links or embeds that need to be parsed
     if (
-      data &&
-      data.text &&
-      data.text.match(/(\[\[[^\]]*]])|(\[[^\]]*]\([^)]*\))/gm)
+      data?.text &&
+      !data.elements &&
+      !files?.length &&
+      /\[\[[^\]]*]]|\[[^\]]*]\([^)]*\)/.test(data.text)
     ) {
-      const prevElements = api
-        .getSceneElements()
-        .filter((el) => el.type === "text")
-        .map((el) => el.id);
+      const previousIds = new Set(api.getSceneElements().map(({ id }) => id));
+      const normalizedText = data.text
+        .replace(/\r\n?/g, "\n")
+        .replace(/\t/g, "        ")
+        .trim();
+      const pastedSources = new Set([
+        normalizedText,
+        ...normalizedText.split("\n").map((line) => line.trim()),
+      ]);
+      const file = this.file;
+      const drawingData = this.excalidrawData;
+      const isCurrent = () =>
+        this.file === file &&
+        this.excalidrawAPI === api &&
+        this.excalidrawData === drawingData &&
+        !this.isClosingOrMigrating();
 
+      // The fork inserts and lays out the text after onPaste returns.
       window.setTimeout(() => {
         void (async () => {
-          const sceneElements =
-            api.getSceneElementsIncludingDeleted() as Mutable<ExcalidrawElement>[];
-          const newElements = sceneElements.filter(
-            (el) =>
-              el.type === "text" &&
-              !el.isDeleted &&
-              !prevElements.includes(el.id),
-          ) as ExcalidrawTextElement[];
+          if (!isCurrent()) {
+            return;
+          }
+          const newElements = api.getSceneElements()
+            .filter((el) => el.type === "text")
+            .filter((el) => !previousIds.has(el.id) && pastedSources.has(el.rawText || el.originalText));
 
           //collect would-be image elements and their corresponding files and links
           const imageElementsMap = new Map<
             ExcalidrawTextElement,
             [string, TFile]
           >();
-          let element: ExcalidrawTextElement;
-          const callback = (link: string, file: TFile) => {
-            imageElementsMap.set(element, [link, file]);
-          };
-          newElements.forEach((el: ExcalidrawTextElement) => {
-            element = el;
-            isTextImageTransclusion(el.originalText, this, callback);
-          });
+          for (const el of newElements) {
+            isTextImageTransclusion(el.originalText, this, (link, file) =>
+              imageElementsMap.set(el, [link, file]),
+            );
+          }
 
-          //if there are no image elements, save and return
-          //Save will ensure links and embeds are parsed
-          if (imageElementsMap.size === 0) {
-            await this.save(false); //saving because there still may be text transclusions
+          const textElements = newElements.filter((el) => !imageElementsMap.has(el));
+          const textEntries: typeof drawingData.textElements = new Map();
+          const parsed = new Map(await Promise.all(textElements.map(async (el) => {
+            const result = await drawingData.addTextElement(
+              el.id, el.text, el.rawText || el.originalText, textEntries,
+            );
+            return [el.id, result] as const;
+          })));
+          if (!isCurrent()) {
             return;
           }
-
-          //if there are image elements
-          //first delete corresponding "old" text elements
-          for (const [el] of imageElementsMap) {
-            const clone = cloneElement(el);
-            clone.isDeleted = true;
-            this.excalidrawData.deleteTextElement(clone.id);
-            sceneElements[sceneElements.indexOf(el)] = clone;
+          const originals = new Map(newElements.map(el => [el.id, el]));
+          const sceneElements = api.getSceneElementsIncludingDeleted();
+          const elementsMap = arrayToMap(sceneElements) as ElementsMap;
+          const updates = new Map<string, ExcalidrawTextElement>();
+          for (const el of sceneElements) {
+            if (el.type !== "text" || el.isDeleted || el !== originals.get(el.id)) {
+              continue;
+            }
+            const result = parsed.get(el.id);
+            if (result) {
+              const entry = textEntries.get(el.id);
+              drawingData.textElements.set(el.id, entry);
+              const originalText = this.textMode === TextMode.parsed
+                ? result.parseResult
+                : entry.raw;
+              const replacement = cloneElement(el) as Mutable<ExcalidrawTextElement>;
+              const dimensions = refreshTextDimensions(
+                el, getContainerElement(el, elementsMap), elementsMap, originalText,
+              );
+              Object.assign(replacement, dimensions, {
+                originalText,
+                rawText: entry.raw,
+                hasTextLink: entry.hasTextLink,
+                link: this.plugin.settings.syncElementLinkWithText ? result.link : el.link,
+              });
+              updates.set(el.id, replacement);
+            } else if (imageElementsMap.has(el)) {
+              drawingData.deleteTextElement(el.id);
+              const replacement = cloneElement(el) as Mutable<ExcalidrawTextElement>;
+              replacement.isDeleted = true;
+              updates.set(el.id, replacement);
+            }
+          }
+          if (updates.size === 0) {
+            return;
           }
           this.updateScene({
-            elements: sceneElements,
+            elements: sceneElements.map(el => updates.get(el.id) ?? el),
             captureUpdate: CaptureUpdateAction.NEVER,
           });
+          this.setDirty();
+
+          if (imageElementsMap.size === 0) {
+            await this.save(true);
+            return;
+          }
 
           //then insert images and embeds
           //shift text elements down to make space for images and embeds
           const ea: ExcalidrawAutomate = getEA(this);
           let offset = 0;
           for (const el of newElements) {
+            if (!isCurrent()) {
+              break;
+            }
+            if (!updates.has(el.id)) {
+              continue;
+            }
             const topleft = { x: el.x, y: el.y + offset };
-            if (imageElementsMap.has(el)) {
-              const [link, file] = imageElementsMap.get(el);
+            const destination = imageElementsMap.get(el);
+            if (destination) {
+              const [link, file] = destination;
               if (IMAGE_TYPES.contains(file.extension)) {
                 const id = await insertImageToView(
                   ea,
@@ -6538,16 +6592,26 @@ export default class ExcalidrawView
                 const modal = new UniversalInsertFileModal(this.plugin, this);
                 modal.open(file, topleft);
               }
-            } else if (offset !== 0) {
-              ea.copyViewElementsToEAforEditing([el]);
-              ea.getElement(el.id).y = topleft.y;
+            } else {
+              const updated = updates.get(el.id);
+              if (offset !== 0) {
+                ea.copyViewElementsToEAforEditing([updated]);
+                ea.getElement(el.id).y = topleft.y;
+              }
+              offset += updated.height - el.height;
             }
           }
-          await ea.addElementsToView(false, true);
-          ea.selectElementsInView(newElements.map((el) => el.id));
+          if (isCurrent()) {
+            await ea.addElementsToView(false, true);
+            if (isCurrent()) {
+              ea.selectElementsInView(newElements.map((el) => el.id));
+            }
+          }
           ea.destroy();
-        })();
-      }, 200); //parse transclusion and links after paste
+        })().catch((error: unknown) => {
+          errorlog({ where: "ExcalidrawView.onPaste", error });
+        });
+      });
     }
     return true;
   }

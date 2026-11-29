@@ -182,6 +182,7 @@ class MarkdownImageEditorController {
   private renderTimer: number | null = null;
   private renderGeneration = 0;
   private closed = false;
+  private closePromise: Promise<void> | null = null;
   private editorChangeRef: EventRef | null = null;
   private selectionGeneration = 0;
   private initializing = false;
@@ -251,6 +252,36 @@ class MarkdownImageEditorController {
         title: t("MARKDOWN_IMAGE_TITLE"),
       });
       this.tab.onClose = () => void this.close();
+      const tab = this.tab;
+      const mainDocument = this.app.workspace.containerEl.ownerDocument;
+      tab.containerEl.addEventListener(
+        "keydown",
+        (event) => {
+          if (
+            event.key.toLowerCase() !== "w" ||
+            !(DEVICE.isMacOS ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) ||
+            event.altKey ||
+            event.shiftKey ||
+            tab.containerEl.ownerDocument === mainDocument
+          ) {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          if (!this.closed) {
+            const popoutDocument = tab.containerEl.ownerDocument;
+            void this.dispose().then(() => {
+              if (
+                sidepanel.leaf.view === sidepanel &&
+                sidepanel.containerEl.ownerDocument === popoutDocument
+              ) {
+                sidepanel.leaf.detach();
+              }
+            });
+          }
+        },
+        { capture: true },
+      );
       this.tab.onFocus = (view) => void this.handleSidepanelFocus(view);
       this.tab.onWindowMigrated = () => void this.rebuildEditor();
       this.tab.onExcalidrawViewClosed = () => void this.invalidateOwner(false);
@@ -2356,10 +2387,11 @@ class MarkdownImageEditorController {
    * previously this flushed into excalidrawData via a fire-and-forget call with no forced save,
    * so data could sit unsaved indefinitely, which is especially risky on mobile.
    */
-  private async close(): Promise<void> {
-    if (this.closed) {
-      return;
-    }
+  private close(): Promise<void> {
+    return (this.closePromise ??= this.finishClosing());
+  }
+
+  private async finishClosing(): Promise<void> {
     const canClearOwnerEditing = this.isOwnerIdentityValid();
     this.closed = true;
     this.sidepanelRevealComplete = false;
@@ -2403,8 +2435,9 @@ class MarkdownImageEditorController {
   }
 
   public async dispose(): Promise<void> {
-    this.tab?.close();
+    const tab = this.tab;
     await this.close();
+    tab?.close();
   }
 }
 

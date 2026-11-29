@@ -1047,7 +1047,15 @@
             "native:embed-regressions:main:padding",
             "native:embed-regressions:popout:relative",
             "native:embed-regressions:popout:detached",
-            "native:embed-regressions:popout:padding"
+            "native:embed-regressions:popout:padding",
+            "native:embed-regressions:main:arrow-area",
+            "native:embed-regressions:popout:arrow-area",
+            "native:embed-regressions:main:markdown-height",
+            "native:embed-regressions:popout:markdown-height",
+            "native:embed-regressions:main:markdown-paste",
+            "native:embed-regressions:popout:markdown-paste",
+            "native:embed-regressions:main:local-font",
+            "native:embed-regressions:popout:local-font"
           ]
         },
         {
