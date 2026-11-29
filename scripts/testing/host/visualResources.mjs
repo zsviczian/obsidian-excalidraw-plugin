@@ -193,16 +193,43 @@ async function exercise(c, drawingPath, library) {
     const showMenu = controller.show;
     controller.show = function(menu, ...args) { return showMenu.call(this, menu.setUseNativeMenu(false), ...args); };
     c.defer(() => { controller.show = showMenu; });
-    const trigger = view.containerEl.querySelector(".excalidraw-visual-resources-trigger");
+    const findTrigger = root => [...root.querySelectorAll(".ToolIcon")]
+      .find(action => action.getAttribute("aria-label") === plugin.getLabel("VR_TITLE"));
+    const trigger = findTrigger(view.containerEl);
     check(trigger, "Canvas toolbar is missing the Visual Resources action");
     const adjacent = trigger.previousElementSibling;
     check(win.getComputedStyle(trigger).backgroundColor === win.getComputedStyle(adjacent).backgroundColor,
       "The shapes button paints different button chrome from Insert Any File");
     check(trigger.getBoundingClientRect().height === adjacent.getBoundingClientRect().height,
       "The shapes button uses different toolbar sizing");
-    trigger.click();
-    await c.waitFor(() => !controller.script, "canvas action opens general resources");
     const query = panel.querySelector("input[type=search]");
+    const tab = controller.tab;
+    const mobileToolbar = view.containerEl.querySelector(".excalidraw").createDiv("App-toolbar-content");
+    const reactDOM = view.packages.reactDOM;
+    const mobileRoot = reactDOM.createRoot(mobileToolbar);
+    try {
+      reactDOM.flushSync(() => mobileRoot.render(view.renderTopRightUI(true, api.getAppState())));
+      const mobileTrigger = findTrigger(mobileToolbar);
+      check(mobileTrigger, "Mobile toolbar is missing Visual Resources");
+      const background = win.getComputedStyle(mobileTrigger).backgroundColor;
+      const neighborBackground = win.getComputedStyle(mobileTrigger.previousElementSibling).backgroundColor;
+      c.observations.mobileToolbar = { background, neighborBackground };
+      check(background === neighborBackground && background !== "rgba(0, 0, 0, 0)",
+        `Mobile Visual Resources background differs from Insert Any File: ${background} vs ${neighborBackground}`);
+      mobileTrigger.click();
+      await c.waitFor(() => controller.tab === tab && doc.activeElement === query, "mobile action shows Visual Resources");
+    } finally {
+      mobileRoot.unmount();
+      mobileToolbar.remove();
+    }
+    trigger.focus();
+    check(doc.activeElement === trigger && !trigger.hasAttribute("aria-pressed"),
+      "Visual Resources is not a keyboard-focusable action");
+    trigger.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await c.waitFor(() => doc.activeElement === query, "keyboard action focuses Visual Resources");
+    trigger.click();
+    await c.waitFor(() => controller.tab === tab && doc.activeElement === query,
+      "repeated canvas activation keeps Visual Resources open");
     const toolbarButton = key => [...panel.querySelectorAll(".excalidraw-resource-search-tools button")]
       .find(button => button.getAttribute("aria-label") === plugin.getLabel(key));
     const filter = toolbarButton("VR_FILTER");

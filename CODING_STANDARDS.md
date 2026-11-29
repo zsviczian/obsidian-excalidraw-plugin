@@ -69,6 +69,7 @@ Follow Obsidian's **Developer Policies** and **Plugin Guidelines**. In particula
 ## DOM Styling And Visibility
 
 - Prefer Obsidian's established classes such as `mod-warning` before adding plugin-specific CSS. Consult the Obsidian CSS variables and component conventions when styling settings or dialogs.
+- When adding an action to an existing toolbar or menu, reuse the component or renderer used by its neighbors, including its styling, interaction states, and keyboard behavior. Add a variant or CSS override only when a concrete requirement needs one. Compare the new action with its neighbors at rest and in the affected desktop or mobile interactions.
 - Never use `document.createElement()`, `Document.createElement()`, or `Document.createDocumentFragment()`. Prefer Obsidian's `createEl()`, `createDiv()`, `createSpan()`, `createSvg()`, and `createFragment()` helpers, following these established patterns:
   - Create detached typed rendering elements whose owning document is irrelevant through a fragment, for example `const canvas = createFragment().createEl("canvas")` or `const image = createFragment().createEl("img")`.
   - Before creating a temporary wrapper solely for serialization, check whether the consumer accepts a `DocumentFragment` or DOM node directly. For example, `htmlToMarkdown()` accepts a fragment; clone and transform that detached tree before passing it to the consumer. Do not substitute `XMLSerializer` without verifying that its XML serialization is equivalent to the required HTML representation.

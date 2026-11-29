@@ -2921,17 +2921,6 @@ button.excalidraw-font-picker {
   height: 100%;
 }
 
-.excalidraw button.excalidraw-visual-resources-trigger.ToolIcon {
-  background: transparent;
-  box-shadow: none;
-  height: auto;
-  padding: 0;
-}
-
-.excalidraw button.excalidraw-visual-resources-trigger.ToolIcon:focus-visible {
-  outline: 2px solid var(--focus-highlight-color);
-}
-
 .excalidraw-resource-toolbar,
 .excalidraw-framework-actions {
   display: flex;
