@@ -124,7 +124,7 @@ function fixture({ recognizeImages = true } = {}) {
     "../../shared/EmbeddedFileLoader": { EmbeddedFilesLoader: class { constructor() { this.terminate = false; loaders.push(this); } } },
     "../../types/utilTypes": { PreviewImageType: { PNG: "PNG", SVGIMG: "SVGIMG", SVG: "SVG" } },
     "../../utils/typechecks": { isInstanceOfHTMLElement: el => el instanceof Element, isInstanceOfHTMLImageElement: el => recognizeImages && el.tag === "img" },
-    "../../utils/obsidianUtils": { getSafeFrontmatter: fm => fm ?? {}, getParentOfClass: (el, cls) => el.parentElement?.closest(`.${cls}`) ?? null },
+    "../../utils/obsidianUtils": { getSafeFrontmatter: fm => fm ?? {}, isObsidianThemeDark: () => false, getParentOfClass: (el, cls) => el.parentElement?.closest(`.${cls}`) ?? null },
     "src/utils/htmlUtils": { setElementDisplay: (el, display) => { if (display === "none") el.addClass("excalidraw-display-none"); else el.removeClass("excalidraw-display-none"); } },
     "src/utils/styleUtils": { setStyle: (el, properties) => Object.assign(el.style, properties) },
     "../../utils/utils": {
@@ -148,6 +148,13 @@ function fixture({ recognizeImages = true } = {}) {
   const dimensions = compile(readFileSync(resolve(root, "src/core/editor/embedDimensions.ts"), "utf8"), () => ({}));
   const child = compile(readFileSync(resolve(root, "src/core/managers/MarkdownEmbedRenderChild.ts"), "utf8"), name => mocks[name]);
   Object.assign(mocks["../../utils/utils"], compile(readFileSync(resolve(root, "src/utils/embeddedFilenameParts.ts"), "utf8"), () => ({})));
+  const optionDependencies = {
+    "src/core/editor/embedDimensions": dimensions,
+    "./embeddedFilenameParts": mocks["../../utils/utils"],
+    "./obsidianUtils": mocks["../../utils/obsidianUtils"],
+    "./utils": mocks["../../utils/utils"],
+  };
+  mocks["src/utils/drawingEmbedOptions"] = compile(readFileSync(resolve(root, "src/utils/drawingEmbedOptions.ts"), "utf8"), name => optionDependencies[name]);
   let source = readFileSync(resolve(root, "src/core/managers/MarkdownPostProcessor.ts"), "utf8");
   // Stub only image generation. Routing, cleanup, queueing and lifecycle are production code.
   const tree = ts.createSourceFile("processor.ts", source, ts.ScriptTarget.Latest, true);
@@ -171,6 +178,14 @@ function fixture({ recognizeImages = true } = {}) {
   const settle = async (name = "result", request = requests.at(-1)) => { const result = image(name); request.resolve(result); await Promise.resolve(); return result; };
   return { processor, plugin, container, ctx, el, children, render, jobs, requests, errors, released, observers, timers, intervals, loaders, frontmatters, flushTimers, start, settle, image, Element, rasters, controls, controlInstances, cacheReady: value => cacheReady = value,
     files, sourceFile, targetFile, actions,
+    compileDrawingExport: (loader, renderer) => compile(readFileSync(resolve(root, "src/utils/drawingEmbedExport.ts"), "utf8"), name => ({
+      ...optionDependencies,
+      "src/shared/EmbeddedFileLoader": { EmbeddedFilesLoader: loader },
+      "src/types/utilTypes": mocks["../../types/utilTypes"],
+      "./drawingEmbedOptions": mocks["src/utils/drawingEmbedOptions"],
+      "./excalidrawAutomateUtils": renderer,
+      "./utils": { getExportPadding: () => 0 },
+    })[name]),
     unloadPlugin: () => { plugin._loaded = false; for (const callback of pluginCleanups.splice(0)) callback(); } };
 }
 
@@ -582,4 +597,55 @@ test("synchronous embed ownership preserves native text and hybrid Markdown", as
     while (f.jobs.length) { const job = f.start(); await f.settle(); await job; }
     await rendered;
   }
+});
+
+
+test("EA Markdown drawing export scopes asset approval, link mapping, cancellation and cleanup to a call", async () => {
+  const f = fixture();
+  f.targetFile.stat = { mtime: 1, size: 100 };
+  const owner = { importNode: svg => ({ ...svg, ownerDocument: owner }) };
+  const loaders = [];
+  class Loader {
+    constructor() { loaders.push(this); }
+    emptyPDFDocsMap() { this.released = true; }
+  }
+  const input = {
+    file: f.targetFile,
+    getFile: id => id === "permitted" ? { file: f.files.get("image.png"), linkParts: { original: "image.png" } } : null,
+    scene: { elements: [
+      { type: "image", fileId: "permitted" },
+      { type: "image", fileId: "permitted" },
+      { type: "image", fileId: "excluded" },
+      { type: "image", fileId: "deleted", isDeleted: true },
+    ] },
+  };
+  let exported;
+  const { renderMarkdownDrawingEmbed } = f.compileDrawingExport(Loader, {
+    createSVG: async (...args) => {
+      const scope = args.at(-1);
+      const assets = await scope.loadAssets(input, new Set(["permitted", "deleted"]));
+      exported = { assets, link: scope.mapLink?.("[[private]]", scope.file) };
+      return { ownerDocument: {} };
+    },
+  });
+  const options = { sourcePath: f.sourceFile.path, format: "svg" };
+  const calls = [], asset = { dataURL: "data:image/png;base64,AA==", mimeType: "image/png", size: { width: 1, height: 1 } };
+  const result = await renderMarkdownDrawingEmbed(f.plugin, "![[./target.excalidraw.md|180]]", {
+    ...options, resolveAsset: ref => { calls.push(ref); return asset; }, mapLink: () => null,
+  }, owner);
+  assert.equal(result.svg.ownerDocument, owner);
+  assert.equal(result.width, "180");
+  assert.equal(exported.assets.length, 1);
+  assert.equal(exported.assets[0].dataURL, asset.dataURL);
+  assert.equal(exported.link, null);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].file, f.files.get("image.png"));
+  assert.equal(calls[0].link, "image.png");
+  assert.ok(loaders[0].terminate && loaders[0].released);
+
+  const signal = new AbortController();
+  await assert.rejects(renderMarkdownDrawingEmbed(f.plugin, f.targetFile.path, {
+    ...options, signal: signal.signal, resolveAsset: async () => { signal.abort(); return asset; },
+  }, owner), { name: "AbortError" });
+  assert.ok(loaders[1].terminate && loaders[1].released);
 });

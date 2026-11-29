@@ -114,6 +114,7 @@ async function fixture() {
   };
   const mocks = {
     "../../utils/ownedPNGImage": ownedPNG,
+    "src/utils/drawingEmbedOptions": { getDrawingEmbedScale: () => 1, isDrawingImageReference: () => false },
     "../../shared/ImageCache": { getImageCache: () => cache },
     "../../types/utilTypes": { PreviewImageType: { PNG: "PNG" } },
     "../../utils/utils": {

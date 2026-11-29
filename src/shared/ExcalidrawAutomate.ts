@@ -179,6 +179,8 @@ import {
   ViewPNGExportOptions,
   ViewSVGExportOptions,
 } from "src/types/excalidrawAutomateTypes";
+import type { DrawingEmbedExportOptions, DrawingEmbedExportResult } from "src/types/drawingEmbedExportTypes";
+import { renderMarkdownDrawingEmbed } from "src/utils/drawingEmbedExport";
 import {
   _measureText,
   cloneElement,
@@ -2003,6 +2005,22 @@ export class ExcalidrawAutomate {
       width: (prepared.exportArea.width + prepared.padding * 2) * scale,
       height: (prepared.exportArea.height + prepared.padding * 2) * scale,
     });
+  }
+
+  /**
+   * Render a saved drawing as referenced by Markdown, including its effective display dimensions.
+   * Accepts a wiki embed, a Markdown image, or bare link text. Returns a Markdown target
+   * when the embed selects the note side, or null when it does not resolve to a drawing
+   * or cannot be rendered. PNG density is independent of the returned display dimensions.
+   * A supplied asset resolver replaces native scene image loading for this call. Native
+   * drawing text and transclusions still use their normal rendering rules.
+   */
+  async renderMarkdownDrawingEmbed(
+    linkText: string,
+    options: DrawingEmbedExportOptions,
+  ): Promise<DrawingEmbedExportResult | null> {
+    return renderMarkdownDrawingEmbed(this.plugin, linkText, options,
+      options.document ?? this.targetView?.ownerDocument ?? document);
   }
 
   /**

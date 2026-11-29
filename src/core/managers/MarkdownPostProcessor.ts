@@ -1,8 +1,15 @@
 import { DrawingEmbedControls } from "./DrawingEmbedControls";
 import { getDrawingEmbedActions, setDrawingEmbedActions } from "./drawingEmbedActions";
 import { getDrawingEmbedOpenTooltip, openDrawingEmbed } from "./openDrawingEmbed";
-import { parseEmbedAlias } from "../editor/embedDimensions";
 import { withAreaPadding } from "../editor/embedPadding";
+import {
+  drawingEmbedShowsMarkdown,
+  getDrawingEmbedAppearance,
+  getDrawingEmbedDisplay,
+  getDrawingEmbedScale,
+  isDrawingImageReference as isExplicitImageEmbed,
+  resolveDrawingEmbedTarget,
+} from "src/utils/drawingEmbedOptions";
 import {
   App,
   MarkdownPostProcessorContext,
@@ -24,18 +31,12 @@ import type ExcalidrawPlugin from "../main";
 import { getIMGFilename } from "../../utils/fileUtils";
 import {
   getEmbeddedFilenameParts,
-  getExportTheme,
   getQuickImagePreview,
   getExportPadding,
-  getWithBackground,
-  hasExportTheme,
   convertSVGStringToElement,
-  isImagePartRef,
-  isMaskFile,
 } from "../../utils/utils";
 import {
   getParentOfClass,
-  isObsidianThemeDark,
   getFileCSSClasses,
   getSafeFrontmatter,
   type ValidFrontmatter,
@@ -93,24 +94,8 @@ const getDrawingFrames = (file: TFile): Promise<DrawingFrameChoice[]> => {
   return frames;
 };
 
-const getDefaultWidth = (plugin: ExcalidrawPlugin): string => {
-  const width = parseInt(plugin.settings.width);
-  if (isNaN(width) || width === 0 || width === null) {
-    if (getDefaultHeight(plugin) !== "") {
-      return "";
-    }
-    return "400";
-  }
-  return plugin.settings.width;
-};
-
-const getDefaultHeight = (plugin: ExcalidrawPlugin): string => {
-  const height = parseInt(plugin.settings.height);
-  if (isNaN(height) || height === 0 || height === null) {
-    return "";
-  }
-  return plugin.settings.height;
-};
+const getDefaultWidth = (plugin: ExcalidrawPlugin): string => getDrawingEmbedDisplay(plugin).width ?? "";
+const getDefaultHeight = (plugin: ExcalidrawPlugin): string => getDrawingEmbedDisplay(plugin).height ?? "";
 
 /**
  * Utility to aggressively halt background image decoding and free Blob memory
@@ -173,17 +158,7 @@ const _getPNG = async ({
   loader: EmbeddedFilesLoader;
   forceExport?: boolean;
 }): Promise<HTMLImageElement> => {
-  const width = parseInt(imgAttributes.fwidth);
-  const scale =
-    width >= 2400
-      ? 5
-      : width >= 1800
-        ? 4
-        : width >= 1200
-          ? 3
-          : width >= 600
-            ? 2
-            : 1;
+  const scale = getDrawingEmbedScale(imgAttributes.fwidth);
 
   const cacheKey = {
     ...filenameParts,
@@ -531,29 +506,7 @@ const getIMG = async (
     s.replaceAll(" ", "-"),
   );
 
-  const forceTheme = hasExportTheme(plugin, file)
-    ? getExportTheme(plugin, file, "light")
-    : undefined;
-
-  const exportSettings: ExportSettings = {
-    withBackground: getWithBackground(plugin, file),
-    withTheme: forceTheme ? true : plugin.settings.exportWithTheme,
-    isMask: isMaskFile(plugin, file),
-    drawingThumbnail: true,
-  };
-
-  const theme =
-    forceTheme ??
-    (plugin.settings.previewMatchObsidianTheme
-      ? isObsidianThemeDark()
-        ? "dark"
-        : "light"
-      : !plugin.settings.exportWithTheme
-        ? "light"
-        : undefined);
-  if (theme) {
-    exportSettings.withTheme = true;
-  }
+  const { settings: exportSettings, theme } = getDrawingEmbedAppearance(plugin, file);
   const loader = new EmbeddedFilesLoader(
     plugin,
     theme ? theme === "dark" : undefined,
@@ -884,19 +837,8 @@ const createImageDiv = async (
   return container;
 };
 
-const isExplicitImageEmbed = (src: string): boolean => {
-  const parts = getEmbeddedFilenameParts(src);
-  return isImagePartRef(parts) || (parts.hasBlockref && parts.blockref === "as-image");
-};
-
-const resolveEmbedTarget = (src: string, sourcePath: string): TFile | null => {
-  if (!src) return null;
-  const filename = src.split("#")[0];
-  if (filename) return metadataCache.getFirstLinkpathDest(filename, sourcePath);
-  // Only recognized image fragments may refer to the containing drawing.
-  // The active workspace file can be different in nested notes and popouts.
-  return isExplicitImageEmbed(src) ? vault.getFileByPath(sourcePath) : null;
-};
+const resolveEmbedTarget = (src: string, sourcePath: string): TFile | null =>
+  resolveDrawingEmbedTarget(app, src, sourcePath);
 
 const getCachedFrontmatter = (file: TFile | null): ValidFrontmatter =>
   getSafeFrontmatter(file && metadataCache.getFileCache(file)?.frontmatter);
@@ -910,8 +852,7 @@ const getDrawingImageTarget = (embed: Element, sourcePath: string): TFile | null
   const src = embed.getAttribute("src");
   const file = resolveEmbedTarget(src, sourcePath);
   if (!file || !(file instanceof TFile) || !plugin.isExcalidrawFile(file)) return null;
-  if (isTextOnlyEmbed(embed)) return null;
-  if (getCachedFrontmatter(file)["excalidraw-embed-md"] && !isExplicitImageEmbed(src)) return null;
+  if (drawingEmbedShowsMarkdown(app, file, src)) return null;
   return file;
 };
 
@@ -989,15 +930,13 @@ const processInternalEmbed = async (
   internalEmbedEl.addClass("media-embed");
   internalEmbedEl.addClass("image-embed");
 
-  attr.fwidth = internalEmbedEl.getAttribute("width")
-    ? internalEmbedEl.getAttribute("width")
-    : getDefaultWidth(plugin);
-  attr.fheight = internalEmbedEl.getAttribute("height")
-    ? internalEmbedEl.getAttribute("height")
-    : getDefaultHeight(plugin);
-  const alt = internalEmbedEl.getAttribute("alt");
-  attr.imgstyle = ["excalidraw-svg"];
-  processAltText(src.split("#")[0], alt, attr);
+  const display = getDrawingEmbedDisplay(
+    plugin, src.split("#", 1)[0], internalEmbedEl.getAttribute("alt"),
+    internalEmbedEl.getAttribute("width"), internalEmbedEl.getAttribute("height"),
+  );
+  attr.fwidth = display.width ?? "";
+  attr.fheight = display.height ?? "";
+  attr.imgstyle = [display.style ? `excalidraw-svg-${display.style}` : "excalidraw-svg"];
   const fnameParts = getEmbeddedFilenameParts(src);
   attr.fname =
     file?.path +
@@ -1006,21 +945,6 @@ const processInternalEmbed = async (
       : "");
   attr.file = file;
   return await createImageDiv(attr, false, internalEmbedEl, isRenderActive);
-};
-
-const processAltText = (
-  fname: string,
-  alt: string,
-  attr: imgElementAttributes,
-) => {
-  if (alt && !alt.startsWith(fname)) {
-    const aliasParts = parseEmbedAlias(alt);
-    attr.fwidth = aliasParts.width ?? attr.fwidth;
-    attr.fheight = aliasParts.height ?? attr.fheight;
-    if (aliasParts.style && !aliasParts.style.startsWith(fname)) {
-      attr.imgstyle = [`excalidraw-svg${`-${aliasParts.style}`}`];
-    }
-  }
 };
 
 const isTextOnlyEmbed = (internalEmbedEl: Element): boolean => {
