@@ -5,7 +5,7 @@ import {
   TAG_PDFEXPORT,
 } from "src/constants/constSettingsTags";
 import { URLs } from "src/constants/safeUrls";
-import { labelCTRL, labelMETA, labelSHIFT } from "src/utils/modifierKeyLabels";
+import { labelALT, labelCTRL, labelMETA, labelSHIFT } from "src/utils/modifierKeyLabels";
 
 declare const PLUGIN_VERSION: string;
 
@@ -13,7 +13,7 @@ declare const PLUGIN_VERSION: string;
 export default {
   // RankMessage.ts
   RANK_MESSAGE_TITLE: "恭喜你，荣耀的骑士！",
-  RANK_MESSAGE_BODY: "你的库中已有 {{filecount}} 幅 Excalidraw 绘图，因此获得了新等级：**{{rank}}**！你的新称号是 **{{title}}**！\n\n过去 5 年多来，我一直在开发这个插件。如果你认可我的工作，欢迎通过 [Ko-Fi]({{koFiUrl}}) 支持我，或报名参加下一期 [Visual Thinking Workshop]({{workshopUrl}})。",
+  RANK_MESSAGE_BODY: "你的仓库中已有 {{filecount}} 幅 Excalidraw 绘图，因此获得了新等级：**{{rank}}**！你的新称号是 **{{title}}**！\n\n过去 5 年多来，我一直在开发这个插件。如果你认可我的工作，欢迎通过 [Ko-Fi]({{koFiUrl}}) 支持我，或报名参加下一期 [Visual Thinking Workshop]({{workshopUrl}})。",
   RANK_MESSAGE_BRONZE: "青铜",
   RANK_MESSAGE_BRONZE_TITLE: "视觉笔记学徒",
   RANK_MESSAGE_SILVER: "白银",
@@ -28,7 +28,7 @@ export default {
   SHOW_NEW_DRAWING_EMPTY_TAB_DESC: "在新建笔记旁添加绘图操作，使用你的绘图文件夹、文件格式和模板设置。",
   NEW_DRAWING_EMPTY_TAB: "新建绘图",
 
-  PREVIEW_VIEW_HELP: "在源绘图中添加框架或标记框架并为其命名，即可创建视图。请将默认名称“Frame”改为有意义的名称。",
+  PREVIEW_VIEW_HELP: "在源绘图中添加画框或标记画框并为其命名，即可创建视图。请将默认名称“Frame”改为有意义的名称。",
   PREVIEW_OUTER_PADDING: "外部留白",
   PREVIEW_AREA_EXPANSION: "扩展区域",
   PREVIEW_PADDING_HELP: "添加留白。",
@@ -69,7 +69,7 @@ export default {
   EMBED_OPEN_DRAWING: "打开绘图",
   EMBED_EDIT_SOURCE: "编辑嵌入语法",
   EMBED_RESET_SIZE: "重置嵌入尺寸",
-  EMBED_RESIZE: "调整绘图尺寸。方向键调整大小，Home 重置，Escape 取消。",
+  EMBED_RESIZE: "调整嵌入尺寸。方向键调整大小，Home 重置，Escape 取消。",
   EMBED_SOURCE_CHANGED: "此嵌入已更改。请等待预览刷新后重试。",
   EMBED_PREVIEW_TITLE: "绘图预览",
   EMBED_PREVIEW_ZOOM_OUT: "缩小",
@@ -112,17 +112,17 @@ export default {
   UNZIP_CURRENT_FILE: "解压当前 Excalidraw 文件",
   PUBLISH_SVG_CHECK: "Obsidian Publish：搜索过期的 SVG 和 PNG 导出文件",
   EMBEDDABLE_PROPERTIES: "Embeddable 元素设置",
-  EMBEDDABLE_RELATIVE_ZOOM: "使元素的缩放级别等于当前绘图的缩放级别",
+  EMBEDDABLE_RELATIVE_ZOOM: "按当前画布缩放反向换算，将选中的嵌入元素显示为 100% 实际大小",
   OPEN_IMAGE_SOURCE: "打开 Excalidraw 绘图",
   OPEN_AS_EXCALIDRAW: "打开为 Excalidraw 绘图",
   TOGGLE_MODE: "在 Excalidraw 和 Markdown 模式之间切换",
   DUPLICATE_IMAGE: "复制所选图像，并分配一个不同的图像 ID",
-  CONVERT_NOTE_TO_EXCALIDRAW: "转换：空白 Markdown 文档 => Excalidraw 绘图",
+  CONVERT_NOTE_TO_EXCALIDRAW: "转换：将 Markdown 文档转为 Excalidraw 绘图",
   CONVERT_EXCALIDRAW: "转换： *.excalidraw => *.md",
   CREATE_NEW: "新建绘图文件",
   CONVERT_FILE_KEEP_EXT: "转换：*.excalidraw => *.excalidraw.md",
   CONVERT_FILE_REPLACE_EXT: "转换：*.excalidraw => *.md (兼容 Logseq)",
-  DOWNLOAD_LIBRARY: "导出 stencil 库为 *.excalidrawlib 文件",
+  DOWNLOAD_LIBRARY: "把模板库导出为 *.excalidrawlib 文件",
   LIBRARY_MIGRATION_TITLE: "将 Excalidraw 素材库移入仓库",
   LIBRARY_MIGRATION_DESC:
     "Excalidraw 可将素材库保存为独立的仓库文件，而不是放在 data.json 中，从而提升保存稳定性。现有素材会与所选本地素材库文件合并；放入同一文件夹的 *.excalidrawlib 文件也会自动加载。选择“稍后”可将此消息隐藏到明天。",
@@ -154,22 +154,22 @@ export default {
   CREATE_FOLDER_FAILED: "无法创建文件夹：{PATH}",
   CREATE_FOLDER_PATH_IS_FILE: "无法创建文件夹，该路径已有文件：{PATH}",
   OPEN_SIDEPANEL: "打开 Excalidraw 侧边面板",
-  OPEN_EXISTING_NEW_PANE: "打开已有的绘图 - 于新面板",
-  OPEN_EXISTING_ACTIVE_PANE: "打开已有的绘图 - 于当前面板",
+  OPEN_EXISTING_NEW_PANE: "打开已有的绘图 - 于新窗格",
+  OPEN_EXISTING_ACTIVE_PANE: "打开已有的绘图 - 于当前窗格",
   TRANSCLUDE: "嵌入绘图 ![[drawing]] 到当前 Markdown 文档中",
   TRANSCLUDE_MOST_RECENT:
     "嵌入最近编辑过的绘图 ![[drawing]] 到当前 Markdown 文档中",
   TOGGLE_LEFTHANDED_MODE: "切换左手模式",
   TOGGLE_SPLASHSCREEN: "在新绘图中显示启动画面",
   FLIP_IMAGE: "在弹出窗口中打开所选绘图的背景笔记",
-  NEW_IN_NEW_PANE: "新建绘图 - 于新面板",
+  NEW_IN_NEW_PANE: "新建绘图 - 于新窗格",
   NEW_IN_NEW_TAB: "新建绘图 - 于新标签页",
-  NEW_IN_ACTIVE_PANE: "新建绘图 - 于当前面板",
+  NEW_IN_ACTIVE_PANE: "新建绘图 - 于当前窗格",
   NEW_IN_POPOUT_WINDOW: "新建绘图 - 于新窗口",
-  NEW_IN_NEW_PANE_EMBED: "新建绘图 - 于新面板 - 并嵌入到当前 Markdown 文档中",
+  NEW_IN_NEW_PANE_EMBED: "新建绘图 - 于新窗格 - 并嵌入到当前文档中",
   NEW_IN_NEW_TAB_EMBED: "新建绘图 - 于新标签页 - 并嵌入到当前 Markdown 文档中",
   NEW_IN_ACTIVE_PANE_EMBED:
-    "新建绘图 - 于当前面板 - 并嵌入到当前 Markdown 文档中",
+    "新建绘图 - 于当前窗格 - 并嵌入到当前文档中",
   NEW_IN_POPOUT_WINDOW_EMBED:
     "新建绘图 - 于新窗口 - 并嵌入到当前 Markdown 文档中",
   TOGGLE_LOCK: "文本元素：原文模式（RAW）⟺ 预览模式（PREVIEW）",
@@ -191,7 +191,7 @@ export default {
   INSERT_LINK_TO_ELEMENT_ERROR: "选择场景中的单个元素",
   INSERT_LINK_TO_ELEMENT_READY: "链接已生成并复制到剪贴板",
   INSERT_LINK: "以链接形式插入文件",
-  INSERT_COMMAND: "插入 Obsidian 命令到当前绘图中",
+  INSERT_COMMAND: "以链接形式插入 Obsidian 命令",
   INSERT_IMAGE: "以图像形式嵌入图片或 Excalidraw 绘图到当前绘图中",
   SVG_IMPORT_ERROR: "无法转换 SVG",
   SVG_IMPORT_WARNING: "SVG 已导入，但存在以下限制：",
@@ -296,7 +296,7 @@ export default {
     '在 Excalidraw 插件设置中，将“本地 Markdown 图像删除”重置为“每次询问”。',
   MARKDOWN_IMAGE_DELETE_BEHAVIOR_NAME: "本地 Markdown 图像删除",
   MARKDOWN_IMAGE_DELETE_BEHAVIOR_DESC:
-    "选择删除本地 Markdown 图像时是否同时删除其笔记背面的 Markdown 文本。",
+    "选择删除本地 Markdown 图像时是否同时删除其背景笔记的 Markdown 文本。",
   MARKDOWN_IMAGE_DELETE_BEHAVIOR_ASK: "每次询问",
   MARKDOWN_IMAGE_DELETE_BEHAVIOR_KEEP: "保留文本，不再询问",
   MARKDOWN_IMAGE_DELETE_BEHAVIOR_DELETE: "删除文本，不再询问",
@@ -317,7 +317,7 @@ export default {
   LUCIDE_NEXT: "下一页",
   LUCIDE_EMPTY: "没有匹配的图标。",
   LUCIDE_NO_DRAWING: "请选择可编辑的 Excalidraw 绘图以插入图标。",
-  LUCIDE_APPROXIMATION: "此图标使用近似的原生描边或不透明度表示。",
+  LUCIDE_APPROXIMATION: "该图标已插入，但只能用近似的描边或透明度呈现，外观可能与原图略有差异。",
   LUCIDE_INSERT_FAILED: "无法完成图标插入。请检查绘图并保存未保存的更改后重试。",
   INSERT_CARD: "插入“背景笔记”卡片",
   COMP_IMG: "图片 & 文件",
@@ -326,8 +326,8 @@ export default {
   COMP_IMG_LaTeX: "LaTeX 公式",
   COMP_FRAME: "画框操作",
   COMP_FRAME_HINT:
-    "切换标记画框。标记画框仅用于引导，用于定义幻灯片/打印区域/[[file#^frame=id]]，" +
-    "导出时会隐藏；也不会包含元素。通过上下文菜单显示/隐藏标记画框。",
+    "切换标记画框。标记画框仅用于引导，用来定义幻灯片/打印区域/图像引用，" +
+    "导出时会被隐藏，也不会包含元素。可通过画布右键菜单显示或隐藏标记画框。",
   CONVERT_CARD_TO_FILE: "将“背景笔记”卡片保存到文件",
   ERROR_TRY_AGAIN: "请重试。",
   PASTE_CODEBLOCK: "粘贴代码块",
@@ -343,7 +343,7 @@ export default {
   PASTE_CODEBLOCK_TITLE: "代码块标题",
   PASTE_CODEBLOCK_TITLE_PLACEHOLDER: "输入标题，或留空以自动命名",
   PASTE_CODEBLOCK_DEFAULT_TITLE: "代码块",
-  INVERT_IMAGES_IN_DARK_MODE: "深色主题下反转颜色",
+  INVERT_IMAGES_IN_DARK_MODE: "深色主题下反转图像颜色",
   INSERT_LATEX: `插入 LaTeX 公式到当前绘图中`,
   ENTER_LATEX: "输入 LaTeX 公式",
   EDIT_LATEX: "编辑 LaTeX 公式",
@@ -351,7 +351,7 @@ export default {
   ABOUT_EXCALIDRAW: "关于 Excalidraw",
   RUN_OCR: "OCR 整个绘图：识别涂鸦和图片里的文本并复制到剪贴板和笔记属性中",
   TASKBONE_NOT_ENABLED: "Taskbone OCR 未启用。请前往插件设置将其开启。",
-  OCR_ABORT_NO_ELEMENTS: "正在中止 OCR，因为画布上没有图像或手绘元素。",
+  OCR_ABORT_NO_ELEMENTS: "正在中止 OCR，因为画布上没有图像或自由绘制元素。",
   OCR_ALREADY_PROCESSED:
     "该绘图已经处理过，您可以在 Markdown 视图模式下的 frontmatter 中找到结果。如果您是从 Excalidraw 的 Obsidian 面板运行此命令，可以按住 ctrl(cmd) 并点击该命令以强制重新扫描。",
   RERUN_OCR:
@@ -381,23 +381,23 @@ export default {
   //ExcalidrawView.ts
   ERROR_CANT_READ_FILEPATH: "错误，无法读取文件路径。正在改为导入文件",
   NO_SEARCH_RESULT: "在绘图中未找到匹配的元素",
-  FORCE_SAVE_ABORTED: "自动保存被中止，因为文件正在保存中",
+  FORCE_SAVE_ABORTED: "强制保存已中止：文件正在保存中",
   DRAWING_RELOAD_FAILED:
     "Excalidraw 拒绝了无效的传入绘图数据。当前画布上打开的绘图已保留。请在关闭此视图前保存或导出它，并检查同步文件或其版本历史记录。",
   LINKLIST_SECOND_ORDER_LINK: "二级链接",
   MARKDOWN_EMBED_CUSTOMIZE_LINK_PROMPT_TITLE: "自定义嵌入文件链接",
   MARKDOWN_EMBED_CUSTOMIZE_LINK_PROMPT:
     "请不要在文件名周围添加 [[方括号]]！<br>" +
-    "对于 Markdown 图像，在编辑链接时请遵循以下格式：<mark>文件名#^块引用|宽度x最大高度</mark><br>" +
+    "对于 Markdown 图像，在编辑链接时请遵循以下格式：<mark>filename#^blockid|WIDTHxMAXHEIGHT</mark><br>" +
     "您可以通过在链接末尾添加 <code>|100%</code> 来将 Excalidraw 图像锚定为 100% 的大小。<br>" +
     "您可以通过将 <code>#page=1</code> 更改为 <code>#page=2</code> 等来更改 PDF 页码。<br>" +
     "PDF 矩形裁剪值为：<code>左, 下, 右, 上</code>。例如：<code>#rect=0,0,500,500</code><br>",
   FRAME_CLIPPING_ENABLED: "画框渲染：已启用",
   FRAME_CLIPPING_DISABLED: "画框渲染：已禁用",
   ARROW_BINDING_INVERSE_MODE:
-    "反转模式：默认方向按键已禁用。需要时请使用 Ctrl/CMD 临时启用。",
+    "反转模式：箭头绑定默认已关闭。按住 Ctrl/Cmd 可临时开启。",
   ARROW_BINDING_NORMAL_MODE:
-    "正常模式：方向键已启用。需要时请使用 Ctrl/CMD 临时禁用。",
+    "正常模式：箭头绑定已开启。按住 Ctrl/Cmd 可临时关闭。",
   WARNING_SERIOUS_ERROR:
     "警告：Excalidraw 遇到了未知的问题!\n\n" +
     "您最近的更改可能无法保存。\n\n" +
@@ -406,7 +406,7 @@ export default {
     "2) 然后在新窗格中，通过 Ctrl/CMD 点击 Excalidraw 功能区按钮创建一个空白绘图。\n" +
     "3) 最后，使用 Ctrl/CMD+V 将您的作品粘贴到新文件中。",
   ARIA_LABEL_TRAY_MODE:
-    "切换 3 种 UI 模式：完整模式（桌面端）、紧凑模式、托盘模式。手机端只有手机端模式。",
+    "切换 3 种 UI 模式：完整模式、紧凑模式、托盘模式（桌面端和平板）。手机端只有手机模式。",
   TRAY_TRAY_MODE: "切换 UI 模式",
   TRAY_SCRIPT_LIBRARY: "脚本库",
   TRAY_SCRIPT_LIBRARY_ARIA: "浏览 Excalidraw 脚本库",
@@ -415,15 +415,15 @@ export default {
   TRAY_SAVE: "保存",
   TRAY_SWITCH_TO_MD: "打开为 Markdown",
   TRAY_SWITCH_TO_MD_ARIA: "切换至 Markdown 视图模式",
-  MASK_FILE_NOTICE: "这是一个蒙版图像。长按本提示观看帮助视频。",
+  MASK_FILE_NOTICE: "这是一个蒙版图像，用于裁剪图片、遮住部分内容。长按本提示可观看帮助视频。",
   INSTALL_SCRIPT_BUTTON: "安装或更新 Excalidraw 脚本",
   OPEN_AS_MD: "打开为 Markdown",
   EXPORT_IMAGE: `导出为图片`,
   SHOW_TAB_TITLEBAR_BUTTONS: "显示标签页标题栏按钮",
   OPEN_LINK: "打开所选元素里的链接 \n（按住 Shift 在新面板打开）",
   EXCALIDRAW_SIDEPANEL: "Excalidraw 侧边面板",
-  SIDEPANEL_POPOUT_NAME: "在独立窗口中打开 Excalidraw 侧边面板",
-  SIDEPANEL_POPOUT_DESC: "在桌面端启用后，下次显示 Excalidraw 侧边面板时会在独立窗口中打开。停用后，面板会停靠回侧边栏，但不会展开侧边栏。之后手动移动的位置会保留。",
+  SIDEPANEL_POPOUT_NAME: "在弹出窗口中打开 Excalidraw 侧边面板",
+  SIDEPANEL_POPOUT_DESC: "在桌面端启用后，下次显示 Excalidraw 侧边面板时会在弹出窗口中打开。停用后，面板会停靠回侧边栏，但不会展开侧边栏。之后手动移动的位置会保留。",
   LINK_BUTTON_CLICK_NO_TEXT: "请选择一个包含内部或外部链接的元素。\n",
   LINEAR_ELEMENT_LINK_CLICK_ERROR:
     `箭头和线条元素的链接无法通过 ${labelCTRL()} + 点击元素来跳转，因为这也会激活线条编辑器。\n` +
@@ -516,7 +516,7 @@ export default {
   DYNAMICSTYLE_OPTION_NONE: "关闭动态样式",
   DYNAMICSTYLE_OPTION_COLORFUL: "匹配颜色",
   DYNAMICSTYLE_OPTION_GRAY: "灰色，匹配色调",
-  DEFAULT_OPEN_MODE_OPTION_NORMAL: "普通模式",
+  DEFAULT_OPEN_MODE_OPTION_NORMAL: "始终为普通模式",
   DEFAULT_OPEN_MODE_OPTION_ZEN: "禅模式",
   DEFAULT_OPEN_MODE_OPTION_VIEW: "查看模式",
   DEFAULT_OPEN_MODE_OPTION_VIEW_MOBILE: "普通但手机端为查看模式",
@@ -533,7 +533,7 @@ export default {
   DISABLE_CONTEXT_MENU_DESC:
     "禁用 Excalidraw 的上下文菜单。这在移动设备上很有用，因为上下文菜单有时会在不需要的时候弹出。",
   NOTEBOOKLM_LINK_ARIA:
-    "向 NotebookLM 咨询有关插件的帮助。此模型已预加载了我所有的视频转录稿、发布说明和其他帮助内容。与 NotebookLM 聊天，浏览我的 250+ 视频和 Excalidraw 文件。",
+    "向 NotebookLM 咨询有关插件的帮助。此模型已预加载了我所有的视频转录稿、发布说明和其他帮助内容。与 NotebookLM 聊天，浏览我的 250+ 视频和 Excalidraw 文档。",
   EXCALIDRAW_MASTERY: "Excalidraw Mastery",
   EXCALIDRAW_MASTERY_PROMO_ARIA: "打开 Excalidraw Mastery",
   EXCALIDRAW_MASTERY_PROMO_HTML: `<p><b>在各种开关和菜单里找不着北？</b></p><p>Excalidraw 是一款为高强度工作流打造的 Visual PKM 强力工具，适合 <b>Visual-First Daily Notes</b>、深度 <b>PDF 研究</b>、<b>自动化</b>、<b>AI 集成</b> 和 <b>Visual Zettelkasten</b>。但强大能力也伴随着复杂度。</p><p>跳过反复试错。<a href="${URLs.COMMUNITY_SKETCH_YOUR_MIND_COM_EM}" target="_blank">👉 加入 Excalidraw Mastery</a>，一步一步学会这些具体配置。减少工具摩擦，与视觉思维社区伙伴一起掌握知识！</p>`,
@@ -568,7 +568,7 @@ export default {
   BASIC_UPDATES_STARTUP_DESC: "发行说明、更新检查与通知，以及启动欢迎画面。",
   BASIC_FILES_FOLDERS_HEAD: "文件与文件夹",
   BASIC_FILES_FOLDERS_DESC:
-    "设置绘图、裁剪、批注、模板和 Excalidraw Automate 脚本的默认文件夹与路径。",
+    "设置绘图、裁剪、标注、模板和 Excalidraw Automate 脚本的默认文件夹与路径。",
   BASIC_STENCIL_LIBRARY_HEAD: "素材库",
   BASIC_STENCIL_LIBRARY_DESC:
     "选择素材库数据的存储位置，并配置其仓库文件夹和本地素材库文件。",
@@ -596,12 +596,12 @@ export default {
   ANNOTATE_FOLDER_NAME: "标注文件所在文件夹（區分大小寫！）",
   ANNOTATE_FOLDER_DESC:
     "标注图像时创建的新绘图的默认存储路径。如果留空，将按照仓库附件设置创建。",
-  FOLDER_EMBED_NAME: "将 Excalidraw 文件夹用于“新建绘图”系列命令",
+  FOLDER_EMBED_NAME: "新建绘图并嵌入当前文档时使用 Excalidraw 文件夹",
   FOLDER_EMBED_DESC:
-    "在命令面板中执行“新建绘图”系列命令时，" +
-    "新建的绘图文件的存储路径。<br>" +
+    "执行“新建绘图并嵌入到当前文档”命令时，" +
+    "新建绘图文件的存放位置。<br>" +
     "<b>开启：</b>使用上面的 Excalidraw 文件夹。<br><b>关闭：</b>使用 Obsidian 设置的新附件默认位置。",
-  TEMPLATE_NAME: "Excalidraw 模板文件（區分大小寫！）",
+  TEMPLATE_NAME: "Excalidraw 模板文件或文件夹（区分大小写！）",
   TEMPLATE_DESC:
     "Excalidraw 模板文件（文件夹）的存储路径。<br>" +
     "<b>模板文件：</b>例如：您的模板在默认的 Excalidraw 文件夹中且文件名是 Template.md，" +
@@ -623,7 +623,7 @@ export default {
     `目前 OpenAI API 还处于测试阶段，您需要使用自己的 API key。` +
     `创建 OpenAI 账户，充值至少 5 美元，生成 API key，` +
     `然后就可以在 Excalidraw 中配置并使用 AI。` +
-    `适用于 ExcalidrawAutomate、Mermaid chat、diagram-to-code 以及相关的 AI 功能。旧的 OpenAI 专用 AI 设置会在首次运行时自动迁移到这里。`,
+    `适用于 ExcalidrawAutomate、Mermaid chat、diagram-to-code 以及相关的 AI 功能。配置一个或多个提供商配置，再为这些提供商分配文本、视觉和图像模型。旧的 OpenAI 专用 AI 设置会在首次运行时自动迁移到这里。`,
   AI_ENABLED_NAME: "启用 AI 功能",
   AI_ENABLED_DESC: "重新打开 Excalidraw 后生效。",
   AI_VERBOSE_LOGGING_NAME: "启用详细 AI 日志",
@@ -643,7 +643,7 @@ export default {
   AI_PROVIDER_EDIT: "编辑提供商",
   AI_PROVIDER_ADD: "添加提供商",
   AI_PROVIDER_REMOVE: "删除提供商",
-  AI_PROVIDER_RESTORE_DEFAULTS: "恢复默认提供商",
+  AI_PROVIDER_RESTORE_DEFAULTS: "恢复提供商的默认值",
   AI_PROVIDER_DEFAULT_TEXT_MODEL_NAME: "文本与多模态模型",
   AI_PROVIDER_DEFAULT_TEXT_MODEL_DESC:
     "用于文本聊天和图像理解请求的模型，例如 Mermaid chat、diagram-to-code 和线框图分析。<br>提供商：{{provider}}（{{providerType}}）<br>API key：{{apiKey}}<br>模型名称：{{model}}<br>Endpoint：{{endpoint}}<br>多模态支持：{{multimodalSupport}}",
@@ -654,7 +654,7 @@ export default {
   AI_MODEL_EDIT: "编辑模型",
   AI_MODEL_ADD: "添加模型",
   AI_MODEL_REMOVE: "删除模型",
-  AI_MODEL_RESTORE_DEFAULTS: "恢复默认模型",
+  AI_MODEL_RESTORE_DEFAULTS: "恢复模型的默认值",
   AI_IMAGE_MODEL_CAPABILITIES_SIZES_NAME: "支持的分辨率",
   AI_IMAGE_MODEL_CAPABILITIES_SIZES_PLACEHOLDER:
     "1024x1024, 1536x1024, 1024x1536",
@@ -685,7 +685,7 @@ export default {
   AI_PROVIDER_PROFILE_MODAL_NAME_DESC: "模型列表中显示的名称。",
   AI_PROVIDER_PROFILE_MODAL_NAME_PLACEHOLDER: "e.g.: OpenAI",
   AI_PROVIDER_PROFILE_MODAL_TYPE_NAME: "提供商类型",
-  AI_PROVIDER_PROFILE_MODAL_TYPE_DESC: "选择该配置使用的 API family。",
+  AI_PROVIDER_PROFILE_MODAL_TYPE_DESC: "选择该配置使用的 API 系列（API family）。",
   // AI credentials and text-model reasoning
   AI_REASONING_NAME: "推理强度",
   AI_REASONING_DESC: "使用 API 默认值或此 OpenAI 模型支持的强度。未知模型仅支持默认值。",
@@ -712,7 +712,7 @@ export default {
     "设置中的密钥经过混淆，不以明文存储。混淆可逆，并非加密。选择 SecretStorage 会从 Excalidraw 设置中移除已保存的密钥。",
   AI_PROVIDER_PROFILE_MODAL_API_KEY_PLACEHOLDER: "提供商 API key",
   AI_PROVIDER_PROFILE_MODAL_BASE_URL_NAME: "Base URL",
-  AI_PROVIDER_PROFILE_MODAL_BASE_URL_DESC: "用于推导 endpoints 的基础地址。",
+  AI_PROVIDER_PROFILE_MODAL_BASE_URL_DESC: "用于推导各接口地址（endpoint）的基础 URL。",
   AI_PROVIDER_PROFILE_MODAL_BASE_URL_PLACEHOLDER:
     "e.g.: http" + "s://api.openai" + ".com/v1",
   AI_PROVIDER_PROFILE_MODAL_OPENAI_COMPATIBLE_HINT:
@@ -727,10 +727,10 @@ export default {
   AI_MODEL_CONFIG_MODAL_MODEL_NAME: "模型名称",
   AI_MODEL_CONFIG_MODAL_MODEL_DESC: "发送至 API 的精确模型名称。",
   AI_MODEL_CONFIG_MODAL_MODEL_PLACEHOLDER: "e.g.: gpt-6-luna",
-  AI_MODEL_CONFIG_MODAL_ENDPOINT_NAME: "Endpoint 覆盖",
+  AI_MODEL_CONFIG_MODAL_ENDPOINT_NAME: "接口地址覆盖",
   AI_MODEL_CONFIG_MODAL_ENDPOINT_DESC:
     "独立的完整接口地址覆盖。留空则由所选提供商配置推导。",
-  AI_MODEL_CONFIG_MODAL_ENDPOINT_PLACEHOLDER: "可选的完整 endpoint",
+  AI_MODEL_CONFIG_MODAL_ENDPOINT_PLACEHOLDER: "可选的完整接口地址",
   AI_MODEL_CONFIG_MODAL_MULTIMODAL_NAME: "多模态支持",
   AI_MODEL_CONFIG_MODAL_MULTIMODAL_DESC:
     "允许该文本模型接收图像输入，用于分析和 diagram-to-code 类任务。",
@@ -744,11 +744,11 @@ export default {
   AI_VISION_MODEL_MODAL_EDIT_TITLE: "编辑视觉模型",
   AI_IMAGE_MODEL_MODAL_ADD_TITLE: "添加图像模型",
   AI_IMAGE_MODEL_MODAL_EDIT_TITLE: "编辑图像模型",
-  AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_NAME: "AI 默认 outgoing token 预算",
+  AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_NAME: "AI 每次请求的 token 预算（outgoing）",
   AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_DESC:
     "AIRequest.maxOutgoingTokens 的默认值。Excalidraw 以此为近似预算来限制发送的文本，优先修剪较长的提示词或较早的聊天历史。这也会影响随图像请求发送的文本。",
   AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_PLACEHOLDER: "例如：8000",
-  AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_NAME: "AI 默认 response token 上限",
+  AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_NAME: "AI 响应的 token 上限（response）",
   AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_DESC:
     "AIRequest.maxTokens 的默认值。它限制模型返回的文本或多模态响应，不影响直接图像生成或图像编辑 endpoints。",
   AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_PLACEHOLDER: "例如：4096",
@@ -809,7 +809,7 @@ export default {
     "此外，当您切换到其他应用时，有时系统会自动清理 Obsidian 后台以释放资源。这种情况下，自动保存会失效。",
   FILENAME_HEAD: "文件名",
   FILENAME_GROUP_DESC:
-    "配置新建、嵌入、裁剪和批注绘图文件名的生成方式。",
+    "配置新建、嵌入、裁剪和标注绘图文件名的生成方式。",
   FILENAME_DESC: `<p>点击阅读 <a href="${URLs.MOMENTJS_COM_DOCS}">日期和时间格式参考</a>。</p>`,
   FILENAME_SAMPLE: "“新建绘图”系列命令创建的文件名如：",
   FILENAME_EMBED_SAMPLE:
@@ -823,11 +823,11 @@ export default {
     "创建的绘图文件名是否以当前文档名作为前缀？<br>" +
     "<b>开启：</b>是。<b>关闭：</b>否。",
   FILENAME_POSTFIX_NAME:
-    "“新建绘图并嵌入到当前 Markdown 文档中”系列命令创建的文件名的中间部分",
+    "嵌入绘图时追加在文件名之后的文本（用于“新建绘图并嵌入到当前文档”系列命令）",
   FILENAME_POSTFIX_DESC:
     "介于文件名前缀和日期时间之间的文本。仅对“新建绘图并嵌入到当前 Markdown 文档中”系列命令创建的绘图生效。",
   FILENAME_DATE_NAME: "文件名里的日期时间",
-  FILENAME_DATE_DESC: "文件名的最后一部分。允许留空。",
+  FILENAME_DATE_DESC: "文件名的最后一部分，可留空。",
   FILENAME_EXCALIDRAW_EXTENSION_NAME: "文件扩展名（.excalidraw.md 或 .md）",
   FILENAME_EXCALIDRAW_EXTENSION_DESC:
     "该项在非 Excalidraw Markdown 文档（兼容模式）不会生效。<br>" +
@@ -838,13 +838,13 @@ export default {
   DISPLAY_EDITOR_PREVIEWS_HEAD: "编辑与预览",
   DISPLAY_EDITOR_PREVIEWS_DESC:
     "配置画布编辑手势，以及 Excalidraw 文件在阅读模式和悬停预览中的显示方式。",
-  OVERRIDE_OBSIDIAN_FONT_SIZE_NAME: "限制 Obsidian 字体大小为编辑器文本",
+  OVERRIDE_OBSIDIAN_FONT_SIZE_NAME: "让文本元素使用 Obsidian 编辑器字号",
   OVERRIDE_OBSIDIAN_FONT_SIZE_DESC:
     "Obsidian 的自定义字体大小设置会影响整个界面，包括 Excalidraw 和依赖默认字体大小的主题。" +
     "启用该项将限制字体大小更改为编辑器文本，这将改善 Excalidraw 的外观。" +
     "如果启用后发现界面的某些部分看起来不正确，请尝试关闭该项。",
   DYNAMICSTYLE_NAME: "动态样式",
-  DYNAMICSTYLE_DESC: "根据绘图颜色自动调整 Excalidraw 界面颜色",
+  DYNAMICSTYLE_DESC: "根据画布颜色自动调整 Excalidraw 界面颜色",
   LEFTHANDED_MODE_NAME: "左手模式",
   LEFTHANDED_MODE_DESC:
     "目前只在托盘模式下生效。控制托盘（绘图工具属性页）位置。" +
@@ -894,22 +894,22 @@ export default {
     "悬停预览将显示 Markdown 模式的绘图。<br>" +
     "注意：<b>excalidraw-open-md</b> 不同于 <b>excalidraw-embed-md</b>。如果 <b>excalidraw-embed-md</b> 设置为 true，则悬停预览始终显示 Markdown 模式的绘图，不受该项影响。要强制将嵌入到 Markdown 文档的绘图渲染为图像，请使用 <code>![[drawing#^as-image]]</code>。",
   SHOW_DRAWING_OR_MD_IN_READING_MODE_NAME:
-    "Markdown 模式的 Excalidraw 在阅读模式将渲染为图像",
+    "在阅读模式下将 Excalidraw 文件的 Markdown 模式渲染为图像",
   SHOW_DRAWING_OR_MD_IN_READING_MODE_DESC:
-    `当您在 Markdown Reading 模式（又名“阅读绘图的背景笔记”）时，Excalidraw 绘图是否渲染为图像。<br>` +
+    `当您处于 Markdown 阅读模式（即阅读绘图的背景笔记）时，Excalidraw 绘图是否渲染为图像。<br>` +
     `该项不会影响：Excalidraw 模式的、嵌入到 Markdown 文档的、或悬停预览时的绘图显示。<br>` +
-    `请参阅余下部分中与 <a href='#${
-      TAG_MDREADINGMODE
-    }'>Markdown Reading 模式</a> 相关的其他设置。<br>` +
+    `<ul><li>请参阅下方“嵌入与导出”部分中与 <a href='#${
+      TAG_PDFEXPORT
+    }'>PDF 导出</a> 相关的其他设置。</li></ul><br>` +
     `⚠️ 关闭并重新打开 Excalidraw/Markdown 文件后生效。`,
   SHOW_DRAWING_OR_MD_IN_EXPORTPDF_NAME:
     "在 Obsidian 中导出为 PDF 时 Excalidraw 将渲染为图片",
   SHOW_DRAWING_OR_MD_IN_EXPORTPDF_DESC:
     `该项控制在使用 Obsidian 内置的 <b>导出为 PDF</b> 功能，如何将 Excalidraw 文件导出为 PDF。<br>` +
     `<ul><li><b>启用：</b>PDF 将包含 Excalidraw 绘图图片。</li>` +
-    `<li><b>禁用：</b>PDF 将包含 Markdown 模式的绘图。</li></ul>` +
+    `<li><b>禁用：</b>PDF 将包含 Markdown 内容的文本。</li></ul>` +
     `注意：该项不会影响 Excalidraw 本身的 PDF 导出功能。<br>` +
-    `请参阅下方 <a href='#${TAG_PDFEXPORT}'>PDF 导出设置</a>。<br>` +
+    `请参阅上方“外观与行为”部分中与 <a href='#${TAG_MDREADINGMODE}'>Markdown 阅读模式</a> 相关的其他设置。<br>` +
     `⚠️ 关闭并重新打开 Excalidraw/Markdown 文件后生效。`,
   MODES_HEAD: "UI 模式",
   MODES_DESC:
@@ -948,7 +948,7 @@ export default {
   DEFAULT_WHEELZOOM_DESC:
     "应用于所有绘图，并反转绘图中的<b>输入设备</b>设置（鼠标滚轮用于缩放还是滚动）。绘图中的设置仅适用于当前绘图，也可以保存到模板中。",
 
-  ZOOM_TO_FIT_NAME: "调整面板尺寸后自动缩放",
+  ZOOM_TO_FIT_NAME: "窗格尺寸变化时自动缩放以适应",
   ZOOM_TO_FIT_DESC:
     "调整面板尺寸后，自适应地缩放绘图。" +
     "<br><b>开启：</b>自动缩放。<b>关闭：</b>禁用自动缩放。",
@@ -956,7 +956,7 @@ export default {
   ZOOM_TO_FIT_ONOPEN_DESC:
     "打开绘图文件时，自适应地缩放绘图。" +
     "<br><b>开启：</b>自动缩放。<b>关闭：</b>禁用自动缩放。",
-  ZOOM_TO_FIT_MAX_LEVEL_NAME: "自动缩放的最高级别",
+  ZOOM_TO_FIT_MAX_LEVEL_NAME: "自动缩放的最大放大倍数",
   ZOOM_TO_FIT_MAX_LEVEL_DESC:
     "自动缩放绘图时，允许放大的最高级别。该值不能低于 0.5（50%）且不能超过 10（1000%）。",
   ZOOM_STEP_NAME: "缩放增量",
@@ -970,11 +970,92 @@ export default {
     "绘图放大的极限。默认：3000%。通常无需修改，考虑完整性而提供。",
   PEN_HEAD: "手写笔",
   PEN_DESC: "配置自动手写笔模式、触控手势、橡皮擦和自由绘制十字线。",
+  PEN_SETTINGS_TITLE: "画笔设置",
+  PEN_SETTINGS_HEADING: "画笔设置",
+  PEN_SETTINGS_TYPE_NAME: "画笔类型",
+  PEN_SETTINGS_TYPE_DESC: "选择画笔类型",
+  PEN_SETTINGS_TYPE_DEFAULT: "Excalidraw 默认",
+  PEN_SETTINGS_TYPE_HIGHLIGHTER: "荧光笔",
+  PEN_SETTINGS_TYPE_FINETIP: "细头笔",
+  PEN_SETTINGS_TYPE_FOUNTAIN: "钢笔",
+  PEN_SETTINGS_TYPE_MARKER: "带描边的马克笔",
+  PEN_SETTINGS_TYPE_THICK_THIN: "思维导图（粗-细）",
+  PEN_SETTINGS_TYPE_THIN_THICK_THIN: "思维导图（细-粗-细）",
+  PEN_SETTINGS_APPLY: "应用新模板",
+  PEN_SETTINGS_SCOPE_FREEDRAW_ONLY: "描边与填充作用于：<b>仅自由绘制</b>",
+  PEN_SETTINGS_SCOPE_ALL_SHAPES: "描边与填充作用于：<b>所有图形</b>",
+  PEN_SETTINGS_SCOPE_DESC: "<b>「所有图形」</b>：例如你选了一支蓝色、虚线填充的画笔，之后切换到别的工具（直线、圆、箭头等，即非自由绘制工具），这些图形都会沿用同样的蓝色描边和虚线填充。<br><b>「仅自由绘制」</b>：例如你在写黑字，随后选了一支自定义画笔（如黄色荧光笔），用完荧光笔再切换工具时，图形会恢复用之前的设置（如黑色描边）。",
+  PEN_SETTINGS_STROKE_CURRENT: "描边颜色：<b>沿用当前</b>",
+  PEN_SETTINGS_STROKE_PRESET: "描边颜色：<b>指定颜色</b>",
+  PEN_SETTINGS_STROKE_DESC: "使用画布<b>当前</b>的描边颜色，或为该画笔指定<b>固定颜色</b>",
+  PEN_SETTINGS_STROKE_SELECT: "选择描边颜色",
+  PEN_SETTINGS_USE_CANVAS_CURRENT: "使用画布当前值",
+  PEN_SETTINGS_BG_CURRENT: "背景色：<b>沿用当前</b>",
+  PEN_SETTINGS_BG_PRESET: "背景色：<b>指定颜色</b>",
+  PEN_SETTINGS_BG_DESC: "切换为使用画布<b>当前的背景色</b>，或使用<b>指定颜色</b>",
+  PEN_SETTINGS_BG_TRANSPARENT: "背景：<b>透明</b>",
+  PEN_SETTINGS_BG_COLOR_PRESET: "颜色：<b>指定颜色</b>",
+  PEN_SETTINGS_BG_TRANSPARENT_DESC: "背景有颜色，或为透明",
+  PEN_SETTINGS_BG_COLOR: "背景色",
+  PEN_SETTINGS_FILL_STYLE: "填充样式",
+  PEN_SETTINGS_FILL_UNSET: "不设置",
+  PEN_SETTINGS_FILL_DOTS: "点状（⚠ 图形较大时性能极慢！）",
+  PEN_SETTINGS_FILL_ZIGZAG: "锯齿",
+  PEN_SETTINGS_FILL_ZIGZAG_LINE: "锯齿线",
+  PEN_SETTINGS_FILL_DASHED: "虚线",
+  PEN_SETTINGS_FILL_HACHURE: "斜线",
+  PEN_SETTINGS_FILL_CROSS_HATCH: "交叉线",
+  PEN_SETTINGS_FILL_SOLID: "实心",
+  PEN_SETTINGS_SLOPPINESS: "线条风格：",
+  PEN_SETTINGS_NOT_SET: "未设置",
+  PEN_SETTINGS_SLOPPINESS_ARCHITECT: "朴素",
+  PEN_SETTINGS_SLOPPINESS_ARTIST: "艺术",
+  PEN_SETTINGS_SLOPPINESS_CARTOONIST: "漫画家",
+  PEN_SETTINGS_SLOPPINESS_DESC: "图形填充图案的线条风格",
+  PEN_SETTINGS_STROKE_WIDTH: "描边宽度",
+  PEN_SETTINGS_STROKE_PRESET_UNSET: "---",
+  PEN_SETTINGS_STROKE_PRESET_EXTRA_THIN: "特细",
+  PEN_SETTINGS_STROKE_PRESET_THIN: "细",
+  PEN_SETTINGS_STROKE_PRESET_MEDIUM: "中",
+  PEN_SETTINGS_STROKE_PRESET_BOLD: "粗",
+  PEN_SETTINGS_STROKE_PRESET_EXTRA_BOLD: "特粗",
+  PEN_SETTINGS_HIGHLIGHTER: "作为荧光笔？",
+  PEN_SETTINGS_PRESSURE: "支持压感？",
+  PEN_SETTINGS_PRESSURE_DESC: "<b>开启</b>：笔迹粗细随压感变化<br><b>关闭</b>：粗细恒定",
+  PEN_SETTINGS_OUTLINE_NONE: "无描边",
+  PEN_SETTINGS_OUTLINE_WIDTH: "外描边宽度",
+  PEN_SETTINGS_OUTLINE_DESC: "若笔迹带描边，则「描边颜色」指笔迹外圈的描边色，「背景色」指笔迹内部的填充色。若笔迹不带描边，则笔的颜色就是描边颜色。「填充样式」作用于笔迹围成的封闭图形内部，而不是线条本身；线条本身只能是实心填充。",
+  PEN_SETTINGS_PF_HEADING: "Perfect Freehand 参数",
+  PEN_SETTINGS_PF_DOCS: `点击<a href="${URLs.GITHUB_COM_STEVERUIZOK_PERFECT_FREEHAND}" target="_blank">此链接</a>阅读 Perfect Freehand 文档。`,
+  PEN_SETTINGS_PF_THINNING: "变细幅度",
+  PEN_SETTINGS_PF_THINNING_DESC: "压感对笔迹粗细的影响程度。<br>想要粗细均匀的线条，设为 0；<br>想让用力更重时线条更细（而不是更粗），设为负数。",
+  PEN_SETTINGS_PF_SMOOTHING: "平滑度",
+  PEN_SETTINGS_PF_SMOOTHING_DESC: "笔迹边缘的柔化程度。",
+  PEN_SETTINGS_PF_STREAMLINE: "流线化",
+  PEN_SETTINGS_PF_STREAMLINE_DESC: "笔迹的流线化程度（越大越顺滑）。",
+  PEN_SETTINGS_EASING: "缓动函数",
+  PEN_SETTINGS_EASING_DESC: `控制笔迹两端渐细曲线的缓动函数。<a href="${URLs.EASINGS_NET}" target="_blank">点击此处</a>了解更多。`,
+  PEN_SETTINGS_SIMULATE_PRESSURE: "模拟笔压",
+  PEN_SETTINGS_SIMULATE_PRESSURE_DESC: "是否根据书写速度模拟笔压。",
+  PEN_SETTINGS_SIMULATE_PRESSURE_ALWAYS: "始终",
+  PEN_SETTINGS_SIMULATE_PRESSURE_NEVER: "从不",
+  PEN_SETTINGS_SIMULATE_PRESSURE_MOUSE: "鼠标模拟，手写笔不模拟",
+  PEN_SETTINGS_START_HEADING: "起点",
+  PEN_SETTINGS_START_DESC: "线条起点的渐细设置。",
+  PEN_SETTINGS_CAP_START: "起点端帽",
+  PEN_SETTINGS_CAP_DESC: "是否绘制端帽",
+  PEN_SETTINGS_TAPER: "渐细：",
+  PEN_SETTINGS_TAPER_DESC: "渐细的长度。滑到最右端（即 'true'）时，渐细会贯穿整条笔迹。",
+  PEN_SETTINGS_END_HEADING: "终点",
+  PEN_SETTINGS_END_DESC: "线条终点的渐细设置。",
+  PEN_SETTINGS_CAP_END: "终点端帽",
+  PEN_SETTINGS_SAVE: "保存更改",
+  PEN_SETTINGS_CANCEL: "取消",
   GRID_HEAD: "网格",
   GRID_DESC: "配置网格方向、自动或自定义颜色以及不透明度。",
   GRID_DYNAMIC_COLOR_NAME: "动态网格颜色",
   GRID_DYNAMIC_COLOR_DESC:
-    "<b>开启：</b>更改网格颜色以匹配绘图颜色。<br><b>关闭：</b>将以下颜色用作网格颜色。",
+    "<b>开启：</b>更改网格颜色以匹配画布背景色。<br><b>关闭：</b>将以下颜色用作网格颜色。",
   GRID_COLOR_NAME: "网格颜色",
   GRID_OPACITY_NAME: "网格不透明度",
   GRID_OPACITY_DESC: "设置网格的不透明度。0 全透明 ⟺ 100 不透明。",
@@ -993,7 +1074,7 @@ export default {
   LINKS_HEAD:
     "链接 & 待办任务（Todo）& 嵌入到绘图中的 Markdown 文档（MD-Transclusion）",
   LINKS_HEAD_DESC:
-    "包括：链接的打开和显示，Todo 的显示，MD-Transclusion 的显示等。",
+    "在 Excalidraw 设置的“链接、嵌入与待办”一节中，可以配置 Excalidraw 如何处理链接、嵌入（transclusion）和待办事项，包括链接的打开方式、窗格管理、用中括号显示链接、自定义链接前缀、待办事项的处理等。",
   LINKS_DESC:
     `按住 ${labelCTRL()} 并点击包含 <code>[[链接]]</code> 的文本元素可以打开其中的链接。<br>` +
     "如果所选文本元素包含多个 <code>[[有效的内部链接]]</code> ，只会打开第一个链接；<br>" +
@@ -1002,7 +1083,7 @@ export default {
     "插件会在浏览器中打开链接。<br>" +
     "链接的源文件被重命名时，绘图中相应的 <code>[[内部链接]]</code> 也会同步更新。" +
     "若您不愿绘图中的链接外观因此而变化，可使用 <code>[[内部链接|别名]]</code>。",
-  DRAG_MODIFIER_NAME: "修饰键",
+  DRAG_MODIFIER_NAME: "链接点击与拖放的修饰键",
   DRAG_MODIFIER_GROUP_DESC:
     "配置链接打开手势，以及点击和拖放操作的平台特定修饰键组合。",
   LINK_OPENING_GESTURES_HEAD: "链接打开手势",
@@ -1033,10 +1114,10 @@ export default {
   LONG_PRESS_MOBILE_DESC:
     "长按打开在 Markdown 文档中嵌入的 Excalidraw 绘图。单位：毫秒。",
   DOUBLE_CLICK_LINK_OPEN_VIEW_MODE: "在查看模式下允许双击打开链接",
-  ELEMENT_LINK_SYNC_NAME: "文本元素同步正文链接",
+  ELEMENT_LINK_SYNC_NAME: "文本元素同步笔记正文中的链接",
   ELEMENT_LINK_SYNC_DESC:
     "若开启，Excalidraw 将匹配 2.19.0 之前的行为：始终将正文第一个链接复制到元素链接字段。导出 SVG/PNG 仅在元素链接字段包含单个链接（不包括正文内的链接）时保留链接。开启：若你依赖正文链接并希望元素链接始终镜像第一个链接。关闭：若你独立管理元素链接，用于标签、行内链接本体等元数据、或多个链接，如 Dataview 风格的笔记 '(reminds me of:: [[link]]) #noteToSelf'。",
-  FOCUS_ON_EXISTING_TAB_NAME: "聚焦于当前标签页",
+  FOCUS_ON_EXISTING_TAB_NAME: "聚焦已有的标签页",
   FOCUS_ON_EXISTING_TAB_DESC:
     "当打开一个链接时，如果该文件已经打开，Excalidraw 将会聚焦到现有的标签页上。" +
     "启用该项时，如果文件已打开，将覆盖“在相邻面板中打开”，但“打开所选绘图的背景笔记”命令面板操作除外。",
@@ -1045,16 +1126,16 @@ export default {
     "在 Excalidraw 中打开链接时显示链接及二级链接。二级链接是指向被点击链接的反向链接。" +
     "当使用例如图标的嵌入链接时，二级链接可以直达组成它的相关笔记，无需点击两次。" +
     `观看 <a href="${URLs.YOUTUBE_COM_SHORTS_O_1LS9C6WBY}">这个 YouTube Shorts 视频</a> 以了解更多信息。`,
-  ADJACENT_PANE_NAME: "在相邻面板中打开",
+  ADJACENT_PANE_NAME: "复用相邻窗格",
   ADJACENT_PANE_DESC:
-    `按住 ${labelCTRL()}+${labelSHIFT()} 并点击绘图里的内部链接时，插件默认会在新面板中打开该链接。<br>` +
-    "若开启该项，Excalidraw 会先尝试寻找已有的相邻面板（按照右侧、左侧、上方、下方的顺序），" +
+    `按住 ${labelCTRL()}+${labelALT()} 并点击绘图里的内部链接时，插件默认会在新窗格中打开该链接。<br>` +
+    "若开启该项，Excalidraw 会先在主区域中寻找已有的窗格（依据焦点/导航历史，即激活 Excalidraw 之前所在的那个窗格），" +
     "并在其中打开该链接。如果找不到，" +
-    "再在新面板中打开。",
-  MAINWORKSPACE_PANE_NAME: "在主工作区中打开",
+    "再新建窗格打开。",
+  MAINWORKSPACE_PANE_NAME: "在主区域中打开",
   MAINWORKSPACE_PANE_DESC:
-    `按住 ${labelCTRL()}+${labelSHIFT()} 并点击绘图里的内部链接时，插件默认会在当前窗口的新面板中打开该链接。<br>` +
-    "若开启该项，Excalidraw 会在主工作区的面板中打开该链接。",
+    `按住 ${labelCTRL()}+${labelALT()} 并点击绘图里的内部链接时，插件默认会在当前活动窗口的新窗格中打开该链接。<br>` +
+    "若开启该项，Excalidraw 会在主区域中已有的窗格或新窗格中打开该链接。",
   LINK_BRACKETS_NAME: "在链接的两侧显示 <code>[[中括号]]</code>",
   LINK_BRACKETS_DESC: `${
     "文本元素处于 PREVIEW 模式时，在内部链接的两侧显示中括号。<br>" +
@@ -1072,28 +1153,28 @@ export default {
   }${FRONTMATTER_KEYS["url-prefix"].name}: "🌐 "</code> 的键值对。`,
   PARSE_TODO_NAME: "待办任务（Todo）",
   PARSE_TODO_DESC:
-    "将文本元素中的 <code>- [ ]</code> 和 <code>- [x]</code> 前缀显示为方框。",
+    "将文本元素中的 <code>- [ ]</code> 显示为方框、<code>- [x]</code> 显示为打勾的方框。",
   TODO_NAME: "未完成项目",
   TODO_DESC: "未完成的待办项目的符号",
   DONE_NAME: "已完成项目",
   DONE_DESC: "已完成的待办项目的符号",
-  HOVERPREVIEW_NAME: "鼠标悬停预览内部链接",
+  HOVERPREVIEW_NAME: "无需按 Ctrl 即可悬停预览内部链接",
   HOVERPREVIEW_DESC:
     `<b>开启：</b>在 Excalidraw <u>查看模式（View）</u>下，鼠标悬停在 <code>[[内部链接]]</code> 上即可预览；` +
     "而在<u>普通模式（Normal）</u>下，鼠标悬停在内部链接右上角的蓝色标识上即可预览。<br>" +
     `<b>关闭：</b>鼠标悬停在 <code>[[内部链接]]</code> 上，并且按住 ${labelCTRL()} 才能预览。`,
   LINKOPACITY_NAME: "链接标识的不透明度",
   LINKOPACITY_DESC:
-    "含有链接的元素，其右上角的链接标识的不透明度。0 全透明 ⟺ 100 不透明。",
+    "含有链接的元素，其右上角的链接标识的不透明度。0 为完全透明，1 为完全不透明。",
   LINK_CTRL_CLICK_NAME: `按住 ${labelCTRL()} 并点击含有 [[链接]] 或 [别名](链接) 的文本来打开链接`,
   LINK_CTRL_CLICK_DESC:
     "如果此功能影响到您使用某些原版 Excalidraw 功能，可将其关闭。" +
     `关闭后，您可以使用 ${labelCTRL()} + ${labelMETA()} 或者元素右上角的链接指示器来打开链接。`,
   TRANSCLUSION_WRAP_NAME: "MD-Transclusion 的折行方式",
   TRANSCLUSION_WRAP_DESC:
-    "中的 number 表示嵌入的文本溢出时，在第几个字符处进行折行。<br>" +
-    "此开关控制具体的折行方式。<b>开启：</b>严格在 number 处折行，禁止溢出；" +
-    "<b>关闭：</b>允许在 number 位置后最近的空格处折行。",
+    "上述字符数表示嵌入的文本溢出时在何处折行。<br>" +
+    "此开关控制具体的折行方式。<b>开启：</b>严格在该字符处折行，禁止溢出；" +
+    "<b>关闭：</b>允许在超过该字符后最近的空格处折行。",
   TRANSCLUSION_DEFAULT_WRAP_NAME: "MD-Transclusion 的默认折行位置",
   TRANSCLUSION_DEFAULT_WRAP_DESC:
     "您可以在此设置/覆盖 <code>![[doc#^block]]{number}</code> 中 number 的默认值。<br>" +
@@ -1101,12 +1182,12 @@ export default {
     "这样 Excalidraw 会自动处理折行。",
   PAGE_TRANSCLUSION_CHARCOUNT_NAME: "MD-Transclusion 的最大显示字符数",
   PAGE_TRANSCLUSION_CHARCOUNT_DESC:
-    "通过 <code>![[内部链接]]</code> 或 <code>![](内部链接)</code> 格式，将文档以文本形式嵌入到绘图中时，" +
+    "通过 <code>![[internal link]]</code> 或 <code>![](internal link)</code> 格式，将文档以文本形式嵌入到绘图中时，" +
     "该文档在绘图中可显示的最大字符数量。",
   QUOTE_TRANSCLUSION_REMOVE_NAME: "隐藏 MD-Transclusion 行首的引用符号",
   QUOTE_TRANSCLUSION_REMOVE_DESC:
     "不显示 MD-Transclusion 中每一行行首的 > 符号，以提高纯文本 MD-Transclusion 的可读性。<br>" +
-    "<b>开启：</b>隐藏 > 符号。<b>关闭：</b>不隐藏 > 符号。<br>注意，由于 Obsidian API 的原因，首行行首的 > 符号不会被隐藏。",
+    "<b>开启：</b>隐藏 > 符号。<b>关闭：</b>不隐藏 > 符号。<br>注意：由于 Obsidian API 的原因，即使关闭该项，首行行首的 > 符号也会被移除。",
   GET_URL_TITLE_NAME: "使用 oEmbed 获取页面标题",
   GET_URL_TITLE_DESC:
     "拖动链接到 Excalidraw 时，使用 <code>http" +
@@ -1123,13 +1204,13 @@ export default {
   LINK_APPEARANCE_DESC: "配置链接显示时使用的括号、前缀、图标和不透明度。",
   TODO_HEAD: "待办事项",
   TODO_GROUP_DESC: "配置待办事项解析以及未完成和已完成任务使用的图标。",
-  TRANSCLUSION_HEAD: "文本嵌入",
+  TRANSCLUSION_HEAD: "文本嵌入（MD-Transclusion）",
   TRANSCLUSION_DESC:
     "配置嵌入 Markdown 文本的字符限制、换行和引用符号清理。",
   PDF_TO_IMAGE: "以图像形式嵌入到绘图中的 PDF",
-  PDF_TO_IMAGE_SCALE_NAME: "分辨率",
+  PDF_TO_IMAGE_SCALE_NAME: "转换缩放倍数",
   PDF_TO_IMAGE_SCALE_DESC:
-    "分辨率越高，图像越清晰，但内存占用也越大。" +
+    "倍数越高，图像越清晰，但内存占用越大、性能越差。" +
     "此外，如果您想要复制这些图像到 Excalidraw.com，可能会超出其 2MB 大小的限制。",
   EMBED_TOEXCALIDRAW_HEAD: "嵌入到绘图中的文件",
   EMBED_TOEXCALIDRAW_DESC:
@@ -1142,7 +1223,7 @@ export default {
   MD_EMBED_CUSTOMDATA_GROUP_DESC:
     "配置未来交互式 Markdown 嵌入的编辑方式和默认外观。",
   MD_EMBED_DEFAULTS_CONTROL_NAME: "交互式 Markdown 默认外观",
-  MD_EMBED_CUSTOMDATA_HEAD_DESC: `以下设置只会影响以后的嵌入。已存在的嵌入保持不变。嵌入框的主题设置位于“界面 & 行为”部分。`,
+  MD_EMBED_CUSTOMDATA_HEAD_DESC: `以下设置只会影响以后的嵌入。已存在的嵌入保持不变。嵌入元素的主题设置位于“界面 & 行为”部分。`,
   MD_EMBED_SINGLECLICK_EDIT_NAME: "单击编辑嵌入的 Markdown",
   MD_EMBED_SINGLECLICK_EDIT_DESC:
     "单击以编辑嵌入的 Markdown 文档。" +
@@ -1151,14 +1232,14 @@ export default {
   MD_TRANSCLUDE_WIDTH_DESC:
     "该项会影响到折行，以及图像的宽度。<br>" +
     "可为绘图中的某个 MD-Embed 单独设置，方法是将绘图切换至 Markdown 视图模式，" +
-    "并修改相应的 <code>[[Embed 文件名#标题|宽度x最大高度]]</code>。",
+    "并修改相应的 <code>[[filename#heading|WIDTHxMAXHEIGHT]]</code>。",
   MD_TRANSCLUDE_HEIGHT_NAME: "MD-Embed 的默认最大高度",
   MD_TRANSCLUDE_HEIGHT_DESC:
     "MD-Embed 的高度取决于 Markdown 文档内容的多少，但最大不会超过该值。<br>" +
-    "可为绘图中的某个 MD-Embed 单独设置，方法是将绘图切换至 Markdown 视图模式，并修改相应的 <code>[[Embed 文件名#^块引ID|宽度x最大高度]]</code>。",
+    "可为绘图中的某个 MD-Embed 单独设置，方法是将绘图切换至 Markdown 视图模式，并修改相应的 <code>[[filename#^blockid|WIDTHxMAXHEIGHT]]</code>。",
   MD_DEFAULT_FONT_NAME: "MD-Embed 的默认字体",
   MD_DEFAULT_FONT_DESC:
-    "可以设为 Virgil、Casadia 或其他有效的 .ttf/.woff/.woff2 字体文件，如 <code>我的字体.woff2</code>。<br>" +
+    "可以设为 Virgil、Cascadia 或其他有效的 .ttf/.woff/.woff2 字体文件，如 <code>我的字体.woff2</code>。<br>" +
     "可为某个 MD-Embed 单独设置，方法是在其 frontmatter 中添加如 <code>excalidraw-font: 字体名或文件名</code> 的键值对。",
   MD_DEFAULT_COLOR_NAME: "MD-Embed 的默认文本颜色",
   MD_DEFAULT_COLOR_DESC:
@@ -1173,14 +1254,14 @@ export default {
   MD_CSS_DESC:
     "MD-Embed 图像所采用的 CSS 样式表文件名。需包含扩展名，如 md-embed.css。" +
     "允许使用 Markdown 文档（如 md-embed-css.md），但其内容应符合 CSS 语法。<br>" +
-    "如果您要查询 CSS 所作用的 HTML 节点，请在 Obsidian 开发者控制台（Ctrl+Shift+I）中键入命令：" +
+    "如果您要查询 CSS 所作用的 HTML 节点，请在 Obsidian 开发者控制台（macOS 为 CMD+OPT+i，Windows 为 Ctrl+Shift+I）中键入命令：" +
     "<code>ExcalidrawAutomate.mostRecentMarkdownSVG</code> —— 这将显示 Excalidraw 最近生成的 SVG。<br>" +
     "此外，在 CSS 中不能任意地设置字体，您一般只能使用系统默认的标准字体（详见 README），" +
     "但可以通过上面的选项来额外添加一个自定义字体。<br>" +
     "可为某个 MD-Embed 单独设置，方法是在其 frontmatter 中添加如 <code>excalidraw-css: 仓库中的 CSS 文件或 CSS 片段</code> 的键值对。",
   EMBED_HEAD: "嵌入到 Markdown 文档中的绘图",
-  EMBED_DESC: `包括：嵌入到 Markdown 文档中的绘图的预览图类型（SVG、PNG）、源文件类型（Excalidraw、SVG、PNG）、缓存、图像尺寸、图像主题，以及嵌入的语法等。
-    此外，还有自动导出 SVG 或 PNG 文件并保持与绘图文件状态同步的设置。`,
+  EMBED_DESC: `在“嵌入与导出”设置中，可以配置图像和 Excalidraw 绘图如何嵌入与导出到文档。主要设置包括：Markdown 预览图的图像类型（如 Native SVG 或 PNG）、插入文档的文件类型（原始 Excalidraw、PNG 或 SVG）、Markdown 嵌入的图像缓存；还可以控制图像尺寸、嵌入绘图时用 wiki 链接还是 Markdown 链接，以及图像主题、背景色和 Obsidian 集成相关设置。
+    此外，还有自动导出设置：自动生成与 Excalidraw 绘图同名的 SVG 和/或 PNG 文件，并在文件重命名或删除时保持同步。`,
   EMBED_PREVIEW_LINKS_HEAD: "预览、链接与 Canvas",
   EMBED_PREVIEW_LINKS_DESC:
     "选择预览和插入文件的格式、源链接行为、占位图像及沉浸式 Canvas 嵌入。",
@@ -1244,14 +1325,14 @@ export default {
     "您可能还需要关闭“导出图片包含背景”，来获得与 Obsidian 更加协调的观感。",
   EMBED_WIDTH_NAME: "预览图的默认宽度",
   EMBED_WIDTH_DESC:
-    "嵌入到 Markdown 文档中的绘图的预览图的默认宽度。该项也适用于鼠标悬停时浮现的预览图。<br>" +
+    "嵌入到 Markdown 文档中的绘图的预览图的默认宽度。该项也适用于实时预览编辑、阅读模式，以及鼠标悬停时浮现的预览图。<br>" +
     "可为某个要嵌入到 Markdown 文档中的绘图单独设置，" +
     "方法是修改相应的内部链接格式为如 <code>![[drawing.excalidraw|100]]</code> 或 <code>[[drawing.excalidraw|100x100]]</code>。",
   EMBED_HEIGHT_NAME: "预览图的默认高度",
   EMBED_HEIGHT_DESC:
-    "嵌入到 Markdown 文档中的绘图的预览图得默认高度。该项也适用于实时预览编辑和阅读模式，以及悬停预览。" +
-    "您可以在使用 <code>![[drawing.excalidraw|100]]</code> 或者 <code>[[drawing.excalidraw|100x100]]</code>" +
-    "格式在嵌入图像时指定自定义高度。",
+    "嵌入到 Markdown 文档中的绘图的预览图的默认高度。该项也适用于实时预览编辑和阅读模式，以及悬停预览。" +
+    "嵌入图像时，可用 <code>![[drawing.excalidraw|100]]</code> 或 " +
+    "<code>[[drawing.excalidraw|100x100]]</code> 这样的格式指定自定义高度。",
   EMBED_TYPE_NAME: "“嵌入绘图到当前 Markdown 文档中”系列命令的源文件类型",
   EMBED_TYPE_DESC:
     `执行“嵌入绘图到当前 Markdown 文档中”系列命令时，要嵌入绘图文件本身，还是嵌入其 SVG 或 PNG 副本。<br>` +
@@ -1293,7 +1374,7 @@ export default {
   PDF_EXPORT_SETTINGS_DESC:
     "选择默认 PDF 页面大小、方向、分页、边距、纸张颜色和对齐方式。",
   PDF_EXPORT_DEFAULTS_CONTROL_NAME: "默认 PDF 导出布局",
-  EXPORT_HEAD: "导出设置",
+  EXPORT_HEAD: "自动导出设置",
   EXPORT_AUTOEXPORT_DESC:
     "保持导出文件同步，并自动创建 SVG、PNG、浅色和深色版本。",
   SETTINGS_NAVIGATION_OPEN: "打开",
@@ -1361,8 +1442,8 @@ export default {
   LATEX_PREAMBLE_DESC:
     "前言文件的完整路径，留空则使用默认值。如果文件不存在，该项将被忽略。<br><strong>重要：</strong>更改后需要重新加载 Obsidian 才能生效！",
   NONSTANDARD_HEAD: "非 Excalidraw.com 官方支持的特性",
-  NONSTANDARD_DESC: `这些特性不受 Excalidraw.com 官方支持。如果在 Excalidraw.com 导入绘图，这些特性将会发生不可预知的变化。
-    包括：自定义画笔工具的数量，自定义字体等。`,
+  NONSTANDARD_DESC: `这些特性不受 Excalidraw.com 官方支持。将这些特性导出到 Excalidraw.com 时，显示效果会有所不同。
+    包括：自定义画笔工具的数量、本地字体等。`,
   RENDER_TWEAK_HEAD: "渲染优化",
   MAX_IMAGE_ZOOM_IN_NAME: "最大图片放大倍数",
   MAX_IMAGE_ZOOM_IN_DESC:
@@ -1372,7 +1453,7 @@ export default {
   CUSTOM_PEN_HEAD: "自定义画笔",
   CUSTOM_PEN_NAME: "自定义画笔工具的数量",
   CUSTOM_PEN_DESC:
-    "在绘图上的 Obsidian 菜单按钮旁边切换自定义画笔。长按（双击）画笔按钮可以修改其样式。",
+    "在绘图上的 Obsidian 菜单按钮旁边切换自定义画笔。双击画笔按钮可以修改其样式。",
   EXPERIMENTAL_HEAD: "杂项",
   EXPERIMENTAL_DESC:
     "配置 LaTeX 默认值、文件类型标识、实时预览行为、属性建议以及实验性的 Taskbone OCR 集成。",
@@ -1483,7 +1564,7 @@ export default {
     "启用该项将在文本元素的属性面板的字体列表中添加一个本地字体。" +
     "请注意，使用这个本地字体可能会破坏平台的独立性。" +
     "使用自定义字体的文件在不同仓库中打开或在以后打开时，根据字体设置，可能会以不同的方式呈现。" +
-    "此外，在 Excalidraw.com 或其他 Excalidraw 版本中，默认的本地字体字体将使用系统字体。",
+    "此外，在 Excalidraw.com 或其他 Excalidraw 版本中，第 4 个字体位将使用系统字体。",
   FOURTH_FONT_NAME: "本地字体文件",
   FOURTH_FONT_DESC:
     "从仓库中选择一个 .otf/.ttf/.woff/.woff2 字体文件作为本地字体使用。" +
@@ -1539,7 +1620,7 @@ export default {
   NO_MATCH: "查询不到匹配的文件",
   NO_MATCHING_COMMAND: "查询不到匹配的命令",
   SELECT_FILE_TO_LINK: "选择要以链接形式插入到当前绘图中的文件",
-  SELECT_COMMAND_PLACEHOLDER: "选择要插入到当前绘图中的命令",
+  SELECT_COMMAND_PLACEHOLDER: "选择要为其插入链接的命令",
   SELECT_DRAWING: "选择要以图像形式嵌入到当前绘图中的图片或绘图文件",
   TYPE_FILENAME: "输入要选择的绘图名称",
   SELECT_FILE_OR_TYPE_NEW:
@@ -1615,18 +1696,18 @@ export default {
   OPEN_LINK_PROPS: "打开图像链接或 LaTeX 公式编辑器",
 
   //IFrameActionsMenu.tsx
-  NARROW_TO_HEADING: "缩放至标题",
+  NARROW_TO_HEADING: "收窄到标题",
   PIN_VIEW: "锁定视图",
   DO_NOT_PIN_VIEW: "解锁视图",
-  NARROW_TO_BLOCK: "缩放至块",
+  NARROW_TO_BLOCK: "收窄到块",
   SHOW_ENTIRE_FILE: "显示全部",
   SELECT_SECTION: "从文档选择章节",
-  SELECT_VIEW: "从 base 选择视图",
+  SELECT_VIEW: "选择一个 Base 视图",
   ZOOM_TO_FIT: "缩放至合适大小",
-  RELOAD: "重载链接",
+  RELOAD: "重载原始链接",
   OPEN_IN_BROWSER: "在浏览器中打开",
   PROPERTIES: "属性",
-  COPYCODE: "复制源文件",
+  COPYCODE: "复制源码",
 
   //EmbeddableSettings.tsx
   ES_TITLE: "Embeddable 元素设置",
@@ -1635,7 +1716,7 @@ export default {
   ES_YOUTUBE_START: "YouTube 起始时间",
   ES_YOUTUBE_START_DESC: "ss, mm:ss, hh:mm:ss",
   ES_YOUTUBE_START_INVALID: "YouTube 起始时间无效。请检查格式并重试",
-  ES_FILENAME_VISIBLE: "显示页内标题",
+  ES_FILENAME_VISIBLE: "显示文件名",
   ES_LOCKED_READING_MODE_HEAD: "锁定阅读模式",
   ES_LOCKED_READING_MODE_DESC:
     "开启后，与 MD-Embeddable 交互时不会自动切换到编辑模式。可用于待办列表和习惯追踪。",
@@ -1655,13 +1736,13 @@ export default {
   ES_BORDER_OPACITY: "边框不透明度",
   ES_EMBEDDABLE_SETTINGS: "MD-Embeddable 设置",
   ES_USE_OBSIDIAN_DEFAULTS: "使用 Obsidian 默认设置",
-  ES_ZOOM_100_RELATIVE_DESC: "使元素的缩放级别等于当前绘图的缩放级别",
+  ES_ZOOM_100_RELATIVE_DESC: "该按钮会调整元素缩放，使内容相对当前画布缩放显示为 100%",
   ES_ZOOM_100: "Relative 100%",
   ES_PROPERTIES_VISIBLE_HEAD: "显示笔记属性",
   ES_PROPERTIES_VISIBLE_DESC:
     "在嵌入文件顶部显示笔记属性（YAML frontmatter）。",
   ES_PROPERTIES_VISIBLE_WARNING:
-    "全局 Obsidian 设置已隐藏笔记属性。请先更改为“显示”或“源码”。",
+    "Obsidian 全局设置正在隐藏笔记属性，本设置无法让它们显示。请先把 Obsidian 设置改为“显示”或“源码”。",
   SHOW_PROPERTIES: "显示属性",
   HIDE_PROPERTIES: "隐藏属性",
 
@@ -1697,7 +1778,7 @@ export default {
   LOCAL_FILE_DRAG_ACTION: "从本地文件系统拖入时",
   INTERNAL_DRAG_ACTION: "在 Obsidian 内部拖动时",
   PANE_TARGET: "点击链接时",
-  DEFAULT_ACTION_DESC: "无修饰键时的行为：",
+  DEFAULT_ACTION_DESC: "没有任何组合适用时的默认行为：",
 
   //FrameSettings.ts
   FRAME_SETTINGS_TITLE: "画框设置",
@@ -1722,7 +1803,7 @@ export default {
 
   //Utils.ts
   UPDATE_AVAILABLE: `Excalidraw 的新版本已在社区插件中可用。\n\n您正在使用 ${PLUGIN_VERSION}。\n最新版本是`,
-  SCRIPT_UPDATES_AVAILABLE: `脚本更新可用 - 请检查脚本存储。\n\n${DEVICE.isDesktop ? `此消息可在控制台日志中查看 (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}只检查 Downloaded 文件夹下的社区脚本更新。脚本文件夹中其他位置的副本会被忽略。`,
+  SCRIPT_UPDATES_AVAILABLE: `脚本更新可用 - 请检查脚本商店。\n\n${DEVICE.isDesktop ? `此消息可在控制台日志中查看 (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}只检查 Downloaded 文件夹下的社区脚本更新。脚本文件夹中其他位置的副本会被忽略。`,
   ERROR_PNG_TOO_LARGE: "导出 PNG 时出错 - PNG 文件过大，请尝试较小的分辨率",
 
   //modifierkeyHelper.ts
@@ -1730,7 +1811,7 @@ export default {
   WEB_DRAG_IMPORT_IMAGE: "导入图片到仓库",
   WEB_DRAG_IMAGE_URL: "通过 URL 嵌入图片或 YouTube 缩略图",
   WEB_DRAG_LINK: "链接形式插入",
-  WEB_DRAG_EMBEDDABLE: "交互形式嵌入",
+  WEB_DRAG_EMBEDDABLE: "插入可交互嵌入",
 
   // LocalFileDragAction
   LOCAL_DRAG_IMPORT: "导入文件到仓库，或在路径来自仓库时复用现有文件",
@@ -1738,17 +1819,17 @@ export default {
     "图像形式嵌入：使用本地 URI，或在路径来自仓库时使用内部链接",
   LOCAL_DRAG_LINK: "链接形式插入：使用本地 URI，或在路径来自仓库时使用内部链接",
   LOCAL_DRAG_EMBEDDABLE:
-    "交互形式嵌入：使用本地 URI，或在路径来自仓库时使用内部链接",
+    "插入可交互嵌入：使用本地 URI，路径来自仓库时使用内部链接",
 
   // InternalDragAction
-  INTERNAL_DRAG_IMAGE: "图像形式嵌入",
-  INTERNAL_DRAG_IMAGE_FULL: "图像形式嵌入（100% 尺寸）",
-  INTERNAL_DRAG_LINK: "链接形式插入",
-  INTERNAL_DRAG_EMBEDDABLE: "交互形式嵌入",
+  INTERNAL_DRAG_IMAGE: "插入图像",
+  INTERNAL_DRAG_IMAGE_FULL: "以 100% 尺寸插入图像",
+  INTERNAL_DRAG_LINK: "插入链接",
+  INTERNAL_DRAG_EMBEDDABLE: "插入可交互嵌入",
 
   // LinkClickAction
-  LINK_CLICK_ACTIVE: "在当前活动窗口中打开",
-  LINK_CLICK_NEW_PANE: "在相邻的新窗口中打开",
+  LINK_CLICK_ACTIVE: "在当前窗格中打开",
+  LINK_CLICK_NEW_PANE: "在新的相邻窗格中打开",
   LINK_CLICK_POPOUT: "在弹出窗口中打开",
   LINK_CLICK_NEW_TAB: "在新标签页中打开",
   LINK_CLICK_MD_PROPS:
@@ -1756,11 +1837,11 @@ export default {
 
   //ExportDialog
   // Dialog and tabs
-  EXPORTDIALOG_TITLE: "导出为",
+  EXPORTDIALOG_TITLE: "导出",
   EXPORTDIALOG_TAB_IMAGE: "图片",
   EXPORTDIALOG_TAB_PDF: "PDF",
   // Settings persistence
-  EXPORTDIALOG_SAVE_SETTINGS: "将图片设置保存到文件 doc.properties 吗？",
+  EXPORTDIALOG_SAVE_SETTINGS: "将图片设置保存到该文件的文档属性中？",
   EXPORTDIALOG_SAVE_SETTINGS_SAVE: "保存为预设",
   EXPORTDIALOG_SAVE_SETTINGS_ONETIME: "仅本次使用",
   // Image settings
@@ -1780,7 +1861,7 @@ export default {
   EXPORTDIALOG_BACKGROUND: "背景",
   EXPORTDIALOG_BACKGROUND_TRANSPARENT: "透明",
   EXPORTDIALOG_BACKGROUND_USE_COLOR: "使用场景颜色",
-  EXPORTDIALOG_INCLUDE_INTERNAL_LINKS: "导出内部链接为 SVG/PDF？",
+  EXPORTDIALOG_INCLUDE_INTERNAL_LINKS: "在 SVG/PDF 中保留内部链接？",
   // Selection
   EXPORTDIALOG_SELECTED_ELEMENTS: "导出",
   EXPORTDIALOG_SELECTED_ALL: "整个场景",
@@ -1810,8 +1891,8 @@ export default {
   EXPORTDIALOG_PDF_PAPER_CUSTOM: "自定义颜色",
   EXPORTDIALOG_PDF_ALIGNMENT: "页面位置",
   EXPORTDIALOG_PDF_ALIGN_CENTER: "居中",
-  EXPORTDIALOG_PDF_ALIGN_CENTER_LEFT: "左对齐居中",
-  EXPORTDIALOG_PDF_ALIGN_CENTER_RIGHT: "右对齐居中",
+  EXPORTDIALOG_PDF_ALIGN_CENTER_LEFT: "左侧居中",
+  EXPORTDIALOG_PDF_ALIGN_CENTER_RIGHT: "右侧居中",
   EXPORTDIALOG_PDF_ALIGN_TOP_LEFT: "左上角",
   EXPORTDIALOG_PDF_ALIGN_TOP_CENTER: "顶部居中",
   EXPORTDIALOG_PDF_ALIGN_TOP_RIGHT: "右上角",
@@ -1859,7 +1940,7 @@ export default {
   UIFM_ANCHOR_DESC:
     "这是一个专业功能，请在了解其作用的情况下再使用。启用后，即使你在 Excalidraw 中调整了导入图像的大小，下次打开绘图时，该图像仍会恢复为原始大小的 100%。当你将一个独立的 Excalidraw 点子嵌入到另一份笔记中，并希望保持文字和图标的相对尺寸时，这会很有用。",
   UIFM_BTN_EMBEDDABLE: "以交互形式",
-  UIFM_BTN_PDF: "PDF 页面",
+  UIFM_BTN_PDF: "PDF 页面（以图片形式插入）",
   UIFM_BTN_IMAGE: "以图像形式",
 
   //ReleaseNotes.ts
@@ -1888,7 +1969,7 @@ Obsidian 的 Excalidraw 插件远不只是画图工具。由于它与 Obsidian �
   NOTICE_PDF_THEME:
     "已覆盖 PDF 主题。\n" +
     "通过文件的 'excalidraw-embeddable-theme' 笔记属性设置（将覆盖插件设置）。\n\n" +
-    "值：dark/light/auto/default，表示深色、浅色、跟随 Excalidraw 或 Obsidian 主题。",
+    "值：dark（深色）、light（浅色）、auto（跟随 Excalidraw）、default（跟随 Obsidian 主题）。",
 
   //EmbeddableActionsMenu.tsx
   BOOKMARK_PAGE: "保存当前进度",
