@@ -38,7 +38,7 @@ test('interactive cancellation never creates a file or opens a leaf; explicit in
 });
 test('public blank data keeps template/theme/compatibility/compression behavior and its string contract',async()=>{
   let selection={kind:'cancel'};const module={exports:{}};
-  vm.runInNewContext(compile(`export class Manager {${methods('src/core/managers/FileManager.ts',['prepareDrawing','getBlankDrawing','getDrawingContent'])}}`),{
+  vm.runInNewContext(compile(`export class Manager {${methods('src/core/managers/FileManager.ts',['prepareDrawing','getBlankDrawing','getDrawingContent','selectTemplate'])}}`),{
     module,exports:module.exports,selectDrawingTemplate:async()=>selection,getListOfTemplateFiles:()=>[],normalizePath:s=>s,
     isObsidianThemeDark:()=>true,changeThemeOfExcalidrawMD:data=>'dark:'+data,
     BLANK_DRAWING:'light-json',DARK_BLANK_DRAWING:'dark-json',FRONTMATTER:'frontmatter',getMarkdownDrawingSection:(data,compress)=>`section:${data}:${compress}`,

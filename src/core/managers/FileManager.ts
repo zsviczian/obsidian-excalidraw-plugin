@@ -1,4 +1,6 @@
 import type { ExactDrawingCreationOptions, PreparedDrawing } from "src/types/drawingCreationTypes";
+import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
+import { ThinkingFrameworksPicker } from "src/shared/Dialogs/ThinkingFrameworksPicker";
 import {
   App,
   FrontMatterCache,
@@ -60,6 +62,8 @@ export class PluginFileManager {
   private plugin: ExcalidrawPlugin;
   private app: App;
   private excalidrawFiles: Set<TFile> = new Set<TFile>();
+  private frameworkPickers = new Set<ThinkingFrameworksPicker>();
+  private disposed = false;
 
   get settings() {
     return this.plugin.settings;
@@ -135,6 +139,9 @@ export class PluginFileManager {
   }
 
   public destroy() {
+    this.disposed = true;
+    for (const picker of this.frameworkPickers) picker.close();
+    this.frameworkPickers.clear();
     this.excalidrawFiles.clear();
   }
 
@@ -188,12 +195,39 @@ export class PluginFileManager {
   }
 
   public async prepareDrawing(): Promise<PreparedDrawing> {
-    const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+    const selection = await this.selectTemplate();
     if (selection.kind === "cancel") return selection;
     return { kind: "ready", data: await this.getDrawingContent(selection.kind === "template" ? selection.file : undefined) };
   }
 
-  private async getDrawingContent(template?: TFile): Promise<string> {
+  /** Resolve all prompts before the interactive creation path touches the vault or workspace. */
+  public async prepareInteractiveDrawing(forceFramework = false): Promise<PreparedDrawing> {
+    if (this.disposed) return { kind: "cancel" };
+    if (!forceFramework) {
+      const selection = await this.selectTemplate();
+      if (selection.kind === "cancel") return selection;
+      if (selection.kind === "template") return { kind: "ready", data: await this.getDrawingContent(selection.file) };
+      if (!this.settings.frameworksOnBlank || this.settings.frameworksSnoozedUntil > Date.now() || !this.plugin.visualResources) {
+        return { kind: "ready", data: await this.getDrawingContent() };
+      }
+    }
+    const picker = new ThinkingFrameworksPicker(this.plugin);
+    this.frameworkPickers.add(picker);
+    try {
+      picker.open();
+      const choice = await picker.result;
+      if (this.disposed || choice.kind === "cancel") return { kind: "cancel" };
+      return { kind: "ready", data: await this.getDrawingContent(undefined, choice.kind === "framework" ? choice.item : undefined) };
+    } finally { this.frameworkPickers.delete(picker); }
+  }
+
+  private async selectTemplate() {
+    if (this.disposed) return { kind: "cancel" } as const;
+    const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+    return this.disposed ? { kind: "cancel" } as const : selection;
+  }
+
+  private async getDrawingContent(template?: TFile, framework?: LibraryItem): Promise<string> {
     if (template) {
       if (
         (template.extension == "md" && !this.settings.compatibilityMode) ||
@@ -208,15 +242,19 @@ export class PluginFileManager {
         }
       }
     }
-    if (this.settings.compatibilityMode) {
-      return this.settings.matchTheme && isObsidianThemeDark()
-        ? DARK_BLANK_DRAWING
-        : BLANK_DRAWING;
-    }
     const blank =
       this.settings.matchTheme && isObsidianThemeDark()
         ? DARK_BLANK_DRAWING
         : BLANK_DRAWING;
+    if (framework) {
+      const scene = { ...JSON_parse<object>(blank), elements: framework.elements };
+      const json = JSON.stringify(scene);
+      if (this.settings.compatibilityMode) return json;
+      const text = framework.elements.filter(element => element.type === "text")
+        .map(element => (element.rawText ?? element.originalText ?? element.text) + " ^" + element.id + "\n\n").join("");
+      return FRONTMATTER + "\n# Excalidraw Data\n\n## Text Elements\n" + text + "\n" + getMarkdownDrawingSection(json, this.settings.compress);
+    }
+    if (this.settings.compatibilityMode) return blank;
     return `${FRONTMATTER}\n${getMarkdownDrawingSection(
       blank,
       this.settings.compress,

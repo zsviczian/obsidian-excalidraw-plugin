@@ -35,6 +35,7 @@ validated, and what remains uncertain.
 | Phase | Status | Current outcome |
 | --- | --- | --- |
 | Assessment and baseline design | Complete | Initial architecture, risks, sequencing, and validation matrix documented |
+| Visual Resources review (#3074) | Implemented | Shared discovery and bounded frame lookup, consolidated collection identity, and retirement guards for framework and collection operations. See the review checkpoint in the action log. |
 | Automated test coverage (#3022) | Acceptance complete at the frozen checkpoint; PRs ready for review | Plugin fd32ac68 / fork 053a3b9 / Extras 1cdcb7c pass two complete 357/357 native repeats and 666 portable cases, with matching artifacts, cleanup, baseline restoration and strict negative controls. Historical failures remain public; the original observer-storm cause remains unidentified. See F32 and the immutable acceptance report. The later approved link-history fix has separate focused evidence in F33. |
 | Parsed-link drawing history | Implemented; focused source/native regression passes | Preserve earlier shape actions when submitting parsed links. Four new source cases cover plain/wiki/aliased/Markdown links; eight trusted-input sequences undo all seven drawing actions to empty and redo identity, geometry, source, links and bindings. Verify the optional selection-only editor step explicitly; retain all 16 previous text-edit variants. No fork or Extras production change. |
 | Timer ownership and coding standards | Implemented; focused/source checks pass; full-suite prerequisites remain | Main-window coordination timers settle conversion/restore/migration waits; teardown cancels conversion and restoration, and Markdown preview debounce survives migration. Cross-cutting rules now live in CODING_STANDARDS.md, linked from both entry guides. |
@@ -253,6 +254,9 @@ final upstream work is merged into the fork and installed in the plugin.
    after its last view closes.
 
 ### Action log
+
+- 2026-11-29 — Visual Resources review (#3074). Share discovery input between the settings tester and the gallery, and reuse bounded scene inspection for curated frames. A render pass reuses dependency stamps across cards from the same drawing. Keep collection identity and orphan removal in one place, and cancel queued collection writes or framework continuations when their plugin instance retires. Interactive creation retains the template and explicit-data contracts.
+  - Validate rule matching, collection replay and retirement, and interrupted catalog installation with focused source tests. Use the isolated Windows vault to check choosing and dismissing a framework, unloading with its dialog open, reconnecting cached frames and linked assets, staging SVG actions, and popout drops. Physical mobile browsing and independent-device collection edits still require their own coverage.
 
 | Date | Action | Outcome | Validation |
 | --- | --- | --- | --- |

@@ -172,6 +172,8 @@ type LoadImageOptions = {
   onStaleCacheHit?: (validation: DeferredCacheValidation) => void;
   deferUncachedExcalidraw?: boolean;
   onExcalidrawGenerationDeferred?: () => void;
+  /** Reuse a bounded Excalidraw cache entry without generating a new SVG. */
+  cachedExcalidrawMaxBytes?: number;
   markdownTransclusionRender?: MarkdownImageRenderSettings;
   fileId?: FileId;
   pdfScale?: number;
@@ -874,6 +876,7 @@ export class EmbeddedFilesLoader {
   public async getObsidianImage(
     inFile: TFile | EmbeddedFile,
     depth: number,
+    options?: LoadImageOptions,
   ): Promise<{
     mimeType: MimeType;
     fileId: FileId;
@@ -884,7 +887,7 @@ export class EmbeddedFilesLoader {
     pdfPageViewProps?: PDFPageViewProps;
   }> {
     try {
-      return await this._getObsidianImage(inFile, depth);
+      return await this._getObsidianImage(inFile, depth, options);
     } finally {
       this.emptyPDFDocsMap();
     }
@@ -901,6 +904,7 @@ export class EmbeddedFilesLoader {
     bypassCache = false,
     onStaleCacheHit,
     deferUncachedGeneration = false,
+    cachedPreviewMaxBytes,
   }: {
     isDark: boolean;
     file: TFile;
@@ -912,6 +916,7 @@ export class EmbeddedFilesLoader {
     bypassCache?: boolean;
     onStaleCacheHit?: (validation: DeferredCacheValidation) => void;
     deferUncachedGeneration?: boolean;
+    cachedPreviewMaxBytes?: number;
   }): Promise<{
     dataURL: DataURL;
     hasSVGwithBitmap: boolean;
@@ -989,6 +994,8 @@ export class EmbeddedFilesLoader {
           expectedPayloadKind: "svg",
           requireSvgInspectionMetadata: true,
           svgFormat: "data-url",
+          maxPayloadBytes: cachedPreviewMaxBytes,
+          maxIntrinsicDimension: cachedPreviewMaxBytes === undefined ? undefined : 16_384,
           onCacheHit: ({ mtime, size, hasSVGwithBitmap }) => {
             cachedSize = size;
             cachedHasSVGwithBitmap = hasSVGwithBitmap;
@@ -1016,7 +1023,7 @@ export class EmbeddedFilesLoader {
       };
     }
 
-    if (deferUncachedGeneration) {
+    if (deferUncachedGeneration || cachedPreviewMaxBytes !== undefined) {
       return {
         dataURL: null,
         hasSVGwithBitmap,
@@ -1056,6 +1063,7 @@ export class EmbeddedFilesLoader {
       depth + 1,
       getExportPadding(this.plugin, file),
     );
+    if (this.terminate) return { dataURL: "" as DataURL, hasSVGwithBitmap: false };
     const svg = replaceSVGColors(
       generatedSVG,
       inFile instanceof EmbeddedFile ? inFile.colorMap : null,
@@ -1247,6 +1255,7 @@ export class EmbeddedFilesLoader {
           bypassCache: options?.bypassCache,
           onStaleCacheHit: options?.onStaleCacheHit,
           deferUncachedGeneration: options?.deferUncachedExcalidraw,
+          cachedPreviewMaxBytes: options?.cachedExcalidrawMaxBytes,
         });
         if (this.terminate) {
           return null;
