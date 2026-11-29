@@ -6481,7 +6481,7 @@ export default class ExcalidrawView
           return;
         }
         const newElements = elements
-          .filter((el) => el.type === "text" && !el.isDeleted)
+          .filter((el): el is ExcalidrawTextElement => el.type === "text" && !el.isDeleted)
           .filter((el) =>
             appState.selectedElementIds[el.id] &&
             !previousIds.has(el.id) &&

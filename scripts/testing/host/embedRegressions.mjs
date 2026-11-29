@@ -29,6 +29,12 @@ export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
   }
   assert.equal(consoleErrors.length, 0); assert.equal(splitWindowErrors(windowErrors).unexpected.length, 0);
   assert.ok(browserIdle.every(item => item.status === "passed"));
+  const failed = tests.filter(test => test.status === "failed");
+  if (failed.length) {
+    const error = new Error("Editor and embed regressions failed: " + failed.map(test => test.testId).join(", "));
+    error.evidence = tests;
+    throw error;
+  }
   return { id: "drawing-embed-regressions", status: "passed", tests, consoleErrors, windowErrors, browserIdle };
 }
 
@@ -297,7 +303,14 @@ async function exercise(c, env, template, modifier, context, font) {
       check(element().height > 0 && element().lineHeight > 0, "OTF preview collapsed the text");
       await click(option);
       await c.waitFor(() => !option() && element()?.fontFamily === 4, "selecting local font closes picker and applies font");
-      check(element().height > 0 && (await doc.fonts.load('20px "Local Font"', "A")).length === 1, "selected OTF is not visible in its owning document");
+      const faces = await doc.fonts.load('20px "Local Font"', "A");
+      const canvas = doc.createElement("canvas").getContext("2d");
+      canvas.font = '20px "Local Font"';
+      const glyphWidth = canvas.measureText("AAA AAA").width;
+      c.observations = { ...c.observations, localFont: { height: element().height, glyphWidth, loadedFaces: faces.length } };
+      // The synthetic font has a 600-unit advance for every glyph, with 1000 units per em.
+      check(element().height > 0 && faces.length > 0 && Math.abs(glyphWidth - 84) < 0.01,
+        "selected OTF did not render its glyphs in the drawing's document");
     } finally {
       p.fontManager.removeFonts();
       p.settings.experimantalFourthFont = previous;
