@@ -36,7 +36,7 @@ function fixture({ recognizeImages = true } = {}) {
   class Element {
     constructor(classes = "", tag = "div") {
       this.classes = new Set(classes.split(" "));
-      this.classList = this.classes; this.style = {}; this.events = new Map();
+      this.classList = this.classes; this.style = { setProperty() {} }; this.events = new Map();
       this.tag = tag; this.attrs = new Map(); this.children = []; this.isConnected = true;
       this.ownerDocument = { defaultView: ownerWindow };
       this.ownerDocument.createElement = tag => {
@@ -54,6 +54,7 @@ function fixture({ recognizeImages = true } = {}) {
     removeAttribute(key) { this.attrs.delete(key); }
     hasAttribute(key) { return this.attrs.has(key); }
     get firstElementChild() { return this.children[0] ?? null; }
+    get firstChild() { return this.firstElementChild; }
     hasChildNodes() { return this.children.length > 0; }
     closest(selector) {
       let el = this;
@@ -122,9 +123,10 @@ function fixture({ recognizeImages = true } = {}) {
     } },
     "../../shared/EmbeddedFileLoader": { EmbeddedFilesLoader: class { constructor() { this.terminate = false; loaders.push(this); } } },
     "../../types/utilTypes": { PreviewImageType: { PNG: "PNG", SVGIMG: "SVGIMG", SVG: "SVG" } },
-    "../../utils/typechecks": { isInstanceOfHTMLImageElement: el => recognizeImages && el.tag === "img" },
-    "../../utils/obsidianUtils": { getSafeFrontmatter: fm => fm ?? {}, getParentOfClass: () => null },
+    "../../utils/typechecks": { isInstanceOfHTMLElement: el => el instanceof Element, isInstanceOfHTMLImageElement: el => recognizeImages && el.tag === "img" },
+    "../../utils/obsidianUtils": { getSafeFrontmatter: fm => fm ?? {}, getParentOfClass: (el, cls) => el.parentElement?.closest(`.${cls}`) ?? null },
     "src/utils/htmlUtils": { setElementDisplay: (el, display) => { if (display === "none") el.addClass("excalidraw-display-none"); else el.removeClass("excalidraw-display-none"); } },
+    "src/utils/styleUtils": { setStyle: (el, properties) => Object.assign(el.style, properties) },
     "../../utils/utils": {
       hasExportTheme: () => false, getWithBackground: () => false, isMaskFile: () => false,
       getEmbeddedFilenameParts: src => ({ hasBlockref: src.includes("#^"), blockref: src.split("#^")[1] }),
@@ -469,17 +471,65 @@ test("Reading mode resolves explicit self-images, but ignores empty and ordinary
   }
 });
 
-test("Reading mode preserves a target's Markdown side unless the link explicitly requests an image", async () => {
-  for (const property of ["excalidraw-open-md", "excalidraw-embed-md"]) {
-    for (const suffix of ["", "#^as-image"]) {
-      const f = fixture(); const parent = new f.Element(); const embed = parent.appendChild(new f.Element("internal-embed")); embed.setAttribute("src", `target.excalidraw.md${suffix}`);
-      f.frontmatters.set("target.excalidraw.md", { [property]: true });
-      const rendered = f.processor.processReadingMode([embed], f.ctx);
-      if (suffix) { const job = f.start(); const image = await f.settle(); await job; await rendered; assert.equal(embed.children[0], image); }
-      else { await rendered; assert.equal(f.jobs.length, 0); assert.equal(parent.children[0], embed); }
+for (const mode of ["Reading mode", "Live Preview"]) {
+  test(`${mode} uses embed-md for the Markdown side and honors explicit images`, async () => {
+    for (const property of ["excalidraw-open-md", "excalidraw-embed-md"]) {
+      for (const suffix of ["", "#^as-image"]) {
+        const f = fixture();
+        f.container.setAttribute("src", f.targetFile.path + suffix);
+        const frontmatter = { [property]: true };
+        f.frontmatters.set(f.targetFile.path, frontmatter);
+        if (mode === "Live Preview") {
+          f.ctx.sourcePath = f.targetFile.path;
+          f.ctx.frontmatter = frontmatter;
+        }
+        const rendered = mode === "Reading mode"
+          ? f.processor.processReadingMode([f.container], f.ctx) : f.render();
+        const expectImage = property === "excalidraw-open-md" || !!suffix;
+        assert.equal(f.jobs.length, expectImage ? 1 : 0, property + suffix);
+        if (expectImage) {
+          const job = f.start();
+          const image = await f.settle();
+          await job; await rendered;
+          assert.equal(f.container.children[0], image);
+        } else {
+          await rendered;
+          assert.equal(f.container.children[0], f.el);
+        }
+      }
     }
-  }
-});
+  });
+}
+
+for (const [title, properties, showDrawing, expectImage] of [
+  ["a regular drawing", {}, false, true],
+  ["an open-md drawing with the hover setting off", { "excalidraw-open-md": true }, false, false],
+  ["an open-md drawing with the hover setting on", { "excalidraw-open-md": true }, true, true],
+  ["an embed-md drawing with the hover setting on", { "excalidraw-embed-md": true, "excalidraw-open-md": true }, true, false],
+]) {
+  test(`Page Preview shows the correct side for ${title}`, async () => {
+    const f = fixture();
+    f.plugin.settings.renderImageInHoverPreviewForMDNotes = showDrawing;
+    const hover = new f.Element("hover-popover");
+    const preview = hover.appendChild(new f.Element("markdown-embed"));
+    const section = preview.appendChild(new f.Element("mod-frontmatter"));
+    section.appendChild(new f.Element("frontmatter"));
+    const frontmatter = { "excalidraw-plugin": "parsed", ...properties };
+    f.frontmatters.set(f.ctx.sourcePath, frontmatter);
+    const rendered = f.processor.markdownPostProcessor(section, { ...f.ctx, containerEl: preview, frontmatter });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.jobs.length, expectImage ? 1 : 0);
+    if (expectImage) {
+      const job = f.start();
+      const image = await f.settle();
+      await job; await rendered;
+      assert.equal(preview.firstChild, image.firstChild);
+    } else {
+      await rendered;
+      assert.ok(section.querySelector(".frontmatter"));
+    }
+  });
+}
 
 test("nested Markdown-side drawings and PNGs remain visible; drawing metadata stays hidden", async () => {
   for (const property of ["excalidraw-open-md", "excalidraw-embed-md", null]) {
@@ -488,10 +538,12 @@ test("nested Markdown-side drawings and PNGs remain visible; drawing metadata st
       f.frontmatters.set(f.ctx.sourcePath, f.ctx.frontmatter);
       const section = new f.Element("el-p excalidraw-display-none"); const embed = section.appendChild(new f.Element("internal-embed")); embed.setAttribute("src", src);
       const rendered = f.processor.markdownPostProcessor(section, f.ctx); await new Promise(resolve => setImmediate(resolve));
-      if (property && src !== "image.png") { const job = f.start(); await f.settle(); await job; }
+      const showsMarkdownSide = property === "excalidraw-embed-md";
+      assert.equal(f.jobs.length, showsMarkdownSide && src !== "image.png" ? 1 : 0);
+      if (showsMarkdownSide && src !== "image.png") { const job = f.start(); await f.settle(); await job; }
       await rendered;
-      assert.equal(section.hasClass("excalidraw-display-none"), !property);
-      if (property && src === "image.png") assert.equal(section.children[0], embed);
+      assert.equal(section.hasClass("excalidraw-display-none"), !showsMarkdownSide);
+      if (showsMarkdownSide && src === "image.png") assert.equal(section.children[0], embed);
     }
   }
 });
@@ -525,7 +577,7 @@ test("synchronous embed ownership preserves native text and hybrid Markdown", as
     const sources = ["target.excalidraw.md", "target.excalidraw.md#^text", "target.excalidraw.md#Heading", "target.excalidraw.md#^as-image", "target.excalidraw.md#^group=abcdefgh", "target.excalidraw.md#^area=abcdefgh", "target.excalidraw.md#^clippedframe=Slide", "image.png", "missing.md"];
     const embeds = sources.map(src => { const el = section.appendChild(new f.Element("internal-embed")); el.setAttribute("src", src); return el; });
     const rendered = f.processor.markdownPostProcessor(section, f.ctx);
-    assert.deepEqual(embeds.map(el => el.hasClass("is-loaded")), [!property, false, false, true, true, true, true, false, false]);
+    assert.deepEqual(embeds.map(el => el.hasClass("is-loaded")), [property !== "excalidraw-embed-md", false, false, true, true, true, true, false, false]);
     await new Promise(resolve => setImmediate(resolve));
     while (f.jobs.length) { const job = f.start(); await f.settle(); await job; }
     await rendered;

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 const CONTROL = "__excalidrawEmbedRecovery";
+const MARKDOWN_SIDE = "Markdown side of the open-md fixture";
 
 function setup(control, drawingPath, paths) {
   if (globalThis[control]) throw Error("embed controller already exists");
@@ -11,7 +12,8 @@ function setup(control, drawingPath, paths) {
   const plugin = app.plugins.plugins["obsidian-excalidraw-plugin"];
   const c = { plugin, drawingPath, paths, owned: [], state: "idle", paused: 0, hold: false,
     originalAwaitInit: plugin.awaitInit, hadOwnAwaitInit: Object.hasOwn(plugin, "awaitInit"),
-    previewImageType: plugin.settings.previewImageType };
+    previewImageType: plugin.settings.previewImageType,
+    renderImageInHoverPreviewForMDNotes: plugin.settings.renderImageInHoverPreviewForMDNotes };
   globalThis[control] = c;
   plugin.awaitInit = async function (...args) {
     await c.originalAwaitInit.apply(this, args);
@@ -41,20 +43,26 @@ function snapshot(control) {
     nativeImages: nativeImages.map(el => ({ decoded: decoded(el), visible: visible(el) })), owned: c.owned };
 }
 
-async function createHybridFixtures(control) {
+async function createHybridFixtures(control, markdownSide) {
   const c = globalThis[control];
   const source = await app.vault.read(app.vault.getFileByPath(c.drawingPath));
   if (!source.startsWith("---") || !source.includes("# Excalidraw Data")) throw Error("hybrid embed regression requires a Markdown drawing");
   const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII="), ch => ch.charCodeAt(0));
   await app.vault.createBinary(c.paths[3], png.buffer); c.owned.push(c.paths[3]);
   const embeds = `![[#^as-image]]\n\n![[${c.drawingPath}|180]]\n\n![[${c.paths[3]}|80]]\n\n`;
-  const hybrid = source.replace(/^---\r?\n/, "---\nexcalidraw-open-md: true\n").replace("# Excalidraw Data", `${embeds}# Excalidraw Data`);
+  const hybrid = source.replace(/^---\r?\n/, "---\nexcalidraw-open-md: true\nexcalidraw-embed-md: true\n")
+    .replace("# Excalidraw Data", `${markdownSide}\n\n${embeds}# Excalidraw Data`);
   await app.vault.create(c.paths[2], hybrid); c.owned.push(c.paths[2]);
   await app.vault.create(c.paths[4], `![[${c.paths[2]}#^as-image]]\n\n![[${c.paths[2]}]]`); c.owned.push(c.paths[4]);
   // A native Markdown fallback cannot resolve Excalidraw frame references. It
   // would parse this entire drawing and recursively encounter the same embed.
   const recursive = source.replace("# Excalidraw Data", `![[${c.paths[5]}#^frame=PDF frame]]\n\n# Excalidraw Data`);
   await app.vault.create(c.paths[5], recursive); c.owned.push(c.paths[5]);
+  const openOnly = source.replace(/^---\r?\n/, "---\nexcalidraw-open-md: true\n")
+    .replace("# Excalidraw Data", `${markdownSide}\n\n# Excalidraw Data`);
+  await app.vault.create(c.paths[6], openOnly); c.owned.push(c.paths[6]);
+  const links = [c.paths[6], c.paths[2]].map(path => `[[${path}]]`).join("\n\n");
+  await app.vault.create(c.paths[7], `![[${c.paths[6]}]]\n\n${links}`); c.owned.push(c.paths[7]);
 }
 
 async function renderPDFEmbeds(control, imageType) {
@@ -94,6 +102,74 @@ async function openHybrid(control, mode, nested) {
   const path = nested ? c.paths[4] : c.paths[2];
   await c.leaf.setViewState({ type: "markdown", state: { file: path, mode, source: false } });
   if (mode === "source") c.leaf.view.editor.setCursor({ line: 0, ch: 0 });
+}
+
+async function verifyOpenMarkdown(control, mode, markdownSide) {
+  const c = globalThis[control];
+  c.plugin.settings.previewImageType = "SVGIMG";
+  const drawing = app.vault.getFileByPath(c.paths[6]);
+  const deadline = Date.now() + 5000;
+  const waitFor = async (predicate, label) => {
+    while (!predicate()) {
+      if (Date.now() > deadline) throw Error(`${label}: ${JSON.stringify({
+        actualMode: c.leaf.view.getMode?.(),
+        contents: c.leaf.view.contentEl?.innerHTML.slice(0, 2400),
+        images: [...c.leaf.view.contentEl?.querySelectorAll("[fileSource]") ?? []]
+          .map(el => ({ path: el.getAttribute("fileSource"), width: el.naturalWidth, visible: !!el.getClientRects().length })),
+      })}`);
+      await new Promise(resolve => window.setTimeout(resolve, 25));
+    }
+  };
+  await waitFor(() => c.plugin.isExcalidrawFile(drawing), "open-md drawing metadata did not become ready");
+  await c.leaf.setViewState({ type: "empty", state: {} });
+  if (!mode) {
+    await c.leaf.openFile(drawing);
+    if (c.leaf.view.getViewType() !== "markdown") throw Error("open-md did not open the Markdown editor by default");
+    return;
+  }
+  await c.leaf.setViewState({ type: "markdown", state: { file: c.paths[7], mode, source: false } });
+  const view = c.leaf.view;
+  app.workspace.setActiveLeaf(c.leaf, { focus: true });
+  if (mode === "source") view.editor.setCursor({ line: view.editor.lastLine(), ch: 0 });
+  await waitFor(() => {
+    const image = [...view.contentEl.querySelectorAll("[fileSource]")]
+      .find(el => el.getAttribute("fileSource") === drawing.path);
+    return image?.tagName === "IMG" && image.complete && image.naturalWidth > 0 && image.getClientRects().length;
+  }, `open-md did not render as a drawing embed in ${mode}`);
+  if (view.contentEl.textContent.includes(markdownSide)) throw Error("open-md embed exposed its Markdown side");
+}
+
+async function verifyPagePreview(control, index, showDrawing, expectImage, markdownSide) {
+  const c = globalThis[control];
+  const view = c.leaf.view;
+  const doc = view.contentEl.ownerDocument;
+  const win = doc.defaultView;
+  const path = c.paths[index];
+  const link = [...view.contentEl.querySelectorAll("a.internal-link")].find(el => el.getAttribute("data-href") === path);
+  if (!link) throw Error("Page Preview fixture link is missing");
+  const event = new win.MouseEvent("mouseover", { bubbles: true, ctrlKey: true, metaKey: true });
+  const hoverParent = { hoverPopover: null };
+  c.plugin.settings.renderImageInHoverPreviewForMDNotes = showDrawing;
+  app.workspace.trigger("hover-link", { event, hoverParent, targetEl: link, source: "preview", sourcePath: view.file.path, linktext: path });
+  try {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const preview = hoverParent.hoverPopover?.hoverEl;
+      if (preview) {
+        const image = [...preview.querySelectorAll("[fileSource]")].find(el => el.getAttribute("fileSource") === path);
+        if (expectImage ? image?.complete && image.naturalWidth > 0 :
+          !image && preview.textContent.includes(markdownSide)) return;
+      }
+      await new Promise(resolve => win.setTimeout(resolve, 25));
+    }
+    throw Error(`Page Preview did not show the expected side: ${JSON.stringify({
+      index, showDrawing, expectImage,
+      html: hoverParent.hoverPopover?.hoverEl?.outerHTML.slice(0, 1000),
+    })}`);
+  } finally {
+    hoverParent.hoverPopover?.hide();
+    c.plugin.settings.renderImageInHoverPreviewForMDNotes = c.renderImageInHoverPreviewForMDNotes;
+  }
 }
 
 async function createFixtures(control) {
@@ -170,6 +246,7 @@ async function cleanup(control, expectedPaths) {
   if (c.hadOwnAwaitInit) c.plugin.awaitInit = c.originalAwaitInit;
   else delete c.plugin.awaitInit;
   c.plugin.settings.previewImageType = c.previewImageType;
+  c.plugin.settings.renderImageInHoverPreviewForMDNotes = c.renderImageInHoverPreviewForMDNotes;
   if (c.root && c.parent) c.parent.insertBefore(c.root, c.next?.parentElement === c.parent ? c.next : null);
   if (c.leaf) { await c.leaf.setViewState({ type: "empty", state: {} }); c.leaf.detach(); }
   for (const path of c.owned) {
@@ -181,7 +258,8 @@ async function cleanup(control, expectedPaths) {
 }
 
 export async function runEmbedRecoveryScenario({ cli, drawingPath }) {
-  const paths = ["large.md", "note.md", "hybrid.excalidraw.md", "pixel.png", "nested.md", "pdf.excalidraw.md"]
+  const paths = ["large.md", "note.md", "hybrid.excalidraw.md", "pixel.png", "nested.md", "pdf.excalidraw.md",
+    "open-markdown.excalidraw.md", "frontmatter-consumer.md"]
     .map(kind => `__excalidraw_embed_${randomUUID()}_${kind}`);
   // Test-only CLI boundary: fn is always a function defined in this module, and
   // arguments are JSON literals in JavaScript source, never HTML/script markup.
@@ -206,7 +284,17 @@ export async function runEmbedRecoveryScenario({ cli, drawingPath }) {
   invoke(setup, drawingPath, paths);
   try {
     await act(createFixtures);
-    await act(createHybridFixtures);
+    await act(createHybridFixtures, MARKDOWN_SIDE);
+    await act(verifyOpenMarkdown, null, MARKDOWN_SIDE);
+    checks.push("open-md still opens the file in the Markdown editor by default");
+    for (const mode of ["source", "preview"]) {
+      await act(verifyOpenMarkdown, mode, MARKDOWN_SIDE);
+      checks.push(`open-md embeds the drawing side in ${mode}`);
+    }
+    for (const [index, showDrawing, expectImage] of [[6, false, false], [6, true, true], [2, true, false]]) {
+      await act(verifyPagePreview, index, showDrawing, expectImage, MARKDOWN_SIDE);
+    }
+    checks.push("Obsidian Page Preview honors the hover setting for open-md and preserves the Markdown side for embed-md");
     for (const imageType of ["SVGIMG", "PNG", "SVG"]) {
       await act(renderPDFEmbeds, imageType);
       checks.push(`${imageType}: native Markdown PDF preparation completes with three frames and a native PNG, without recursive drawing transclusion`);

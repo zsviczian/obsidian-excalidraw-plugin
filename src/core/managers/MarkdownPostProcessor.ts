@@ -38,6 +38,7 @@ import {
   isObsidianThemeDark,
   getFileCSSClasses,
   getSafeFrontmatter,
+  type ValidFrontmatter,
 } from "../../utils/obsidianUtils";
 import { linkClickModifierType } from "../../utils/modifierkeyHelper";
 import { ImageKey, getImageCache } from "../../shared/ImageCache";
@@ -897,9 +898,12 @@ const resolveEmbedTarget = (src: string, sourcePath: string): TFile | null => {
   return isExplicitImageEmbed(src) ? vault.getFileByPath(sourcePath) : null;
 };
 
-const embedsMarkdown = (file: TFile): boolean => {
-  const frontmatter = getSafeFrontmatter(metadataCache.getFileCache(file)?.frontmatter);
-  return Boolean(frontmatter["excalidraw-open-md"] || frontmatter["excalidraw-embed-md"]);
+const getCachedFrontmatter = (file: TFile | null): ValidFrontmatter =>
+  getSafeFrontmatter(file && metadataCache.getFileCache(file)?.frontmatter);
+
+const showsMarkdownInHover = (frontmatter: ValidFrontmatter): boolean => {
+  return Boolean(frontmatter["excalidraw-embed-md"] ||
+    (frontmatter["excalidraw-open-md"] && !plugin.settings.renderImageInHoverPreviewForMDNotes));
 };
 
 const getDrawingImageTarget = (embed: Element, sourcePath: string): TFile | null => {
@@ -907,7 +911,7 @@ const getDrawingImageTarget = (embed: Element, sourcePath: string): TFile | null
   const file = resolveEmbedTarget(src, sourcePath);
   if (!file || !(file instanceof TFile) || !plugin.isExcalidrawFile(file)) return null;
   if (isTextOnlyEmbed(embed)) return null;
-  if (embedsMarkdown(file) && !isExplicitImageEmbed(src)) return null;
+  if (getCachedFrontmatter(file)["excalidraw-embed-md"] && !isExplicitImageEmbed(src)) return null;
   return file;
 };
 
@@ -1098,21 +1102,12 @@ const tmpObsidianWYSIWYG = async (
     return; //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/835
   }
 
-  const safeFrontmatter = getSafeFrontmatter(ctx.frontmatter);
-  if (
-    (safeFrontmatter["excalidraw-open-md"] || safeFrontmatter["excalidraw-embed-md"] || embedsMarkdown(file)) &&
-    !(internalEmbedDiv.hasClass("internal-embed") && isExplicitImageEmbed(internalEmbedDiv.getAttribute("src")))
-  ) {
-    return;
-  }
-
-  if (!plugin.settings.renderImageInHoverPreviewForMDNotes) {
-    //const isHoverPopover = internalEmbedDiv.parentElement?.hasClass("hover-popover");
-    const safeFrontmatter = getSafeFrontmatter(ctx.frontmatter);
-    const shouldOpenMD = Boolean(safeFrontmatter["excalidraw-open-md"]);
-    if (isHoverPopover && shouldOpenMD) {
-      return;
-    }
+  const frontmatter = ctx.frontmatter ? getSafeFrontmatter(ctx.frontmatter) : getCachedFrontmatter(file);
+  const isInternalEmbed = internalEmbedDiv.hasClass("internal-embed");
+  if (!isInternalEmbed) {
+    const showMarkdown = isHoverPopover ? showsMarkdownInHover(frontmatter) :
+      frontmatter["excalidraw-open-md"] || frontmatter["excalidraw-embed-md"];
+    if (showMarkdown) return;
   }
 
   //const isPrinting = Boolean(internalEmbedDiv.hasClass("print"));
@@ -1129,7 +1124,7 @@ const tmpObsidianWYSIWYG = async (
   const markdownEmbed = internalEmbedDiv.hasClass("markdown-embed");
   const markdownReadingView = isPrinting || isMarkdownReadingMode; //internalEmbedDiv.hasClass("markdown-reading-view")
   if (
-    !internalEmbedDiv.hasClass("internal-embed") &&
+    !isInternalEmbed &&
     (markdownEmbed || markdownReadingView)
   ) {
     if (isPrinting) {
@@ -1263,6 +1258,8 @@ const tmpObsidianWYSIWYG = async (
   ) {
     return;
   }
+  const targetFrontmatter = embedTargetFile === file ? frontmatter : getCachedFrontmatter(embedTargetFile);
+  if (targetFrontmatter["excalidraw-embed-md"] && !isExplicitImageEmbed(embedSrc)) return;
 
   const currentPlugin = plugin;
   await renderMarkdownEmbed(el, internalEmbedDiv, ctx, {
@@ -1331,10 +1328,10 @@ export const markdownPostProcessor = async (
     containerEl && getParentOfClass(containerEl, "hover-popover"),
   );
   const safeFrontmatter = getSafeFrontmatter(ctx.frontmatter);
-  const isPreview =
-    isHoverPopover &&
-    Boolean(safeFrontmatter["excalidraw-open-md"]) &&
-    !plugin.settings.renderImageInHoverPreviewForMDNotes;
+  const isInternalEmbed = Boolean(containerEl?.closest(".internal-embed"));
+  const isMarkdownHover = isHoverPopover && !isInternalEmbed && showsMarkdownInHover(
+    ctx.frontmatter ? safeFrontmatter : getCachedFrontmatter(vault.getFileByPath(ctx.sourcePath)),
+  );
 
   //tmpObsidianWYSIWYG only knows how to handle the frontmatter/area-ref section that
   //renders this drawing's own preview. When this section contains real embeds of its
@@ -1357,7 +1354,7 @@ export const markdownPostProcessor = async (
     return;
   }
 
-  if (!isPreview && embeddedItems.length === 0) {
+  if (!isMarkdownHover && embeddedItems.length === 0) {
     if (isFrontmatter) {
       docIDs.add(ctx.docId);
     } else {
@@ -1385,8 +1382,10 @@ export const markdownPostProcessor = async (
   //transcluded text element or some other transcluded content inside the Excalidraw file
   //in reading mode these elements should be hidden
   const excalidrawFile = Boolean(safeFrontmatter["excalidraw-plugin"]);
-  if (!(isPreview || isMarkdownReadingMode || isPrinting) && excalidrawFile) {
-    if (!(safeFrontmatter["excalidraw-open-md"] || safeFrontmatter["excalidraw-embed-md"])) {
+  if (!(isMarkdownReadingMode || isPrinting) && excalidrawFile) {
+    const showMarkdown = isMarkdownHover || safeFrontmatter["excalidraw-embed-md"] ||
+      (!isInternalEmbed && !isHoverPopover && safeFrontmatter["excalidraw-open-md"]);
+    if (!showMarkdown) {
       setElementDisplay(el, "none");
       return;
     }
