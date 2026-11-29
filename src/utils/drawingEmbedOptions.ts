@@ -1,3 +1,4 @@
+/** Embed selection and display preferences shared by Markdown previews and EA. */
 import type ExcalidrawPlugin from "src/core/main";
 import { parseEmbedAlias } from "src/core/editor/embedDimensions";
 import type { App, TFile } from "obsidian";

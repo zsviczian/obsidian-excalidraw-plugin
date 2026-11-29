@@ -1,3 +1,4 @@
+/** Detached rendering of saved Markdown drawing embeds for Excalidraw Automate. */
 import type ExcalidrawPlugin from "src/core/main";
 import { readDrawingEmbedToken } from "src/core/editor/embedDimensions";
 import { EmbeddedFilesLoader, type EmbeddedFilesDataSource } from "src/shared/EmbeddedFileLoader";

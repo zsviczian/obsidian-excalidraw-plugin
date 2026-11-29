@@ -1,3 +1,4 @@
+/** Public input and output contracts for rendering saved Markdown drawing embeds. */
 import type { TFile } from "obsidian";
 import type { FileId } from "@zsviczian/excalidraw/types/element/src/types";
 import type { FileData } from "./embeddedFileLoaderTypes";

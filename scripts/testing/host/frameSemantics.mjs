@@ -215,6 +215,11 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
       const clipped = await render(`${drawing.path}#^clippedframe=frame-main,padding=10`);
       check(clipped?.kind === "svg" && clipped.svg.viewBox.baseVal.width === 220 &&
         clipped.svg.viewBox.baseVal.height === 140, `EA clipped-frame dimensions: ${clipped?.svg?.getAttribute("viewBox")}`);
+      for (const selection of ["area=inside", "group=inside", "frame=frame-marker"]) {
+        const region = await render(`${drawing.path}#^${selection}`);
+        check(region?.kind === "svg" && region.svg.viewBox.baseVal.width > 0 &&
+          region.svg.viewBox.baseVal.width < 200, `EA region ignored ${selection}: ${region?.svg?.getAttribute("viewBox")}`);
+      }
       const raster = await render(`![240x144](${encodeURI(drawing.name)})`, { format: "png", scale: 2 });
       const pngHeader = raster?.kind === "png" && new DataView(await raster.png.slice(0, 24).arrayBuffer());
       check(pngHeader && pngHeader.getUint32(16) === 400 && pngHeader.getUint32(20) === 240 && raster.width === "240", "EA PNG lost thumbnail bounds or scale");
@@ -222,7 +227,10 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
       check(await render(drawing.path, { signal: abort.signal }).catch(error => error.name) === "AbortError", "EA ignored cancellation");
 
       try {
-        await app.fileManager.processFrontMatter(drawing, fm => { fm["excalidraw-open-md"] = true; fm["excalidraw-embed-md"] = true; });
+        await app.fileManager.processFrontMatter(drawing, fm => { fm["excalidraw-open-md"] = true; });
+        await c.waitFor(() => app.metadataCache.getFileCache(drawing)?.frontmatter?.["excalidraw-open-md"], "EA Markdown opening preference");
+        check((await render(`![[${drawing.name}]]`))?.kind === "svg", "EA open-md preference incorrectly changed the embed side");
+        await app.fileManager.processFrontMatter(drawing, fm => { fm["excalidraw-embed-md"] = true; });
         await c.waitFor(() => app.metadataCache.getFileCache(drawing)?.frontmatter?.["excalidraw-embed-md"], "EA Markdown-side metadata");
         const markdown = await render(`![[${drawing.name}]]`);
         check(markdown?.kind === "markdown" && markdown.file === drawing && markdown.subpath === "", "EA ignored Markdown-side preference");
