@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInAppTask } from "./inAppTask.mjs";
 import { behaviorEnvironment } from "./behaviorEnvironment.mjs";
-import { behaviorInputDriver } from "./behaviorMatrix.mjs";
+import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs";
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
@@ -17,7 +17,7 @@ export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
   for (const id of ["main", "popout"]) {
     const execute = new Function(`return async function(c,path,context,template,modifier,font){
       const env=await (${behaviorEnvironment.toString()})(c,path,context,template,${completeConsoleErrors.toString()},${settleBrowserDiagnostics.toString()});
-      const runCase=c.case.bind(c);c.case=async (...args)=>{c.phase=args[0];return runCase(...args);};
+      (${collectBehaviorCases.toString()})(c);
       await (${exercise.toString()})(c,env,template,modifier,context.id,font);
       return {tests:c.tests,consoleErrors:c.externalConsoleErrors||[],windowErrors:env.windowErrors,browserIdle:env.browserIdle};
     }`)();
@@ -248,6 +248,7 @@ async function exercise(c, env, template, modifier, context, font) {
       await c.waitFor(() => (element = find(links))?.hasTextLink && !element.text.includes("https://"), "Markdown labels and link action immediately after paste");
       check(element.text.includes("Google") && element.text.includes("Bing") && !element.link, "paste changed link targets or ignored disabled link sync");
       const id = element.id;
+      editor.focus();
       await key("z", "KeyZ", 90, modifier);
       await c.waitFor(() => !api.getSceneElements().some(el => el.id === id), "one undo removes pasted text");
       await key("z", "KeyZ", 90, modifier | 8);

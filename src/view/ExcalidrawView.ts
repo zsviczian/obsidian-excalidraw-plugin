@@ -6474,16 +6474,24 @@ export default class ExcalidrawView
         this.excalidrawData === drawingData &&
         !this.isClosingOrMigrating();
 
-      // The fork inserts and lays out the text after onPaste returns.
-      window.setTimeout(() => {
+      // Wait for the fork to commit the insertion to history before updating its display text.
+      const unsubscribe = api.onChange((elements, appState) => {
+        if (!isCurrent()) {
+          stopWaiting();
+          return;
+        }
+        const newElements = elements
+          .filter((el) => el.type === "text" && !el.isDeleted)
+          .filter((el) =>
+            appState.selectedElementIds[el.id] &&
+            !previousIds.has(el.id) &&
+            pastedSources.has(el.rawText || el.originalText),
+          );
+        if (newElements.length === 0) {
+          return;
+        }
+        stopWaiting();
         void (async () => {
-          if (!isCurrent()) {
-            return;
-          }
-          const newElements = api.getSceneElements()
-            .filter((el) => el.type === "text")
-            .filter((el) => !previousIds.has(el.id) && pastedSources.has(el.rawText || el.originalText));
-
           //collect would-be image elements and their corresponding files and links
           const imageElementsMap = new Map<
             ExcalidrawTextElement,
@@ -6612,6 +6620,12 @@ export default class ExcalidrawView
           errorlog({ where: "ExcalidrawView.onPaste", error });
         });
       });
+      // Some clipboard content is handled by the fork as an image, chart, or native embed.
+      const timeout = window.setTimeout(unsubscribe, 1000);
+      const stopWaiting = () => {
+        window.clearTimeout(timeout);
+        unsubscribe();
+      };
     }
     return true;
   }

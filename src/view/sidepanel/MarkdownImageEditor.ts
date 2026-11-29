@@ -183,6 +183,7 @@ class MarkdownImageEditorController {
   private renderGeneration = 0;
   private closed = false;
   private closePromise: Promise<void> | null = null;
+  private removePopoutCloseShortcut: (() => void) | null = null;
   private editorChangeRef: EventRef | null = null;
   private selectionGeneration = 0;
   private initializing = false;
@@ -253,37 +254,11 @@ class MarkdownImageEditorController {
       });
       this.tab.onClose = () => void this.close();
       const tab = this.tab;
-      const mainDocument = this.app.workspace.containerEl.ownerDocument;
-      tab.containerEl.addEventListener(
-        "keydown",
-        (event) => {
-          if (
-            event.key.toLowerCase() !== "w" ||
-            !(DEVICE.isMacOS ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) ||
-            event.altKey ||
-            event.shiftKey ||
-            tab.containerEl.ownerDocument === mainDocument
-          ) {
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          if (!this.closed) {
-            const popoutDocument = tab.containerEl.ownerDocument;
-            void this.dispose().then(() => {
-              if (
-                sidepanel.leaf.view === sidepanel &&
-                sidepanel.containerEl.ownerDocument === popoutDocument
-              ) {
-                sidepanel.leaf.detach();
-              }
-            });
-          }
-        },
-        { capture: true },
-      );
       this.tab.onFocus = (view) => void this.handleSidepanelFocus(view);
-      this.tab.onWindowMigrated = () => void this.rebuildEditor();
+      this.tab.onWindowMigrated = () => {
+        this.bindPopoutCloseShortcut(tab, sidepanel.leaf);
+        void this.rebuildEditor();
+      };
       this.tab.onExcalidrawViewClosed = () => void this.invalidateOwner(false);
       this.watchActiveExcalidrawView();
       this.renderPanel();
@@ -291,6 +266,7 @@ class MarkdownImageEditorController {
       if (!this.tab || this.closed || !this.ensureOwnerValid()) {
         return false;
       }
+      this.bindPopoutCloseShortcut(tab, sidepanel.leaf);
       this.sidepanelRevealComplete = true;
 
       if (!element) {
@@ -2391,9 +2367,41 @@ class MarkdownImageEditorController {
     return (this.closePromise ??= this.finishClosing());
   }
 
+  private bindPopoutCloseShortcut(tab: ExcalidrawSidepanelTab, leaf: WorkspaceLeaf): void {
+    this.removePopoutCloseShortcut?.();
+    this.removePopoutCloseShortcut = null;
+    const document = tab.containerEl.ownerDocument;
+    const ownerWindow = document.defaultView;
+    if (!ownerWindow || document === this.app.workspace.containerEl.ownerDocument) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mod = DEVICE.isMacOS ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (
+        !mod || event.shiftKey || event.altKey || event.key.toLowerCase() !== "w" ||
+        !event.composedPath().includes(tab.containerEl)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!this.closed) {
+        void this.dispose().then(() => {
+          if (leaf.containerEl.isConnected && leaf.containerEl.ownerDocument === document) {
+            leaf.detach();
+          }
+        });
+      }
+    };
+    ownerWindow.addEventListener("keydown", onKeyDown, true);
+    this.removePopoutCloseShortcut = () => ownerWindow.removeEventListener("keydown", onKeyDown, true);
+  }
+
   private async finishClosing(): Promise<void> {
     const canClearOwnerEditing = this.isOwnerIdentityValid();
     this.closed = true;
+    this.removePopoutCloseShortcut?.();
+    this.removePopoutCloseShortcut = null;
     this.sidepanelRevealComplete = false;
     if (activeController === this) {
       activeController = null;
