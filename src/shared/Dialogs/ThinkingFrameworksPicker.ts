@@ -6,7 +6,7 @@ import type { VisualResource } from "src/types/visualResourceTypes";
 import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
 import { setElementHidden } from "src/utils/htmlUtils";
 import { VisualResourceGallery, visualResourceButton } from "../visualResources/VisualResourceGallery";
-import { filterVisualResources } from "../visualResources/visualResourceModel";
+import { filterVisualResources, frameworkResource } from "../visualResources/visualResourceModel";
 
 export type FrameworkChoice = { kind: "framework"; item: LibraryItem } | { kind: "blank" } | { kind: "cancel" };
 const SNOOZE = 7 * 24 * 60 * 60 * 1000;
@@ -72,10 +72,7 @@ export class ThinkingFrameworksPicker extends Modal {
     const load = async () => {
       const local = await catalog.list();
       if (!this.openPicker) return;
-      resources = local.map(({ path, item }): VisualResource => ({
-        locator: { provider: "framework", path, id: item.id }, kind: "framework",
-        title: item.name, source: path, keywords: [], previewElements: item.elements,
-      }));
+      resources = local.map(({ path, item }) => frameworkResource(path, item));
       setElementHidden(download, !!resources.length);
       redraw();
     };

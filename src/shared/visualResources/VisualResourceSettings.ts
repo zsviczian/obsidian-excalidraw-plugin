@@ -2,7 +2,8 @@ import { Modal, Notice, Setting, setTooltip } from "obsidian";
 import type ExcalidrawPlugin from "src/core/main";
 import { t } from "src/lang/helpers";
 import type { VisualDiscoveryRule } from "src/types/visualResourceTypes";
-import { compileVisualRules } from "./visualResourceModel";
+import { compileVisualExclusions, compileVisualRules } from "./visualResourceModel";
+import { indexedVisualFrameNames, readVisualResourceCandidate } from "./visualResourceDiscovery";
 import { visualResourceButton } from "./VisualResourceGallery";
 
 const RULE_KINDS = [["icon", "VR_ICON"], ["drawing", "VR_DRAWING"], ["frame", "VR_FRAME_SEARCH_RULES"]] as const;
@@ -192,18 +193,16 @@ export class VisualResourceSettings extends Modal {
 
   private test(status: HTMLElement, query: string): void {
     const match = compileVisualRules(this.kind, this.draft.rules[this.kind]);
+    const excluded = compileVisualExclusions(this.draft.excludeFolders);
+    const search = query.trim().toLowerCase();
     const results: string[] = [];
     for (const file of this.app.vault.getFiles()) {
-      if (query && !file.path.toLowerCase().includes(query.trim().toLowerCase())) continue;
-      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-      const frames: unknown = frontmatter?.["excalidraw-anchors"];
-      const names = this.kind === "frame" ? Array.isArray(frames) ? frames.filter(name => typeof name === "string") : [] : [""];
+      if (file.extension === "excalidrawlib" || excluded(file.path) || !file.path.toLowerCase().includes(search)) continue;
+      const candidate = readVisualResourceCandidate(this.plugin, file);
+      if (!candidate.image && !candidate.drawing && candidate.extension !== "md") continue;
+      const names = this.kind === "frame" ? indexedVisualFrameNames(candidate) : [""];
       for (const name of names) {
-        const rules = match({
-          path: file.path, basename: file.basename, folder: file.parent?.path ?? "", size: file.stat.size,
-          extension: file.extension.toLowerCase(), drawing: this.plugin.isExcalidrawFile(file), image: false,
-          properties: frontmatter, frame: name ? { name } : undefined,
-        });
+        const rules = match(name ? { ...candidate, frame: { name } } : candidate);
         if (rules.length) results.push(file.path + " · " + rules.map(rule => rule.keyword).join(", "));
       }
       if (results.length >= 25) break;

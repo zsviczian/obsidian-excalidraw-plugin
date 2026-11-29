@@ -4,7 +4,7 @@ import { t } from "src/lang/helpers";
 import type { VisualResource } from "src/types/visualResourceTypes";
 import { setElementHidden } from "src/utils/htmlUtils";
 import { removeStyle, setStyle } from "src/utils/styleUtils";
-import type { VisualResources } from "./VisualResources";
+import type { PreviewDependencyStamps, VisualResources } from "./VisualResources";
 import { visualResourceKey } from "./visualResourceModel";
 
 const PAGE_SIZE = 48;
@@ -194,6 +194,7 @@ export class VisualResourceGallery extends Component implements HoverParent {
     }
     const focused = this.root.ownerDocument.activeElement as HTMLElement | null;
     const dark = this.root.ownerDocument.body.hasClass("theme-dark");
+    const dependencies: PreviewDependencyStamps = new Map();
     let next = this.empty.nextElementSibling;
     for (const resource of visible) {
       const key = visualResourceKey(resource.locator);
@@ -214,7 +215,7 @@ export class VisualResourceGallery extends Component implements HoverParent {
       card.update(resource, selected);
       this.controls.push(card.control);
       if (card.checkbox) this.checkboxes.set(card.checkbox, resource);
-      this.queuePreview(card, resource, dark);
+      this.queuePreview(card, resource, dark, dependencies);
     }
     if (focused?.isConnected && this.root.contains(focused) && this.root.ownerDocument.activeElement !== focused) {
       focused.focus({ preventScroll: true });
@@ -368,8 +369,8 @@ export class VisualResourceGallery extends Component implements HoverParent {
     this.drain();
   }
 
-  private queuePreview(card: GalleryCard, resource: VisualResource, dark: boolean): void {
-    const stamp = this.service.previewKey(resource, dark);
+  private queuePreview(card: GalleryCard, resource: VisualResource, dark: boolean, dependencies: PreviewDependencyStamps): void {
+    const stamp = this.service.previewKey(resource, dark, dependencies);
     const { preview } = card;
     preview.desired = stamp;
     if (preview.ready === stamp || preview.loading === stamp) return;

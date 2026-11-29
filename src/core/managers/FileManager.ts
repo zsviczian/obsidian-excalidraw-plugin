@@ -62,6 +62,8 @@ export class PluginFileManager {
   private plugin: ExcalidrawPlugin;
   private app: App;
   private excalidrawFiles: Set<TFile> = new Set<TFile>();
+  private frameworkPickers = new Set<ThinkingFrameworksPicker>();
+  private disposed = false;
 
   get settings() {
     return this.plugin.settings;
@@ -137,6 +139,9 @@ export class PluginFileManager {
   }
 
   public destroy() {
+    this.disposed = true;
+    for (const picker of this.frameworkPickers) picker.close();
+    this.frameworkPickers.clear();
     this.excalidrawFiles.clear();
   }
 
@@ -190,15 +195,16 @@ export class PluginFileManager {
   }
 
   public async prepareDrawing(): Promise<PreparedDrawing> {
-    const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+    const selection = await this.selectTemplate();
     if (selection.kind === "cancel") return selection;
     return { kind: "ready", data: await this.getDrawingContent(selection.kind === "template" ? selection.file : undefined) };
   }
 
   /** Resolve all prompts before the interactive creation path touches the vault or workspace. */
   public async prepareInteractiveDrawing(forceFramework = false): Promise<PreparedDrawing> {
+    if (this.disposed) return { kind: "cancel" };
     if (!forceFramework) {
-      const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+      const selection = await this.selectTemplate();
       if (selection.kind === "cancel") return selection;
       if (selection.kind === "template") return { kind: "ready", data: await this.getDrawingContent(selection.file) };
       if (!this.settings.frameworksOnBlank || this.settings.frameworksSnoozedUntil > Date.now() || !this.plugin.visualResources) {
@@ -206,10 +212,19 @@ export class PluginFileManager {
       }
     }
     const picker = new ThinkingFrameworksPicker(this.plugin);
-    picker.open();
-    const choice = await picker.result;
-    if (choice.kind === "cancel") return choice;
-    return { kind: "ready", data: await this.getDrawingContent(undefined, choice.kind === "framework" ? choice.item : undefined) };
+    this.frameworkPickers.add(picker);
+    try {
+      picker.open();
+      const choice = await picker.result;
+      if (this.disposed || choice.kind === "cancel") return { kind: "cancel" };
+      return { kind: "ready", data: await this.getDrawingContent(undefined, choice.kind === "framework" ? choice.item : undefined) };
+    } finally { this.frameworkPickers.delete(picker); }
+  }
+
+  private async selectTemplate() {
+    if (this.disposed) return { kind: "cancel" } as const;
+    const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+    return this.disposed ? { kind: "cancel" } as const : selection;
   }
 
   private async getDrawingContent(template?: TFile, framework?: LibraryItem): Promise<string> {

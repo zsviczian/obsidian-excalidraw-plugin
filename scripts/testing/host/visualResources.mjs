@@ -736,6 +736,14 @@ async function exercise(c, drawingPath, library) {
         persistedThumbnail = { drawing: linked, attachment: inside, url: changed };
         const [namedFrame] = await resources.frames(nestedResource);
         check(namedFrame?.title === "Linked drawing frame", "The nested-drawing fixture has no named frame");
+        const indexedFrame = { ...namedFrame.locator, frame: namedFrame.title };
+        await resources.collections.curate([indexedFrame, namedFrame.locator], { favorite: true });
+        try {
+          const curated = await resources.curatedFrames();
+          check(curated.some(item => item.locator.path === nested.path && item.locator.frame === indexedFrame.frame) &&
+            curated.some(item => item.locator.path === nested.path && item.locator.frame === namedFrame.locator.frame),
+            "Curated frame lookup lost a saved named reference or an exact frame ID");
+        } finally { await resources.collections.curate([indexedFrame, namedFrame.locator], { favorite: false }); }
         const frameKey = JSON.stringify([nested.path, namedFrame.locator.frame, false]);
         const frameStamp = resources.previewKey(namedFrame, false);
         const oldPng = await (await win.fetch(url)).blob();
@@ -874,7 +882,12 @@ async function exercise(c, drawingPath, library) {
     check(disk.visualResources.unknownPreference === "retain" && disk.frameworksSnoozedUntil > Date.now(),
       "New preferences did not persist on disk");
     const previous = plugin;
+    const pendingFramework = plugin.prepareInteractiveDrawing(true);
+    const owner = workspace.containerEl.ownerDocument;
+    await c.waitFor(() => owner.querySelector(".excalidraw-framework-picker"), "framework picker present before unloading the plugin");
     await app.plugins.disablePlugin(id);
+    check((await pendingFramework).kind === "cancel" && !owner.querySelector(".excalidraw-framework-picker"),
+      "Plugin unload did not close and settle the pending framework picker");
     await app.plugins.enablePlugin(id);
     await c.waitFor(() => app.plugins.plugins[id]?.isReady && app.plugins.plugins[id] !== previous, "fresh plugin startup");
     plugin = app.plugins.plugins[id];

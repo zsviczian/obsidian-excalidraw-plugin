@@ -172,8 +172,8 @@ type LoadImageOptions = {
   onStaleCacheHit?: (validation: DeferredCacheValidation) => void;
   deferUncachedExcalidraw?: boolean;
   onExcalidrawGenerationDeferred?: () => void;
-  /** A transient gallery may reuse a bounded cache hit and cap any generated SVG. */
-  transientExcalidrawPreviewBytes?: number;
+  /** Reuse a bounded Excalidraw cache entry without generating a new SVG. */
+  cachedExcalidrawMaxBytes?: number;
   markdownTransclusionRender?: MarkdownImageRenderSettings;
   fileId?: FileId;
   pdfScale?: number;
@@ -904,7 +904,7 @@ export class EmbeddedFilesLoader {
     bypassCache = false,
     onStaleCacheHit,
     deferUncachedGeneration = false,
-    transientPreviewBytes,
+    cachedPreviewMaxBytes,
   }: {
     isDark: boolean;
     file: TFile;
@@ -916,7 +916,7 @@ export class EmbeddedFilesLoader {
     bypassCache?: boolean;
     onStaleCacheHit?: (validation: DeferredCacheValidation) => void;
     deferUncachedGeneration?: boolean;
-    transientPreviewBytes?: number;
+    cachedPreviewMaxBytes?: number;
   }): Promise<{
     dataURL: DataURL;
     hasSVGwithBitmap: boolean;
@@ -924,7 +924,6 @@ export class EmbeddedFilesLoader {
     size?: Size;
     generationDeferred?: boolean;
   }> {
-    const maxPreviewDimension = transientPreviewBytes === undefined ? undefined : 16_384;
     if (this.terminate) {
       return { dataURL: "" as DataURL, hasSVGwithBitmap: false };
     }
@@ -995,8 +994,8 @@ export class EmbeddedFilesLoader {
           expectedPayloadKind: "svg",
           requireSvgInspectionMetadata: true,
           svgFormat: "data-url",
-          maxPayloadBytes: transientPreviewBytes,
-          maxIntrinsicDimension: maxPreviewDimension,
+          maxPayloadBytes: cachedPreviewMaxBytes,
+          maxIntrinsicDimension: cachedPreviewMaxBytes === undefined ? undefined : 16_384,
           onCacheHit: ({ mtime, size, hasSVGwithBitmap }) => {
             cachedSize = size;
             cachedHasSVGwithBitmap = hasSVGwithBitmap;
@@ -1024,7 +1023,7 @@ export class EmbeddedFilesLoader {
       };
     }
 
-    if (deferUncachedGeneration) {
+    if (deferUncachedGeneration || cachedPreviewMaxBytes !== undefined) {
       return {
         dataURL: null,
         hasSVGwithBitmap,
@@ -1132,17 +1131,11 @@ export class EmbeddedFilesLoader {
       height > 0
         ? { width, height }
         : undefined;
-    if (maxPreviewDimension && size && Math.max(size.width, size.height) > maxPreviewDimension) {
-      return { dataURL: null, hasSVGwithBitmap: false, generationDeferred: true };
-    }
     const svgBlob = new Blob([svg.outerHTML.replaceAll("&nbsp;", " ")], {
       type: "image/svg+xml",
     });
-    if (transientPreviewBytes !== undefined && svgBlob.size > transientPreviewBytes) {
-      return { dataURL: null, hasSVGwithBitmap: false, generationDeferred: true };
-    }
     const dURL = await blobToDataURL(svgBlob);
-    if (shouldUseCache && transientPreviewBytes === undefined) {
+    if (shouldUseCache) {
       // Scene cache hits need enough metadata to avoid reparsing the SVG merely
       // to rediscover bitmap content and intrinsic dimensions.
       getImageCache().addImageToCache(cacheKey, "", svgBlob, {
@@ -1262,7 +1255,7 @@ export class EmbeddedFilesLoader {
           bypassCache: options?.bypassCache,
           onStaleCacheHit: options?.onStaleCacheHit,
           deferUncachedGeneration: options?.deferUncachedExcalidraw,
-          transientPreviewBytes: options?.transientExcalidrawPreviewBytes,
+          cachedPreviewMaxBytes: options?.cachedExcalidrawMaxBytes,
         });
         if (this.terminate) {
           return null;

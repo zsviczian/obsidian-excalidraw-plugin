@@ -2,6 +2,7 @@ import type {
   VisualDiscoveryCandidate, VisualDiscoveryRule, VisualResource, VisualResourceFilter, VisualResourceLocator,
 } from "src/types/visualResourceTypes";
 import type { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types";
+import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
 
 const ICON_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "svg", "webp"];
 export const MAX_THUMBNAIL_ELEMENTS = 2400;
@@ -92,7 +93,7 @@ export function compileVisualRules(kind: "icon" | "drawing" | "frame", rules: re
     if (kind === "icon" && !extensions.length && !file.drawing && !ICON_EXTENSIONS.includes(file.extension)) return [];
     if (extensions.length && !extensions.includes(file.extension)) return [];
     if (folder && !folder.test(file.folder) || Number.isFinite(maxKb) && file.size / 1024 > maxKb) return [];
-    if (rule.frameType && rule.frameType !== file.frame?.type) return [];
+    if (rule.frameType && (!file.frame || file.frame.type && rule.frameType !== file.frame.type)) return [];
     if (rule.property) {
       const property = file.properties?.[rule.property];
       const values = Array.isArray(property) ? property : [property];
@@ -103,6 +104,11 @@ export function compileVisualRules(kind: "icon" | "drawing" | "frame", rules: re
     if (!match) return [];
     return [{ group: kind + ":" + rule.name, keyword: match[1]?.trim() || file.frame?.name || file.basename }];
   });
+}
+
+export function frameworkResource(path: string, item: LibraryItem): VisualResource {
+  return { locator: { provider: "framework", path, id: item.id }, kind: "framework",
+    title: item.name || item.id, source: path, keywords: [], previewElements: item.elements };
 }
 
 /** Apply independent resource-kind, discovery-group, and text filters. */

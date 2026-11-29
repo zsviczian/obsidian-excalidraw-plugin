@@ -309,7 +309,7 @@ export class VisualResourcePanel {
         data = resources;
         refresh(false);
       };
-      void Promise.all([this.service.list(this.script, data.length ? undefined : progressive), this.collection ? this.service.curatedFrames() : []]).then(([resources, curated]) => {
+      void Promise.all([this.service.list(this.script, data.length ? undefined : progressive), this.collection ? this.service.curatedFrames(this.script) : []]).then(([resources, curated]) => {
         if (closed || revision !== load) return;
         data = resources;
         curatedFrames = curated;

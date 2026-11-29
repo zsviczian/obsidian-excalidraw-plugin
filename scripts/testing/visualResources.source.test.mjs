@@ -16,6 +16,8 @@ test("visual discovery combines AND rules, OR groups and independent catch-all",
   assert.deepEqual(match(candidate), [{ group: "icon:Assets", keyword: "Star" }]);
   assert.deepEqual(match({ ...candidate, folder: "Other" }), []);
   const roleMatch = model.compileVisualRules("frame", [{ name: "Marked", pattern: "^Review (.+)", frameType: "magicframe", property: "tags", value: "#approved" }]);
+  assert.deepEqual(roleMatch({ ...candidate, frame: { name: "Review Phase 1" }, properties: { tags: ["approved"] } }),
+    [{ group: "frame:Marked", keyword: "Phase 1" }], "indexed names have no role yet");
   assert.deepEqual(roleMatch({ ...candidate, frame: { name: "Review Phase 1", type: "frame" }, properties: { tags: ["approved"] } }), []);
   assert.deepEqual(roleMatch({ ...candidate, frame: { name: "Review Phase 1", type: "magicframe" }, properties: { tags: ["approved"] } }),
     [{ group: "frame:Marked", keyword: "Phase 1" }]);
@@ -168,6 +170,11 @@ test("collections replay edits on the latest file and retain memberships through
     vault.trigger("delete", { path: moved.path });
     await store.curate([moved], { manual: true });
     assert.equal(store.state(moved).favorite, false);
+    const beforeUnload = await vault.read(file);
+    const retiredEdit = store.curate([moved], { favorite: true });
+    store.onunload();
+    await assert.rejects(retiredEdit, /retired/);
+    assert.equal(await vault.read(file), beforeUnload);
   } finally { harness.close(); }
 });
 
@@ -257,7 +264,7 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
   const asset = readFileSync(new URL("../../visual-frameworks/thinking-frameworks.excalidrawlib", import.meta.url), "utf8");
   const directory = readFileSync(new URL("../../visual-frameworks/directory-info.json", import.meta.url), "utf8");
   const remote = JSON.parse(directory)[0];
-  let requested = [], shutdown = false, current = directory;
+  let requested = [], shutdown = false, current = directory, pendingAsset;
   let now = 1800000000000;
   const dateNow = Date.now;
   Date.now = () => now;
@@ -265,6 +272,7 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     obsidian: { ...obsidian, Modal: class {}, Setting: class {}, requestUrl: async ({ url }) => {
       requested.push(url);
       if (shutdown) throw Error("Offline");
+      if (url !== "catalog" && pendingAsset) return { text: await pendingAsset };
       return { text: url === "catalog" ? current : asset };
     }},
     "src/constants/constants": { restoreLibraryItems: items => items },
@@ -308,5 +316,18 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     now += 24 * 60 * 60 * 1000;
     assert.deepEqual(await catalog.updates(), []);
     assert.equal((await catalog.list()).length, 21);
+    shutdown = false;
+    let finishAsset;
+    pendingAsset = new Promise(resolve => { finishAsset = resolve; });
+    const retired = new FrameworkCatalog(plugin);
+    await vault.trash(file);
+    const install = retired.install();
+    const downloads = requested.filter(url => url.startsWith("files/")).length;
+    for (let turn = 0; turn < 12 && requested.filter(url => url.startsWith("files/")).length === downloads; turn++) await Promise.resolve();
+    assert.ok(requested.filter(url => url.startsWith("files/")).length > downloads, "library download is in flight");
+    retired.destroy();
+    finishAsset(asset);
+    await assert.rejects(install, /changed during installation/);
+    assert.equal(vault.getFileByPath(path), null, "a completed download cannot recreate a library after unload");
   } finally { Date.now = dateNow; harness.close(); }
 });

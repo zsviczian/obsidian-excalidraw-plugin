@@ -61,15 +61,25 @@ export function readResourceCollections(raw: string): CollectionFile {
   return { version: 1, resources, playlists };
 }
 
-function findResource(data: CollectionFile, locator: VisualResourceLocator): string | undefined {
-  const key = visualResourceKey(locator);
-  const records = Object.entries(data.resources);
-  if (locator.provider === "stencil") {
-    const exact = records.find(([, resource]) => resource.locator.provider === "stencil" &&
-      !resource.missing && resource.locator.id === locator.id && resource.locator.path === locator.path);
-    return exact?.[0];
+function collectionKey(locator: VisualResourceLocator): string {
+  return locator.provider === "stencil" ? JSON.stringify([locator.provider, locator.id, locator.path]) : visualResourceKey(locator);
+}
+
+function indexResources(data: CollectionFile): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const [id, resource] of Object.entries(data.resources)) {
+    if (resource.missing) continue;
+    const key = collectionKey(resource.locator);
+    if (!index.has(key)) index.set(key, id);
   }
-  return records.find(([, resource]) => !resource.missing && visualResourceKey(resource.locator) === key)?.[0];
+  return index;
+}
+
+function removeUncuratedResource(data: CollectionFile, id: string): boolean {
+  const resource = data.resources[id];
+  if (!resource || resource.favorite || resource.manual || Object.values(data.playlists).some(list => list.members.includes(id))) return false;
+  delete data.resources[id];
+  return true;
 }
 
 type CollectionEdit = (data: CollectionFile) => void;
@@ -80,6 +90,7 @@ export class ResourceCollections extends Component {
   private data = empty();
   private loadedPath = "";
   private revision = 0;
+  private disposed = false;
   private queue: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
   private stateIndex = new Map<string, { favorite: boolean; memberships: string[] }>();
@@ -107,6 +118,11 @@ export class ResourceCollections extends Component {
     }));
   }
 
+  public onunload(): void {
+    this.disposed = true;
+    this.listeners.clear();
+  }
+
   private notify(): void { this.listeners.forEach(listener => listener()); }
 
   /** Subscribe to refreshed local and external curation. */
@@ -117,11 +133,12 @@ export class ResourceCollections extends Component {
 
   /** Reload when opening the gallery, including changes made while the plugin was inactive. */
   public async refresh(): Promise<void> {
+    if (this.disposed) return;
     const path = this.path;
     const revision = ++this.revision;
     const file = this.plugin.app.vault.getFileByPath(path);
     const data = file ? readResourceCollections(await this.plugin.app.vault.read(file)) : empty();
-    if (path !== this.path || revision !== this.revision) return;
+    if (this.disposed || path !== this.path || revision !== this.revision) return;
     this.loadedPath = path;
     this.data = data;
     const playlists = new Map<string, string[]>();
@@ -131,8 +148,8 @@ export class ResourceCollections extends Component {
       playlists.set(member, memberships);
     }
     this.stateIndex.clear();
-    for (const [id, resource] of Object.entries(data.resources)) if (!resource.missing) {
-      this.stateIndex.set(this.stateKey(resource.locator), { favorite: !!resource.favorite, memberships: playlists.get(id) ?? [] });
+    for (const [key, id] of indexResources(data)) {
+      this.stateIndex.set(key, { favorite: !!data.resources[id].favorite, memberships: playlists.get(id) ?? [] });
     }
     this.notify();
   }
@@ -145,22 +162,21 @@ export class ResourceCollections extends Component {
 
   /** Return the favorite and membership state of a resource. */
   public state(locator: VisualResourceLocator) {
-    return this.stateIndex.get(this.stateKey(locator)) ?? { favorite: false, memberships: [] };
-  }
-
-  private stateKey(locator: VisualResourceLocator): string {
-    return locator.provider === "stencil" ? JSON.stringify([locator.provider, locator.id, locator.path]) : visualResourceKey(locator);
+    return this.stateIndex.get(collectionKey(locator)) ?? { favorite: false, memberships: [] };
   }
 
   /** Apply one explicit user intent to one or more resources together. */
   public curate(locators: VisualResourceLocator[], options: { favorite?: boolean; manual?: boolean; playlist?: string; member?: boolean }): Promise<void> {
     return this.edit(data => {
+      const indexed = indexResources(data);
       for (const locator of locators) {
-        let id = findResource(data, locator);
+        const key = collectionKey(locator);
+        let id = indexed.get(key);
         if (!id) {
           if (!options.favorite && !options.manual && !options.member) continue;
           id = this.id();
-          data.resources[id] = { locator };
+          data.resources[id] = { locator: { ...locator } };
+          indexed.set(key, id);
         }
         const resource = data.resources[id];
         if (options.favorite !== undefined) resource.favorite = options.favorite || undefined;
@@ -170,7 +186,7 @@ export class ResourceCollections extends Component {
           list.members = list.members.filter(member => member !== id);
           if (options.member) list.members.push(id);
         }
-        if (!resource.favorite && !resource.manual && !Object.values(data.playlists).some(entry => entry.members.includes(id))) delete data.resources[id];
+        if (removeUncuratedResource(data, id)) indexed.delete(key);
       }
     });
   }
@@ -195,10 +211,7 @@ export class ResourceCollections extends Component {
       if (Object.values(data.playlists).some(playlist => playlist.parent === id)) throw Error("Playlist contains children");
       const { members } = data.playlists[id];
       delete data.playlists[id];
-      for (const member of members) {
-        const resource = data.resources[member];
-        if (resource && !resource.favorite && !resource.manual && !Object.values(data.playlists).some(list => list.members.includes(member))) delete data.resources[member];
-      }
+      for (const member of members) removeUncuratedResource(data, member);
     });
   }
 
@@ -232,6 +245,7 @@ export class ResourceCollections extends Component {
   }
 
   private edit(edit: CollectionEdit, create = true): Promise<void> {
+    if (this.disposed) return Promise.reject(Error("Resource collections retired"));
     const path = this.path;
     return new Promise((resolve, reject) => {
       const active = this.scheduled.get(path);
@@ -248,9 +262,13 @@ export class ResourceCollections extends Component {
   }
 
   private async write(path: string, edits: ScheduledEdit[]): Promise<void> {
-    if (path !== this.path) throw Error("Resource collections folder changed");
+    const validate = () => {
+      if (this.disposed || path !== this.path) throw Error("Resource collections target retired");
+    };
+    validate();
     const vault = this.plugin.app.vault;
     const apply = (raw: string | null) => {
+      validate();
       const data = raw === null ? empty() : readResourceCollections(raw);
       const before = JSON.stringify(data);
       for (const entry of edits) entry.edit(data);
@@ -264,7 +282,7 @@ export class ResourceCollections extends Component {
       const slash = path.lastIndexOf("/");
       const folder = slash < 0 ? "" : path.slice(0, slash);
       if (folder && !vault.getFolderByPath(folder)) await vault.createFolder(folder);
-      if (path !== this.path) throw Error("Resource collections folder changed");
+      validate();
       file = vault.getFileByPath(path);
       if (!file) {
         try { await vault.create(path, content); }
@@ -274,7 +292,10 @@ export class ResourceCollections extends Component {
         }
       }
     }
-    if (file) await vault.process(file, raw => apply(raw) ?? raw);
+    if (file) await vault.process(file, raw => {
+      if (vault.getFileByPath(path) !== file) throw Error("Resource collections file changed");
+      return apply(raw) ?? raw;
+    });
     await this.refresh();
   }
 }

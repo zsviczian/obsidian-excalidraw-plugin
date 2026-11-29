@@ -45,9 +45,17 @@ function parseCatalog(raw: string): FrameworkRemote[] {
 export class FrameworkCatalog {
   private checking: Promise<FrameworkRemote[]> | null = null;
   private installing: Promise<void> | null = null;
+  private confirmation: Modal | null = null;
+  private disposed = false;
   private readonly cache = new Map<string, { mtime: number; items: LibraryItem[] }>();
 
   constructor(private readonly plugin: ExcalidrawPlugin) {}
+
+  public destroy(): void {
+    this.disposed = true;
+    this.confirmation?.close();
+    this.cache.clear();
+  }
 
   /** Use the configured folder, defaulting to Frameworks within the Excalidraw root. */
   public get folder(): string {
@@ -56,6 +64,7 @@ export class FrameworkCatalog {
 
   /** Discover local libraries without contacting the catalog service. */
   public async list() {
+    if (this.disposed) return [];
     const vault = this.plugin.app.vault;
     const paths = (vault.getFolderByPath(this.folder)?.children ?? [])
       .filter(child => child.name.toLowerCase().endsWith(".excalidrawlib") && vault.getFileByPath(child.path))
@@ -70,6 +79,7 @@ export class FrameworkCatalog {
 
   /** Resolve one local library item, re-reading only when its file changed. */
   public async items(path: string): Promise<LibraryItem[]> {
+    if (this.disposed) return [];
     const vault = this.plugin.app.vault;
     const file = vault.getFileByPath(path);
     if (!file || file.parent?.path !== this.folder || file.extension.toLowerCase() !== "excalidrawlib") return [];
@@ -78,15 +88,18 @@ export class FrameworkCatalog {
     const mtime = file.stat.mtime;
     try {
       const items = parseFrameworkLibrary(await vault.cachedRead(file));
-      if (file.path === path && file.stat.mtime === mtime) this.cache.set(path, { mtime, items });
+      if (this.disposed || vault.getFileByPath(path) !== file || file.path !== path ||
+          file.stat.mtime !== mtime || file.parent?.path !== this.folder) return [];
+      this.cache.set(path, { mtime, items });
       return items;
     } catch { return []; }
   }
 
   /** Check on picker open under the shared version/script update policy. */
   public async updates(): Promise<FrameworkRemote[]> {
-    if (!this.plugin.settings.showNewVersionNotification) return [];
+    if (this.disposed || !this.plugin.settings.showNewVersionNotification) return [];
     const catalog = await this.remote(false);
+    if (this.disposed) return [];
     return catalog.filter(entry => {
       const path = this.folder + "/" + entry.fname;
       const installed = this.plugin.settings.frameworkInstalls[path];
@@ -95,6 +108,7 @@ export class FrameworkCatalog {
   }
 
   private remote(explicit: boolean): Promise<FrameworkRemote[]> {
+    if (this.disposed) return Promise.resolve<FrameworkRemote[]>([]);
     if (this.checking !== null) return this.checking;
     const settings = this.plugin.settings;
     const now = Date.now();
@@ -102,16 +116,18 @@ export class FrameworkCatalog {
       return Promise.resolve(settings.frameworkCatalog);
     }
     settings.frameworkCatalogCheckedAt = now;
+    const current = () => !this.disposed && this.plugin.settings === settings;
     this.checking = (async () => {
       try {
         const response = await requestUrl({ url: URLs.VISUAL_FRAMEWORKS_CATALOG });
+        if (!current()) return [];
         settings.frameworkCatalog = parseCatalog(response.text);
         return settings.frameworkCatalog;
       } catch (error) {
         if (explicit) throw error;
         return settings.frameworkCatalog;
       } finally {
-        await this.plugin.saveSettings();
+        if (current()) await this.plugin.saveSettings();
       }
     })().finally(() => { this.checking = null; });
     return this.checking;
@@ -129,24 +145,37 @@ export class FrameworkCatalog {
     const vault = this.plugin.app.vault;
     const folder = this.folder;
     for (const entry of catalog) {
+      if (this.disposed || this.folder !== folder) throw Error("Framework catalog target retired");
       const path = folder + "/" + entry.fname;
       const file = vault.getFileByPath(path);
+      const validate = () => {
+        if (this.disposed || this.folder !== folder || vault.getFileByPath(path) !== file)
+          throw Error("Framework folder changed during installation");
+      };
       const previous = this.plugin.settings.frameworkInstalls[path];
       if (file && previous?.mtime === entry.mtime) continue;
       const content = (await requestUrl({ url: URLs.VISUAL_FRAMEWORKS_DIRECTORY + "/" + encodeURIComponent(entry.fname) })).text;
+      validate();
       parseFrameworkLibrary(content);
       const before = file ? await vault.read(file) : null;
-      if (before !== null && previous?.digest !== await this.digest(before) && !await this.confirmReplace(entry.fname)) continue;
-      if (this.folder !== folder || vault.getFileByPath(path) !== file) throw Error("Framework folder changed during installation");
+      const digest = await this.digest(content);
+      if (before !== null && previous?.digest !== await this.digest(before)) {
+        validate();
+        if (!await this.confirmReplace(entry.fname)) continue;
+      }
+      validate();
       if (file) await vault.process(file, current => {
+        validate();
         if (current !== before) throw Error("Framework library changed during installation");
         return content;
       });
       else {
         if (!vault.getFolderByPath(folder)) await vault.createFolder(folder);
+        validate();
         await vault.create(path, content);
       }
-      this.plugin.settings.frameworkInstalls[path] = { mtime: entry.mtime, digest: await this.digest(content) };
+      if (this.disposed) return;
+      this.plugin.settings.frameworkInstalls[path] = { mtime: entry.mtime, digest };
       this.cache.delete(path);
       await this.plugin.saveSettings();
     }
@@ -163,7 +192,8 @@ export class FrameworkCatalog {
       const modal = new Modal(this.plugin.app);
       modal.setTitle(t("VR_REPLACE_FRAMEWORK"));
       modal.contentEl.createEl("p", { text: name });
-      modal.onClose = () => resolve(false);
+      this.confirmation = modal;
+      modal.onClose = () => { this.confirmation = null; resolve(false); };
       new Setting(modal.contentEl).addButton(button => button.setWarning().setButtonText(t("VR_REPLACE_FRAMEWORK")).onClick(() => {
         resolve(true);
         modal.close();

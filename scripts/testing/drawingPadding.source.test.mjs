@@ -4,9 +4,11 @@ import LZString from "lz-string";
 import { sourceHarness } from "./sourceHarness.mjs";
 
 const constants = { JSON_parse: value => JSON.parse(value.replaceAll("&#91;", "[")), MD_MARKDOWN_IMAGES: "Markdown Images" };
+const decompress = value => LZString.decompressFromBase64(value.replace(/\s/g, ""));
 const graph = sourceHarness({
   "src/constants/constants": constants, "../constants/constants": constants,
-  "../utils/sceneDataUtils": { compress() {}, compressAsync() {}, updateFrontmatterInString() {}, decompress: value => LZString.decompressFromBase64(value.replace(/\s/g, "")) },
+  "../utils/sceneDataUtils": { compress() {}, compressAsync() {}, updateFrontmatterInString() {}, decompress },
+  "./sceneDataUtils": { decompressAsync: async value => decompress(value) },
   "../utils/obsidianUtils": { isObsidianThemeDark: false },
 });
 const { getDrawingPaddingMax } = await graph.importModule("src/utils/drawingPadding.ts");
@@ -41,4 +43,14 @@ test("padding geometry reads plain, compressed and legacy saved scenes without r
   }
   assert.equal(reads,3);
   await assert.rejects(readDrawingPreviewElements({cachedRead:async()=>'{"elements":null}'},{extension:"excalidraw"}));
+});
+
+test("bounded drawing reads count decoded scene characters against the preview budget", async () => {
+  const json = JSON.stringify({ elements: [rect("area", 0, 0, 100, 100)] });
+  const source = `\n## Drawing\n\x60\x60\x60compressed-json\n${LZString.compressToBase64(json)}\n\x60\x60\x60\n`;
+  const vault = { cachedRead: async () => source };
+  const file = { extension: "md" };
+
+  assert.equal((await readDrawingPreviewElements(vault, file, json.length))[0].id, "area");
+  await assert.rejects(readDrawingPreviewElements(vault, file, json.length - 1), /geometry exceeds the preview budget/);
 });
