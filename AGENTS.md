@@ -15,7 +15,14 @@ a general issue-investigation request does not grant compatibility approval.
 
 ## Purpose
 
-This repository contains the Obsidian Excalidraw plugin: an Obsidian.md plugin that integrates a heavily customized Excalidraw fork into Obsidian.
+Three repositories make up the integration:
+
+- [`obsidian-excalidraw-plugin`](https://github.com/zsviczian/obsidian-excalidraw-plugin) (this repository) owns Obsidian integration, including vault I/O, settings, views, commands, embeds, and Excalidraw Automate.
+- [`zsviczian/excalidraw`](https://github.com/zsviczian/excalidraw) owns the canvas editor, tools, and element and frame rendering. The main plugin bundles its published `@zsviczian/excalidraw` package.
+- [`obsidian-excalidraw-extras`](https://github.com/zsviczian/obsidian-excalidraw-extras) is a separately installed companion plugin that provides services such as Mermaid conversion and PDF export.
+
+Identify which repository owns the behavior before editing. Follow the
+[fork build and handoff steps](#two-repository-excalidraw-workflow) for fork work.
 
 This is not a generic React canvas app. Many implementation choices are driven by:
 
@@ -150,7 +157,10 @@ React and the Excalidraw package are separate compressed payloads. React must re
 
 ### Two-Repository Excalidraw Workflow
 
-The customized component lives in the sibling `zsviczian/excalidraw` repository. When both repositories are available locally, it is normally at `../excalidraw`; verify the actual workspace path and branch instead of assuming it.
+The customized component is normally at `../excalidraw` when both repositories
+are checked out as siblings. Before editing the fork, verify the repository and
+branch, compare its package version with the plugin's installed dependency, and
+confirm that the checkout provides `build:obsidian`.
 
 - The Excalidraw repository uses Yarn and builds the consumer-specific payload from `packages/excalidraw` with `yarn build:obsidian`.
 - That build emits four files under `packages/excalidraw/dist/obsidian/`: production and development JavaScript plus production and development CSS.
@@ -291,7 +301,8 @@ Use this routing guide before editing.
 - Markdown rendering or markdown embeds: `src/core/managers/MarkdownPostProcessor.ts`
 - Shared package/runtime loading and per-window leases: `src/core/managers/PackageManager.ts`
 - Styling setup and style injection: `src/core/managers/StylesManager.ts`, `styles.css`, `src/utils/dynamicStyling.ts`
-- Main canvas/editor behavior: `src/view/ExcalidrawView.ts`
+- Obsidian's drawing view and editor integration: `src/view/ExcalidrawView.ts`
+- Canvas tools and element or frame rendering: the Excalidraw fork
 - Sidepanel behavior: `src/view/sidepanel/`
 - Scripting and automation API: `src/shared/ExcalidrawAutomate.ts` and `src/shared/Scripts.ts`
 - Dialogs and UI support components: `src/shared/Dialogs/`
@@ -458,3 +469,17 @@ Follow the [type consolidation requirements](CODING_STANDARDS.md#type-consolidat
 Follow [CODING_STANDARDS.md](CODING_STANDARDS.md) for implementation, review,
 compatibility, documentation, localization, and validation requirements. Preserve
 repository-specific lifecycle and build constraints described in this guide.
+
+## End-of-session compliance verification
+
+Before ending each task session or handing work back, the lead agent
+(orchestrator) must verify the complete result, including any delegated work:
+
+- Review the final diff and deliverables against the user's scope and the
+  applicable repository instructions. Check reuse of existing components and
+  helpers where relevant.
+- Check that the [required validation](CODING_STANDARDS.md#validation-requirements)
+  covered the final state, and verify the outcome of any authorized operations
+  and cleanup.
+- Correct findings within scope and rerun the affected checks. Report what was
+  verified and any remaining failed, blocked, or unverified checks in the handoff.
