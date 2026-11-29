@@ -62,6 +62,7 @@ import type { StrokeWidthKey } from "@zsviczian/excalidraw/types/common/src/cons
 import { URLs } from "src/constants/safeUrls";
 import {
   cloneElement,
+  estimateBounds,
   getElementsInArea,
 } from "./excalidrawElementUtils";
 
@@ -405,18 +406,12 @@ export async function getTemplate(
         (el: ExcalidrawElement) => el.id === filenameParts.blockref,
       );
       if (el) {
-        const padding = filenameParts.padding;
-        const areaElement: ExcalidrawElement =
-          padding === undefined
-            ? el
-            : {
-                ...el,
-                x: el.x - padding,
-                y: el.y - padding,
-                width: el.width + 2 * padding,
-                height: el.height + 2 * padding,
-              };
-        groupElements = getElementsInArea(scene.elements, areaElement);
+        const [left, top, right, bottom] = estimateBounds([el]);
+        groupElements = getElementsInArea(
+          scene.elements,
+          { id: el.id, x: left, y: top, width: right - left, height: bottom - top },
+          { margin: filenameParts.padding },
+        );
       }
     }
 

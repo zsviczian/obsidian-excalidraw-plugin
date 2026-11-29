@@ -3,23 +3,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInAppTask } from "./inAppTask.mjs";
 import { behaviorEnvironment } from "./behaviorEnvironment.mjs";
-import { behaviorInputDriver } from "./behaviorMatrix.mjs";
+import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs";
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
-export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding"].map(kind => `native:embed-regressions:${context}:${kind}`));
+export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
 
 export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
   const template = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
+  // Synthetic CFF OpenType fixture. The browser can draw A, but hhea ascender and descender are zero.
+  const font = readFileSync(new URL("../../../tests/fixtures/local-font-zero-height.otf", import.meta.url)).toString("base64");
   const tests = [], consoleErrors = [], windowErrors = [], browserIdle = [];
   for (const id of ["main", "popout"]) {
-    const execute = new Function(`return async function(c,path,context,template,modifier){
+    const execute = new Function(`return async function(c,path,context,template,modifier,font){
       const env=await (${behaviorEnvironment.toString()})(c,path,context,template,${completeConsoleErrors.toString()},${settleBrowserDiagnostics.toString()});
-      const runCase=c.case.bind(c);c.case=async (...args)=>{c.phase=args[0];return runCase(...args);};
-      await (${exercise.toString()})(c,env,template,modifier,context.id);
+      (${collectBehaviorCases.toString()})(c);
+      await (${exercise.toString()})(c,env,template,modifier,context.id,font);
       return {tests:c.tests,consoleErrors:c.externalConsoleErrors||[],windowErrors:env.windowErrors,browserIdle:env.browserIdle};
     }`)();
-    const result = await runInAppTask({ cli, execute, args: [drawingPath, { id, input: "mouse" }, template, process.platform === "darwin" ? 4 : 2],
+    const result = await runInAppTask({ cli, execute, args: [drawingPath, { id, input: "mouse" }, template, process.platform === "darwin" ? 4 : 2, font],
       timeoutMs: 180000, cleanupMs: 60000, onRequest: behaviorInputDriver(cli),
       onProgress: phase => { if (phase) process.stdout.write("Embed regressions: " + phase + "\n"); },
     });
@@ -27,10 +29,16 @@ export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
   }
   assert.equal(consoleErrors.length, 0); assert.equal(splitWindowErrors(windowErrors).unexpected.length, 0);
   assert.ok(browserIdle.every(item => item.status === "passed"));
+  const failed = tests.filter(test => test.status === "failed");
+  if (failed.length) {
+    const error = new Error("Editor and embed regressions failed: " + failed.map(test => test.testId).join(", "));
+    error.evidence = tests;
+    throw error;
+  }
   return { id: "drawing-embed-regressions", status: "passed", tests, consoleErrors, windowErrors, browserIdle };
 }
 
-async function exercise(c, env, template, modifier, context) {
+async function exercise(c, env, template, modifier, context, font) {
   const { p, leaf, doc, win, create, check, click, key } = env;
   const nativeWindow = win.require("@electron/remote").getCurrentWindow();
   const minimized = nativeWindow.isMinimized();
@@ -159,5 +167,155 @@ async function exercise(c, env, template, modifier, context) {
     await key("Escape","Escape",27);
     check(JSON.stringify(view.getViewElements())===original,"area range inspection changed the scene");
     return { assertions: ["whole drawing exposes the outer-padding icon", "one small readout below each slider keeps native drag geometry fixed", "area range uses saved scene bounds and stays at 5100 during dragging", "outer padding is capped at 100 and legacy 750 remains intact until edited", "both padding sliders use one-unit steps", "drawing settings explain named frames and outline the rendered image", "native slider keys create a live export preview without writing", "Enter changes only the second repeated area reference", "one native undo restores the complete original source", "Escape cancels and removes the popup", "the drawing bytes are unchanged"] };
+  });
+
+  await c.case(`native:embed-regressions:${context}:arrow-area`, ["P02", "P05"], async () => {
+    const source = JSON.parse(template.match(/```json\n([\s\S]*?)\n```/)[1]);
+    const base = source.elements[0];
+    source.elements = [
+      { ...base, id: "backward", type: "arrow", x: 300, y: 200, width: 230, height: 100,
+        points: [[0, 0], [-230, -100]], endArrowhead: "arrow", index: "a0" },
+      { ...base, id: "nearby", type: "rectangle", x: 30, y: 80, width: 20, height: 20,
+        strokeColor: "#1971c2", index: "a1" },
+      { ...base, id: "outside", type: "rectangle", x: 770, y: 80, width: 20, height: 20,
+        strokeColor: "#e03131", index: "a2" },
+    ];
+    const file = await create("assets/deep/ArrowArea.excalidraw.md",
+      template.replace(/```json\n[\s\S]*?\n```/, "```json\n" + JSON.stringify(source) + "\n```"));
+    await c.waitFor(() => p.isExcalidrawFile(file), "arrow area drawing metadata");
+    const exportArea = padding => p.ea.createSVG(file.path + "#^area=backward,padding=" + padding);
+    const tight = await exportArea(0);
+    const padded = await exportArea(50);
+    check(!tight.querySelector('[stroke="#1971c2"]'), "tight area included a rectangle outside the arrow");
+    check(padded.querySelector('[stroke="#1971c2"]'), "padding missed the rectangle near the arrow tip");
+    check(!padded.querySelector('[stroke="#e03131"]'), "padding included a distant rectangle");
+    return { assertions: ["area padding uses the rendered bounds of a backward arrow"] };
+  });
+
+  await c.case(`native:embed-regressions:${context}:markdown-height`, ["P02", "P05"], async () => {
+    const loader = p.ea.getEmbeddedFilesLoader(false);
+    const table = ["| First | Second | Third | Fourth | Fifth |", "| --- | --- | --- | --- | --- |",
+      ...Array.from({ length: 10 }, () => "| Cell with wrapping content ".repeat(5) + "|")].join("\n");
+    const prose = "## A heading\n\n" + "A paragraph with enough content to wrap. ".repeat(12) +
+      "\n\n- First item\n- Second item\n\nA final paragraph";
+    const css = ".excalidraw-md-host { font-size: 11px; line-height: 1.5; padding: 7px 9px 13px; border: 2px solid #888; }";
+    const records = [];
+    for (const [name, markdown, selector] of [["table", table, "table"], ["prose and lists", prose, "ul"]]) {
+      const result = await loader.renderMarkdownToSVG(note, markdown, {
+        width: 410, fontFamily: "", fontColor: "",
+        border: { enabled: true, color: "#333333" }, css, paddingBottom: 11,
+      });
+      check(result.dataURL, name + " did not produce SVG");
+      const parsed = new win.DOMParser().parseFromString(await (await win.fetch(result.dataURL)).text(), "image/svg+xml");
+      const iframe = doc.createElement("iframe");
+      iframe.style.cssText = "position:fixed;left:-100000px;top:0;width:410px;height:10000px;border:0";
+      iframe.srcdoc = "<!doctype html><html><body></body></html>";
+      try {
+        const loaded = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+        doc.body.append(iframe);
+        await loaded;
+        const frameDoc = iframe.contentDocument;
+        frameDoc.body.append(frameDoc.importNode(parsed.documentElement, true));
+        const host = frameDoc.querySelector(".excalidraw-md-host");
+        check(host?.querySelector(selector), name + " did not render");
+        const fixed = host.getBoundingClientRect().height;
+        host.style.height = "auto";
+        const natural = host.getBoundingClientRect().height;
+        records.push({ name, fixed, natural });
+        c.observations = { ...c.observations, markdownHeight: records };
+        check(Math.abs(fixed - natural) <= 1, name + " SVG has blank space or clips content");
+      } finally {
+        iframe.remove();
+      }
+    }
+    return { assertions: ["SVG height matches rendered flow for both wrapping tables and mixed Markdown, with padding counted once"], records };
+  });
+
+  await c.case(`native:embed-regressions:${context}:markdown-paste`, ["P02"], async () => {
+    const view = await env.openDrawing("Pasted-links");
+    const api = view.excalidrawAPI;
+    const editor = view.containerEl.querySelector(".excalidraw");
+    const canvas = view.containerEl.querySelector("canvas.interactive");
+    const links = "[Google](https://www.google.com)，[Bing](https://www.bing.com)";
+    const previous = p.settings.syncElementLinkWithText;
+    const paste = async (value) => {
+      editor.focus();
+      const r = canvas.getBoundingClientRect();
+      await env.input("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x + r.width / 2, y: r.y + r.height / 2, button: "none" });
+      const data = new win.DataTransfer();
+      data.setData("text/plain", value);
+      editor.dispatchEvent(new win.ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+    };
+    const find = source => api.getSceneElements().find(element => element.type === "text" && element.rawText === source);
+    try {
+      p.settings.syncElementLinkWithText = false;
+      await paste(links);
+      let element;
+      await c.waitFor(() => (element = find(links))?.hasTextLink && !element.text.includes("https://"), "Markdown labels and link action immediately after paste");
+      check(element.text.includes("Google") && element.text.includes("Bing") && !element.link, "paste changed link targets or ignored disabled link sync");
+      const id = element.id;
+      editor.focus();
+      await key("z", "KeyZ", 90, modifier);
+      await c.waitFor(() => !api.getSceneElements().some(el => el.id === id), "one undo removes pasted text");
+      await key("z", "KeyZ", 90, modifier | 8);
+      await c.waitFor(() => find(links)?.id === id && find(links).hasTextLink && !find(links).text.includes("https://"), "redo restores parsed text");
+      p.settings.syncElementLinkWithText = true;
+      const single = "[Example](https://example.com)";
+      await paste(single);
+      await c.waitFor(() => find(single)?.link === "https://example.com" && !find(single).text.includes("https://"), "enabled link sync populates primary link");
+      const reopened = await env.saveReopen(view);
+      check(reopened.excalidrawAPI.getSceneElements().some(el => el.id === id && el.rawText === links && !el.text.includes("https://")), "opening the saved scene lost the original links");
+    } finally {
+      p.settings.syncElementLinkWithText = previous;
+    }
+    return { assertions: ["Markdown labels are available immediately with link sync off", "undo and redo preserve the original paste", "link sync and saved Markdown remain intact"] };
+  });
+
+  await c.case(`native:embed-regressions:${context}:local-font`, ["P02"], async () => {
+    const bytes = Uint8Array.from(atob(font), character => character.charCodeAt(0));
+    const file = await app.vault.createBinary(env.prefix + "/Fixture.otf", bytes.buffer);
+    const previous = p.settings.experimantalFourthFont;
+    p.settings.experimantalFourthFont = file.path;
+    p.settings.desktopUIMode = "full";
+    try {
+      await c.waitFor(() => app.metadataCache.getFirstLinkpathDest(file.path, "") === file, "local OTF resolves in the vault");
+      await p.initializeFonts();
+      const view = await env.openDrawing("Local-font");
+      const api = view.excalidrawAPI;
+      const ea = p.ea.getAPI(view);
+      const id = ea.addText(100, 100, "AAA AAA");
+      try {
+        await ea.addElementsToView(false, true);
+      } finally {
+        ea.destroy();
+      }
+      const element = () => api.getSceneElements().find(candidate => candidate.id === id);
+      api.selectElements([element()]);
+      await c.waitFor(() => api.getAppState().selectedElementIds[id], "font fixture text selected");
+      const trigger = () => view.containerEl.querySelector('[data-testid="font-family-show-fonts"]');
+      await c.waitFor(() => trigger()?.getBoundingClientRect().height > 0, "show font picker control visible");
+      await click(trigger);
+      const option = () => doc.querySelector('button[title="Local Font"][value="4"]');
+      await c.waitFor(option, "local font appears in picker");
+      check(element().height > 0, "opening the picker hid the selected text");
+      option().dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true }));
+      await c.waitFor(() => element()?.fontFamily === 4, "local font previews on the canvas");
+      check(element().height > 0 && element().lineHeight > 0, "OTF preview collapsed the text");
+      await click(option);
+      await c.waitFor(() => !option() && element()?.fontFamily === 4, "selecting local font closes picker and applies font");
+      const faces = await doc.fonts.load('20px "Local Font"', "A");
+      const canvas = doc.createElement("canvas").getContext("2d");
+      canvas.font = '20px "Local Font"';
+      const glyphWidth = canvas.measureText("AAA AAA").width;
+      c.observations = { ...c.observations, localFont: { height: element().height, glyphWidth, loadedFaces: faces.length } };
+      // The synthetic font has a 600-unit advance for every glyph, with 1000 units per em.
+      check(element().height > 0 && faces.length > 0 && Math.abs(glyphWidth - 84) < 0.01,
+        "selected OTF did not render its glyphs in the drawing's document");
+    } finally {
+      p.fontManager.removeFonts();
+      p.settings.experimantalFourthFont = previous;
+      await p.initializeFonts();
+    }
+    return { assertions: ["a browser-loadable OTF with unusable vertical metrics remains visible in picker preview and after selection"] };
   });
 }

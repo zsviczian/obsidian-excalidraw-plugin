@@ -24,6 +24,7 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 
 ## Fixed
 - Drawings that open in Markdown embed as drawings unless \`excalidraw-embed-md\` is enabled, and Page Preview honors the hover setting again.
+- Markdown images fit their rendered content more closely. Existing images can change height when they are rendered again. [#3080](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3080)
 `,
 "2.29.4": `
 ## New and improved

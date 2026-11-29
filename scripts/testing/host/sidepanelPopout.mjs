@@ -11,12 +11,12 @@ export const sidepanelPopoutCaseIds = [
 
 export async function runSidepanelPopoutScenario({ cli, drawingPath }) {
   const result = await runInAppTask({
-    cli, execute: exerciseSidepanelPopout, args: [drawingPath], timeoutMs: 120000, cleanupMs: 60000,
+    cli, execute: exerciseSidepanelPopout, args: [drawingPath, process.platform === "darwin"], timeoutMs: 120000, cleanupMs: 60000,
   });
   return { id: "sidepanel-popout", status: "passed", ...result };
 }
 
-async function exerciseSidepanelPopout(c, drawingPath) {
+async function exerciseSidepanelPopout(c, drawingPath, macOS) {
   const id = "obsidian-excalidraw-plugin", type = "excalidraw-sidepanel";
   const workspace = app.workspace, doc = workspace.containerEl.ownerDocument;
   const check = (condition, message) => { if (!condition) throw Error(message); };
@@ -247,9 +247,30 @@ async function exerciseSidepanelPopout(c, drawingPath) {
     const sourceSection = panel.containerEl.querySelector(".excalidraw-markdown-image-editor__source");
     check(Number.parseFloat(panelDoc.defaultView.getComputedStyle(sourceSection).paddingTop) >= 8,
       "Markdown extraction section lacks top padding");
-    await closePanels();
+    const image = api.getSceneElements().find(element => !before.has(element.id) && element.type === "image");
+    const fragment = workspace.activeEditor;
+    const marker = "Edit retained after closing the Markdown popout";
+    fragment.editor.setValue(marker);
+    const content = panel.containerEl.querySelector(".cm-content");
+    const dispatched = content.dispatchEvent(new panelDoc.defaultView.KeyboardEvent("keydown", {
+      key: "w", code: "KeyW", metaKey: macOS, ctrlKey: !macOS,
+      bubbles: true, cancelable: true,
+    }));
+    check(!dispatched, "Markdown popout did not handle the close shortcut");
+    await c.waitFor(() => {
+      const panelLeaves = workspace.getLeavesOfType(type);
+      c.observations.markdownCloseState = {
+        panelLeaves: panelLeaves.map(leaf => leaf.id),
+        editing: view.isSameFileEditingActive(),
+        busy: view.isPersistenceBusy(),
+        tabs: panel.tabs.size,
+      };
+      return !panelLeaves.includes(panelLeaf);
+    }, "close shortcut closes the Markdown popout");
     await c.waitForCleanup(() => !view.isSameFileEditingActive() && !view.isPersistenceBusy(), "Markdown editor flush settles");
-    return { assertions: ["actual context-menu action inserts editable image", "popout remains foreground after insertion", "editor retains keyboard focus", "close flushes editor"] };
+    check(view.excalidrawAPI.getSceneElements().some(element => element.id === image.id), "close shortcut removed the image");
+    check((await app.vault.read(view.file)).includes(marker), "close shortcut did not persist the edit");
+    return { assertions: ["actual context-menu action inserts editable image", "popout remains foreground after insertion", "editor retains keyboard focus", "close shortcut preserves the image and commits the edit"] };
   });
   return { tests: c.tests };
 }
