@@ -2,7 +2,7 @@
 import type ExcalidrawPlugin from "src/core/main";
 import { readDrawingEmbedToken } from "src/core/editor/embedDimensions";
 import { EmbeddedFilesLoader, type EmbeddedFilesDataSource } from "src/shared/EmbeddedFileLoader";
-import type { DrawingEmbedExportOptions, DrawingEmbedExportResult } from "src/types/drawingEmbedExportTypes";
+import type { DrawingEmbedDisplay, DrawingEmbedExportOptions, DrawingEmbedExportResult } from "src/types/drawingEmbedExportTypes";
 import type { FileData } from "src/types/embeddedFileLoaderTypes";
 import { PreviewImageType } from "src/types/utilTypes";
 import type { FileId } from "@zsviczian/excalidraw/types/element/src/types";
@@ -89,8 +89,10 @@ export async function renderMarkdownDrawingEmbed(
     signal?.throwIfAborted();
     if (!current()) throw new Error("Drawing changed during embed rendering");
   };
-  const display = getDrawingEmbedDisplay(plugin, "", link.alias);
-  const { settings, theme } = getDrawingEmbedAppearance(plugin, file, owner);
+  const { settings, theme: previewTheme } = getDrawingEmbedAppearance(plugin, file, owner);
+  const theme = options.theme ?? previewTheme;
+  if (options.theme) settings.withTheme = true;
+  const display: DrawingEmbedDisplay = { ...getDrawingEmbedDisplay(plugin, "", link.alias), ...(theme === "light" || theme === "dark" ? { theme } : {}) };
   const padding = parts.padding ?? getExportPadding(plugin, file);
   const whole = parts.hasFrameref && !(parts.blockref ?? parts.sectionref);
   const template = path + (whole ? "" : parts.linkpartReference);

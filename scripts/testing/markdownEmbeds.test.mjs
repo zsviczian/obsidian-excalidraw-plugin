@@ -624,17 +624,20 @@ test("EA Markdown drawing export scopes asset approval, link mapping, cancellati
     createSVG: async (...args) => {
       const scope = args.at(-1);
       const assets = await scope.loadAssets(input, new Set(["permitted", "deleted"]));
-      exported = { assets, link: scope.mapLink?.("[[private]]", scope.file) };
+      exported = { assets, link: scope.mapLink?.("[[private]]", scope.file), theme: args[4], withTheme: args[2].withTheme };
       return { ownerDocument: {} };
     },
   });
   const options = { sourcePath: f.sourceFile.path, format: "svg" };
   const calls = [], asset = { dataURL: "data:image/png;base64,AA==", mimeType: "image/png", size: { width: 1, height: 1 } };
   const result = await renderMarkdownDrawingEmbed(f.plugin, "![[./target.excalidraw.md|180]]", {
-    ...options, resolveAsset: ref => { calls.push(ref); return asset; }, mapLink: () => null,
+    ...options, theme: "dark", resolveAsset: ref => { calls.push(ref); return asset; }, mapLink: () => null,
   }, owner);
   assert.equal(result.svg.ownerDocument, owner);
   assert.equal(result.width, "180");
+  assert.equal(result.theme, "dark");
+  assert.equal(exported.theme, "dark");
+  assert.equal(exported.withTheme, true);
   assert.equal(exported.assets.length, 1);
   assert.equal(exported.assets[0].dataURL, asset.dataURL);
   assert.equal(exported.link, null);

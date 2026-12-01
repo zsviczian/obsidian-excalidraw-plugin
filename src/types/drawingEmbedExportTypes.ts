@@ -22,6 +22,8 @@ export interface DrawingEmbedExportOptions {
   sourcePath: string;
   /** Defaults to the configured preview format, with both SVG preview modes returning SVG. */
   format?: "svg" | "png";
+  /** Override the effective preview theme for this rendition. */
+  theme?: "light" | "dark";
   /** PNG pixel density. Defaults to the density derived from the embed's display width. */
   scale?: number;
   /** Defaults to the EA view's document, or the main document when there is no view. */
@@ -40,6 +42,8 @@ export interface DrawingEmbedDisplay {
   readonly width?: string;
   readonly height?: string;
   readonly style?: string;
+  /** Effective rendering theme when it is resolved before loading the saved scene. */
+  readonly theme?: "light" | "dark";
 }
 
 /** An image preview or the Markdown target selected by the embed's native rules. */

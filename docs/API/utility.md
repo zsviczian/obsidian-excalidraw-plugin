@@ -92,6 +92,8 @@ if (result?.kind === "svg") {
 
 Set `format: "png"` to receive a PNG Blob and use `scale` to control its pixel density. The result's width and height describe the authored display size. To manage image inputs yourself, pass `resolveAsset` and return an image data URL and its intrinsic dimensions, or return `null` to omit that image. Text transclusions still use Excalidraw's normal drawing loader. For SVG, `mapLink` can translate or remove element links for this call. Pass an `AbortSignal` to cancel.
 
+Set `theme: "light"` or `theme: "dark"` to render a specific color mode. The image result includes the resolved theme when available.
+
 ### createPNG()
 ```typescript
 async createPNG(templatePath?:string, scale:number=1)
