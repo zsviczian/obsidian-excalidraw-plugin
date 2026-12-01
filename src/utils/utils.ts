@@ -57,6 +57,8 @@ import { VersionMismatchPrompt } from "src/shared/Dialogs/VersionMismatch";
 import type { ExcalidrawSettings } from "src/core/settingsDefaults";
 import { FileData } from "src/types/embeddedFileLoaderTypes";
 import { ExportSettings } from "src/types/exportUtilTypes";
+import type { SceneArea } from "src/types/excalidrawAutomateTypes";
+import type { ExportSceneConfig } from "@zsviczian/excalidraw/types/excalidraw/scene/export";
 import { UIMode } from "src/shared/Dialogs/UIModeSettingComponent";
 import ExcalidrawView from "../view/ExcalidrawView";
 import { getEmptyDrawingElementsRuntime } from "src/constants/emptydrawing";
@@ -202,6 +204,31 @@ export function base64StringToBlob(
   return new Blob([buffer], { type: mimeType });
 }
 
+/** Set the viewport in scene coordinates so export-only geometry cannot move the crop. */
+function getAreaExportConfig(
+  area: SceneArea,
+  settings: ExportSettings,
+  state: Partial<AppState>,
+  padding: number,
+  scale = 1,
+): ExportSceneConfig {
+  const frames = settings.frameRendering ?? state.frameRendering;
+  return {
+    x: area.x - padding,
+    y: area.y - padding,
+    width: Math.max(1, area.width + 2 * padding),
+    height: Math.max(1, area.height + 2 * padding),
+    origin: "canvas",
+    fit: "none",
+    padding: 0,
+    scale,
+    theme: settings.withTheme && state.theme === "dark" ? "dark" : "light",
+    canvasBackgroundColor: settings.withBackground ? state.viewBackgroundColor ?? "#ffffff" : false,
+    frameColor: state.frameColor,
+    frames: frames?.enabled === false ? { name: false, outline: false, clip: false } : frames,
+  };
+}
+
 /**
  * Exports an Excalidraw scene to SVG.
  *
@@ -215,6 +242,7 @@ export async function getSVG<TScene extends SceneForExport>(
   srcFile: TFile | null, //if set, will replace markdown links with obsidian links
   overrideFiles?: Record<ExcalidrawElement["id"], BinaryFileData>,
   allowFramePadding: boolean = false,
+  area?: SceneArea,
 ): Promise<SVGSVGElement> {
   let elements: ExcalidrawElement[] = [...scene.elements];
   if (elements.some((el) => el.type === "embeddable")) {
@@ -249,7 +277,17 @@ export async function getSVG<TScene extends SceneForExport>(
             el.isDeleted !== true,
         );
       }
-      if (exportSettings.exportingFrame && padding > 0) {
+      if (area) {
+        svg = await exportScene({
+          type: "svg",
+          data: { elements: exportElements, appState: scene.appState, files },
+          config: {
+            ...getAreaExportConfig(area, exportSettings, scene.appState, padding),
+            renderEmbeddables: true,
+            ...(exportSettings.skipInliningFonts ? { skipInliningFonts: true } : {}),
+          },
+        });
+      } else if (exportSettings.exportingFrame && padding > 0) {
         svg = await exportScene({ type: "svg", data: { elements: exportElements, appState: scene.appState, files }, config: {
           ...getThumbnailPaddingConfig(exportSettings, scene.appState, padding),
           ...(exportSettings.skipInliningFonts ? { skipInliningFonts: true } : {}), renderEmbeddables: true,
@@ -317,6 +355,7 @@ export async function getPNG<TScene extends SceneForExport>(
   scale: number = 1,
   overrideFiles?: BinaryFiles,
   allowFramePadding: boolean = false,
+  area?: SceneArea,
 ): Promise<Blob> {
   try {
     const baseFiles = scene.files ?? {};
@@ -343,6 +382,13 @@ export async function getPNG<TScene extends SceneForExport>(
       );
     }
 
+    if (area) {
+      return await exportScene({
+        type: "png",
+        data: { elements, appState: scene.appState, files: filterFiles(files) },
+        config: getAreaExportConfig(area, exportSettings, scene.appState, padding, scale),
+      });
+    }
     if (exportSettings.exportingFrame && padding > 0) {
       return await exportScene({ type: "png", data: { elements, appState: scene.appState, files: filterFiles(files) },
         config: getThumbnailPaddingConfig(exportSettings, scene.appState, padding, scale) });

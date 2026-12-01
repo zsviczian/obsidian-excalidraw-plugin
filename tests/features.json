@@ -1055,6 +1055,8 @@
             "native:embed-regressions:popout:padding",
             "native:embed-regressions:main:arrow-area",
             "native:embed-regressions:popout:arrow-area",
+            "native:embed-regressions:main:area-viewport",
+            "native:embed-regressions:popout:area-viewport",
             "native:embed-regressions:main:markdown-height",
             "native:embed-regressions:popout:markdown-height",
             "native:embed-regressions:main:markdown-paste",

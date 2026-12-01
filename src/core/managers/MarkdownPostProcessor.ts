@@ -22,6 +22,7 @@ import {
   MARKDOWN_TO_SVG_RENDER_CLASS,
   RERENDER_EVENT,
   getCommonBoundingBox,
+  nanoid,
 } from "../../constants/constants";
 import { EmbeddedFilesLoader } from "../../shared/EmbeddedFileLoader";
 import { createPNG, createSVG, getTemplate } from "../../utils/excalidrawAutomateUtils";
@@ -461,6 +462,23 @@ const _getSVGNative = async ({
   //cache SVG should have the width and height parameters and not the embedded font
   if (!maybeSVG && cacheReady) {
     getImageCache().addImageToCache(cacheKey, "", svg);
+  }
+
+  // Inline SVGs share the document's ID space. Keep each exported frame clip
+  // local to this instance, including when several embeds read the same cache entry.
+  const clips = svg.querySelectorAll<SVGClipPathElement>(":scope > defs > clipPath[id]");
+  if (clips.length > 0) {
+    const prefix = `excalidraw-clip-${nanoid()}`;
+    const clipIds = new Map<string, string>();
+    clips.forEach((clip, index) => {
+      const id = `${prefix}-${index}`;
+      clipIds.set(`url(#${clip.id})`, `url(#${id})`);
+      clip.id = id;
+    });
+    for (const element of svg.querySelectorAll("[clip-path]")) {
+      const reference = clipIds.get(element.getAttribute("clip-path"));
+      if (reference) element.setAttribute("clip-path", reference);
+    }
   }
 
   if (width && !isNaN(width)) {

@@ -43,6 +43,7 @@ import { Mutable } from "@zsviczian/excalidraw/types/common/src/utility-types";
 import { EmbeddedFilesLoader } from "src/shared/EmbeddedFileLoader";
 import {
   ScriptSettingValue,
+  SceneArea,
   SVGColorInfo,
 } from "src/types/excalidrawAutomateTypes";
 import {
@@ -324,6 +325,7 @@ export async function getTemplate(
   hasSVGwithBitmap: boolean;
   plaintext: string; //markdown data above Excalidraw data and below YAML frontmatter
   thumbnailFrame?: ExportSettings["exportingFrame"];
+  area?: SceneArea;
 }> {
   const app = plugin.app;
   const vault = app.vault;
@@ -353,6 +355,8 @@ export async function getTemplate(
     if (file.extension === "excalidraw") {
       await excalidrawData.loadLegacyData(data, file);
       checkCurrent();
+      const { elements, appState } = excalidrawData.scene;
+      const area = getAreaReference(filenameParts, elements);
       if (override?.loadAssets) {
         excalidrawData.scene.files = {};
         for (const asset of await override.loadAssets(excalidrawData)) {
@@ -361,8 +365,9 @@ export async function getTemplate(
         checkCurrent();
       }
       return {
-        elements: exportLinks(excalidrawData.scene.elements),
-        appState: excalidrawData.scene.appState,
+        elements: exportLinks(area ? getElementsInArea(elements, area, { margin: filenameParts.padding }) : elements),
+        appState,
+        area,
         frontmatter: "",
         files: excalidrawData.scene.files,
         hasSVGwithBitmap,
@@ -426,18 +431,11 @@ export async function getTemplate(
         );
       }
     }
-    if (filenameParts.hasArearef) {
-      const el = scene.elements.find(
-        (el: ExcalidrawElement) => el.id === filenameParts.blockref,
+    const area = getAreaReference(filenameParts, scene.elements);
+    if (area) {
+      groupElements = getElementsInArea(
+        scene.elements, area, { margin: filenameParts.padding },
       );
-      if (el) {
-        const [left, top, right, bottom] = estimateBounds([el]);
-        groupElements = getElementsInArea(
-          scene.elements,
-          { id: el.id, x: left, y: top, width: right - left, height: bottom - top },
-          { margin: filenameParts.padding },
-        );
-      }
     }
 
     if (filenameParts.hasTaskbone) {
@@ -519,10 +517,27 @@ export async function getTemplate(
       files,
       hasSVGwithBitmap,
       thumbnailFrame: thumbnail ? { ...thumbnail, isDeleted: false } : undefined,
+      area,
     };
   } finally {
     excalidrawData.destroy();
   }
+}
+
+function getAreaReference(
+  reference: ReturnType<typeof getEmbeddedFilenameParts>,
+  elements: ExcalidrawElement[],
+): SceneArea | undefined {
+  if (!reference.hasArearef) return;
+  const anchor = reference.hasSectionref
+    ? getTextElementsMatchingQuery(elements, [`# ${reference.sectionref}`], true)[0]
+    : elements.find(element => !element.isDeleted && element.id === reference.blockref);
+  if (!anchor || anchor.isDeleted) return;
+  const container = anchor.type === "text"
+    ? elements.find(element => !element.isDeleted && element.id === anchor.containerId)
+    : undefined;
+  const [left, top, right, bottom] = estimateBounds(container ? [anchor, container] : [anchor]);
+  return { id: anchor.id, x: left, y: top, width: right - left, height: bottom - top };
 }
 
 export const generatePlaceholderDataURL = (
@@ -600,6 +615,7 @@ export async function createPNG(
     scale,
     overrideFiles,
     filenameParts.padding !== undefined,
+    template?.area,
   );
   return loader.terminate ? null : png;
 }
@@ -770,6 +786,7 @@ export async function createSVG(
     null,
     overrideFiles,
     filenameParts.padding !== undefined,
+    template?.area,
   );
 
   if (!svg) return null;
@@ -778,7 +795,7 @@ export async function createSVG(
   }
 
   if (
-    !(filenameParts.hasGroupref || filenameParts.hasClippedFrameref) && filenameParts.blockref !== "as-image" &&
+    !(template?.area || filenameParts.hasGroupref || filenameParts.hasClippedFrameref) && filenameParts.blockref !== "as-image" &&
     (filenameParts.hasBlockref || filenameParts.hasSectionref)
   ) {
     let el = filenameParts.hasSectionref

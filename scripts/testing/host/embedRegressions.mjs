@@ -7,7 +7,7 @@ import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs"
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
-export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
+export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
 
 export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
   const template = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
@@ -190,6 +190,69 @@ async function exercise(c, env, template, modifier, context, font) {
     check(padded.querySelector('[stroke="#1971c2"]'), "padding missed the rectangle near the arrow tip");
     check(!padded.querySelector('[stroke="#e03131"]'), "padding included a distant rectangle");
     return { assertions: ["area padding uses the rendered bounds of a backward arrow"] };
+  });
+
+  await c.case(`native:embed-regressions:${context}:area-viewport`, ["P02", "P05"], async () => {
+    const source = JSON.parse(template.match(/```json\n([\s\S]*?)\n```/)[1]);
+    const base = source.elements[0];
+    source.elements = [
+      { ...base, id: "signIn", type: "rectangle", frameId: "welcome", x: 30, y: 78,
+        width: 255, height: 60, fillStyle: "solid", backgroundColor: "#2196f3", roughness: 0, index: "a0" },
+      { ...base, id: "welcome", type: "frame", name: "Welcome station", x: 0, y: 0,
+        width: 330, height: 225, index: "a1" },
+    ];
+    const file = await create("assets/deep/CardArea.excalidraw.md",
+      template.replace(/```json\n[\s\S]*?\n```/, "```json\n" + JSON.stringify(source) + "\n```"));
+    await c.waitFor(() => p.isExcalidrawFile(file), "framed area drawing metadata");
+    const area = padding => file.path + "#^area=signIn,padding=" + padding;
+    const settings = { withTheme: false, withBackground: false, isMask: false };
+    for (const padding of [4, 81]) {
+      const svg = await p.ea.createSVG(area(padding), false, settings);
+      const box = svg.viewBox.baseVal;
+      const card = svg.querySelector('[fill="#2196f3"]')?.closest("g[transform]");
+      check(card, "SVG did not render the selected rectangle");
+      const { e: x, f: y } = card.transform.baseVal.getItem(0).matrix;
+      c.observations = { ...c.observations, areaViewport: { padding, x: x - box.x, y: y - box.y } };
+      check(box.width === 255 + 2 * padding && box.height === 60 + 2 * padding, "SVG dimensions differ from the padded area");
+      check(x - box.x === padding && y - box.y === padding, "frame title shifted the selected rectangle in the SVG");
+    }
+
+    const png = await p.ea.createPNG(area(81), 2, settings);
+    const image = await win.createImageBitmap(png);
+    try {
+      check(image.width === 834 && image.height === 444, "PNG did not export the same viewport at scale 2");
+      const canvas = doc.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context2d = canvas.getContext("2d");
+      context2d.drawImage(image, 0, 0);
+      const sample = (x, y) => Array.from(context2d.getImageData(x * 2, y * 2, 1, 1).data).join(",");
+      const blue = "33,150,243,255";
+      check(sample(85, 85) === blue && sample(332, 137) === blue, "PNG clipped or shifted the blue rectangle");
+      check(sample(85, 74) !== blue && sample(74, 85) !== blue, "PNG rectangle extends into its top or left padding");
+    } finally {
+      image.close();
+    }
+
+    p.settings.previewImageType = "SVG";
+    const combined = await create("notes/Shared-frame-clips.md",
+      `![[${file.path}|300]]\n\n![[${area(0)}|300]]\n\n![[${area(0)}|300]]\n\nEnd`);
+    await open(combined, "source");
+    const crops = () => images()
+      .filter(image => image.getAttribute("filesource") === area(0))
+      .map(image => image.querySelector("svg"));
+    await c.waitFor(() => images().length === 3 && crops().length === 2 && crops().every(Boolean),
+      "whole drawing and both tightly cropped images render together");
+    for (const svg of crops()) {
+      const card = svg.querySelector("[clip-path]");
+      check(card, "SVG did not clip the framed rectangle");
+      const clipId = card.getAttribute("clip-path").match(/^url\(#(.+)\)$/)?.[1];
+      const clip = doc.getElementById(clipId);
+      check(clip?.ownerSVGElement === svg, "inline area uses another embed's frame clip");
+      check(clip.querySelector("rect").getAttribute("transform").startsWith("translate(-30 -78)"),
+        "inline area does not use a clip in its own viewport");
+    }
+    return { assertions: ["frame title leaves area coordinates unchanged", "SVG and scaled PNG contain the selected rectangle with padding on all sides", "every sibling inline SVG resolves its own frame clip"] };
   });
 
   await c.case(`native:embed-regressions:${context}:markdown-height`, ["P02", "P05"], async () => {
