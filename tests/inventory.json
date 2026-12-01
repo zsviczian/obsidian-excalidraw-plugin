@@ -411,832 +411,837 @@
     {
       "name": "obsidian",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 346
+      "line": 348
     },
     {
       "name": "FloatingModal",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 355
+      "line": 357
     },
     {
       "name": "LASERPOINTER",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 363
+      "line": 365
     },
     {
       "name": "DEVICE",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 371
+      "line": 373
     },
     {
       "name": "printStartupBreakdown",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 378
+      "line": 380
     },
     {
       "name": "printURLsInCodebase",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 387
+      "line": 389
     },
     {
       "name": "addAppendUpdateCustomData",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 425
+      "line": 427
     },
     {
       "name": "help",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 444
+      "line": 446
     },
     {
       "name": "postAI",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 515
+      "line": 517
     },
     {
       "name": "postOpenAI",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 524
+      "line": 526
     },
     {
       "name": "getAISettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 531
+      "line": 533
     },
     {
       "name": "generateAIText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 538
+      "line": 540
     },
     {
       "name": "analyzeAIImage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 545
+      "line": 547
     },
     {
       "name": "generateAIImage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 552
+      "line": 554
     },
     {
       "name": "transformAIImage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 559
+      "line": 561
     },
     {
       "name": "maskEditAIImage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 566
+      "line": 568
     },
     {
       "name": "createAIChatSession",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 573
+      "line": 575
     },
     {
       "name": "getAIUsage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 583
+      "line": 585
     },
     {
       "name": "showAIUsageModal",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 591
+      "line": 593
     },
     {
       "name": "formatAIUsageLabel",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 604
+      "line": 606
     },
     {
       "name": "extractCodeBlocks",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 613
+      "line": 615
     },
     {
       "name": "convertStringToDataURL",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 623
+      "line": 625
     },
     {
       "name": "checkAndCreateFolder",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 654
+      "line": 656
     },
     {
       "name": "splitFolderAndFilename",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 662
+      "line": 664
     },
     {
       "name": "getNewUniqueFilepath",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 677
+      "line": 679
     },
     {
       "name": "getListOfTemplateFiles",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 685
+      "line": 687
     },
     {
       "name": "templateFilePath",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 690
+      "line": 692
     },
     {
       "name": "getDrawingFilePath",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 701
+      "line": 703
     },
     {
       "name": "getEmbeddedImagesFiletree",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 716
+      "line": 718
     },
     {
       "name": "getAttachmentFilepath",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 731
+      "line": 733
     },
     {
       "name": "compressToBase64",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 753
+      "line": 755
     },
     {
       "name": "decompressFromBase64",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 762
+      "line": 764
     },
     {
       "name": "newFilePrompt",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 792
+      "line": 794
     },
     {
       "name": "getLeaf",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 821
+      "line": 823
     },
     {
       "name": "getActiveEmbeddableViewOrEditor",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 834
+      "line": 836
     },
     {
       "name": "isExcalidrawMaskFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 868
+      "line": 870
     },
     {
       "name": "setStyle",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 901
+      "line": 903
     },
     {
       "name": "registerCleanup",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 945
+      "line": 947
     },
     {
       "name": "checkForActiveSidepanelTabForScript",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 982
+      "line": 984
     },
     {
       "name": "createSidepanelTab",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1003
+      "line": 1005
     },
     {
       "name": "getSidepanelLeaf",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1047
+      "line": 1049
     },
     {
       "name": "skipSidepanelScriptRestore",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1060
+      "line": 1062
     },
     {
       "name": "toggleSidepanelView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1076
+      "line": 1078
     },
     {
       "name": "persistSidepanelTab",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1095
+      "line": 1097
     },
     {
       "name": "attachInlineLinkSuggester",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1119
+      "line": 1121
     },
     {
       "name": "parseText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1143
+      "line": 1145
     },
     {
       "name": "getViewLastPointerPosition",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1163
+      "line": 1165
     },
     {
       "name": "getViewCenterPosition",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1175
+      "line": 1177
     },
     {
       "name": "getAPI",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1197
+      "line": 1199
     },
     {
       "name": "executeCLI",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1209
+      "line": 1211
     },
     {
       "name": "setFillStyle",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1218
+      "line": 1220
     },
     {
       "name": "setStrokeStyle",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1237
+      "line": 1239
     },
     {
       "name": "setStrokeSharpness",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1256
+      "line": 1258
     },
     {
       "name": "setFontFamily",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1276
+      "line": 1278
     },
     {
       "name": "setTheme",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1286
+      "line": 1288
     },
     {
       "name": "addToGroup",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1302
+      "line": 1304
     },
     {
       "name": "toClipboard",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1317
+      "line": 1319
     },
     {
       "name": "getSceneFromFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1364
+      "line": 1366
     },
     {
       "name": "getElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1392
+      "line": 1394
     },
     {
       "name": "getElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1406
+      "line": 1408
     },
     {
       "name": "convertLineToFreedraw",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1416
+      "line": 1418
     },
     {
       "name": "convertFreedrawToLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1426
+      "line": 1428
     },
     {
       "name": "concatenateLines",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1436
+      "line": 1438
     },
     {
       "name": "getBoundTextElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1466
+      "line": 1468
     },
     {
       "name": "create",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1530
+      "line": 1532
     },
     {
       "name": "getPagePDFDimensions",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1790
+      "line": 1792
     },
     {
       "name": "createPDF",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1819
+      "line": 1821
     },
     {
       "name": "createViewSVG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1949
+      "line": 1951
     },
     {
       "name": "createViewPNG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1989
+      "line": 1991
     },
     {
-      "name": "createSVG",
+      "name": "renderMarkdownDrawingEmbed",
       "path": "src/shared/ExcalidrawAutomate.ts",
       "line": 2018
     },
     {
+      "name": "createSVG",
+      "path": "src/shared/ExcalidrawAutomate.ts",
+      "line": 2036
+    },
+    {
       "name": "createPNG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2080
+      "line": 2098
     },
     {
       "name": "createPNGBase64",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2137
+      "line": 2155
     },
     {
       "name": "wrapText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2162
+      "line": 2180
     },
     {
       "name": "addIFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2266
+      "line": 2284
     },
     {
       "name": "addEmbeddable",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2310
+      "line": 2328
     },
     {
       "name": "addElementsToFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2387
+      "line": 2405
     },
     {
       "name": "addFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2408
+      "line": 2426
     },
     {
       "name": "addRect",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2439
+      "line": 2457
     },
     {
       "name": "addStickyNote",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2476
+      "line": 2494
     },
     {
       "name": "addDiamond",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2533
+      "line": 2551
     },
     {
       "name": "addEllipse",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2563
+      "line": 2581
     },
     {
       "name": "addBlob",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2593
+      "line": 2611
     },
     {
       "name": "refreshTextElementSize",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2651
+      "line": 2669
     },
     {
       "name": "addText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2684
+      "line": 2702
     },
     {
       "name": "addLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2825
+      "line": 2843
     },
     {
       "name": "addArrow",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2870
+      "line": 2888
     },
     {
       "name": "addMermaid",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2993
+      "line": 3011
     },
     {
       "name": "addImage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3053
+      "line": 3071
     },
     {
       "name": "addLaTex",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3196
+      "line": 3214
     },
     {
       "name": "tex2dataURL",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3245
+      "line": 3263
     },
     {
       "name": "connectObjects",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3272
+      "line": 3290
     },
     {
       "name": "addLabelToLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3404
+      "line": 3422
     },
     {
       "name": "clear",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3443
+      "line": 3461
     },
     {
       "name": "reset",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3451
+      "line": 3469
     },
     {
       "name": "isExcalidrawFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3484
+      "line": 3502
     },
     {
       "name": "setView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3520
+      "line": 3538
     },
     {
       "name": "getExcalidrawAPI",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3569
+      "line": 3587
     },
     {
       "name": "getViewElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3581
+      "line": 3599
     },
     {
       "name": "deleteViewElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3594
+      "line": 3612
     },
     {
       "name": "addBackOfTheCardNoteToView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3624
+      "line": 3642
     },
     {
       "name": "getViewSelectedElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3648
+      "line": 3666
     },
     {
       "name": "getViewSelectedElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3658
+      "line": 3676
     },
     {
       "name": "getViewFileForImageElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3673
+      "line": 3691
     },
     {
       "name": "getPathForImageFileId",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3689
+      "line": 3707
     },
     {
       "name": "getColorMapForImageElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3698
+      "line": 3716
     },
     {
       "name": "updateViewSVGImageColorMap",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3712
+      "line": 3730
     },
     {
       "name": "getSVGColorInfoForImgElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3785
+      "line": 3803
     },
     {
       "name": "getColosFromExcalidrawFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3826
+      "line": 3844
     },
     {
       "name": "getColorsFromSVGString",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3871
+      "line": 3889
     },
     {
       "name": "copyViewElementsToEAforEditing",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3943
+      "line": 3961
     },
     {
       "name": "viewToggleFullScreen",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4001
+      "line": 4019
     },
     {
       "name": "setViewModeEnabled",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4029
+      "line": 4047
     },
     {
       "name": "registerViewLinkClickHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4052
+      "line": 4070
     },
     {
       "name": "viewUpdateScene",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4071
+      "line": 4089
     },
     {
       "name": "connectObjectWithViewSelectedElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4114
+      "line": 4132
     },
     {
       "name": "viewZoomToElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4160
+      "line": 4178
     },
     {
       "name": "viewZoomToFit",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4178
+      "line": 4196
     },
     {
       "name": "clearViewDirty",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4193
+      "line": 4211
     },
     {
       "name": "addElementsToView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4209
+      "line": 4227
     },
     {
       "name": "registerThisAsViewEA",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4242
+      "line": 4260
     },
     {
       "name": "deregisterThisAsViewEA",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4256
+      "line": 4274
     },
     {
       "name": "registerElementActionProvider",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4288
+      "line": 4306
     },
     {
       "name": "registerAutostart",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4351
+      "line": 4369
     },
     {
       "name": "getEmbeddedFilesLoader",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4675
+      "line": 4693
     },
     {
       "name": "getExportSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4686
+      "line": 4704
     },
     {
       "name": "getElementsInArea",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4702
+      "line": 4720
     },
     {
       "name": "getElementsIntersectionArea",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4722
+      "line": 4740
     },
     {
       "name": "getBoundingBox",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4736
+      "line": 4754
     },
     {
       "name": "getMaximumGroups",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4756
+      "line": 4774
     },
     {
       "name": "getLargestElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4766
+      "line": 4784
     },
     {
       "name": "intersectElementWithLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4793
+      "line": 4811
     },
     {
       "name": "getCommonGroupForElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4812
+      "line": 4830
     },
     {
       "name": "getReleaseNotes",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4823
+      "line": 4841
     },
     {
       "name": "getElementsInTheSameGroupWithElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4833
+      "line": 4851
     },
     {
       "name": "getElementsInFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4890
+      "line": 4908
     },
     {
       "name": "getScriptSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4916
+      "line": 4934
     },
     {
       "name": "setScriptSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4928
+      "line": 4946
     },
     {
       "name": "setScriptSettingValue",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4937
+      "line": 4955
     },
     {
       "name": "getScriptSettingValue",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4945
+      "line": 4963
     },
     {
       "name": "saveScriptSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4956
+      "line": 4974
     },
     {
       "name": "openFileInNewOrAdjacentLeaf",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4968
+      "line": 4986
     },
     {
       "name": "measureText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4993
+      "line": 5011
     },
     {
       "name": "getOriginalImageSize",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5009
+      "line": 5027
     },
     {
       "name": "resetImageAspectRatio",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5059
+      "line": 5077
     },
     {
       "name": "verifyMinimumPluginVersion",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5103
+      "line": 5121
     },
     {
       "name": "isExcalidrawView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5112
+      "line": 5130
     },
     {
       "name": "toggleViewMode",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5127
+      "line": 5145
     },
     {
       "name": "selectElementsInView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5179
+      "line": 5197
     },
     {
       "name": "generateElementId",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5202
+      "line": 5220
     },
     {
       "name": "cloneElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5214
+      "line": 5232
     },
     {
       "name": "cloneElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5228
+      "line": 5246
     },
     {
       "name": "moveViewElementToZIndex",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5361
+      "line": 5379
     },
     {
       "name": "hexStringToRgb",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5401
+      "line": 5419
     },
     {
       "name": "rgbToHexString",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5412
+      "line": 5430
     },
     {
       "name": "hslToRgb",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5423
+      "line": 5441
     },
     {
       "name": "rgbToHsl",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5434
+      "line": 5452
     },
     {
       "name": "colorNameToHex",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5444
+      "line": 5462
     },
     {
       "name": "getCM",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5456
+      "line": 5474
     },
     {
       "name": "getViewColorPalette",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5483
+      "line": 5501
     },
     {
       "name": "showColorPicker",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5503
+      "line": 5521
     },
     {
       "name": "getPolyBool",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5520
+      "line": 5538
     },
     {
       "name": "importSVG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5540
+      "line": 5558
     },
     {
       "name": "addLucideIcon",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5577
+      "line": 5595
     },
     {
       "name": "getCM6",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5592
+      "line": 5610
     },
     {
       "name": "getMathEditorExtensions",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5618
+      "line": 5636
     },
     {
       "name": "destroy",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5646
+      "line": 5664
     }
   ],
   "settings": [
@@ -2459,72 +2464,72 @@
     {
       "name": "onViewUnloadHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4407
+      "line": 4425
     },
     {
       "name": "onViewModeChangeHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4413
+      "line": 4431
     },
     {
       "name": "onLinkHoverHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4425
+      "line": 4443
     },
     {
       "name": "onLinkClickHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4438
+      "line": 4456
     },
     {
       "name": "onDropHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4452
+      "line": 4470
     },
     {
       "name": "onPasteHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4474
+      "line": 4492
     },
     {
       "name": "onImageFilePathHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4512
+      "line": 4530
     },
     {
       "name": "onImageExportPathHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4560
+      "line": 4578
     },
     {
       "name": "onTriggerAutoexportHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4591
+      "line": 4609
     },
     {
       "name": "onSceneChangeHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4606
+      "line": 4624
     },
     {
       "name": "onFileOpenHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4624
+      "line": 4642
     },
     {
       "name": "onFileCreateHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4634
+      "line": 4652
     },
     {
       "name": "onCanvasColorChangeHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4646
+      "line": 4664
     },
     {
       "name": "onUpdateElementLinkForExportHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4663
+      "line": 4681
     }
   ],
   "testFiles": [

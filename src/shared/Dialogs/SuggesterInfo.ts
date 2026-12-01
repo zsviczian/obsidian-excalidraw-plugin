@@ -269,6 +269,12 @@ export const EXCALIDRAW_AUTOMATE_INFO: SuggesterInfo[] = [
     after: "",
   },
   {
+    field: "renderMarkdownDrawingEmbed",
+    code: "async renderMarkdownDrawingEmbed(link: string, options: DrawingEmbedExportOptions): Promise<DrawingEmbedExportResult | null>;",
+    desc: "Renders a saved drawing as it appears in a Markdown embed. Accepts a wiki embed, Markdown image link, or bare target. Supports SVG or PNG, frame and region references, display dimensions, and per-call asset and link handling. Returns the Markdown target when the embed shows the Markdown side.",
+    after: "",
+  },
+  {
     field: "createPDF",
     code: "async createPDF({SVG: SVGSVGElement[], scale?: PDFExportScale, pageProps?: PDFPageProperties, filename: string}): Promise<void>",
     desc:

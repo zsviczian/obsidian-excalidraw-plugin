@@ -8,6 +8,9 @@ export type {
   ViewLinkClickHook,
 } from "src/shared/ExcalidrawAutomate";
 export type { ExcalidrawEphemeralState } from "src/types/excalidrawViewTypes";
+export type {
+  DrawingEmbedAsset, DrawingEmbedAssetRequest, DrawingEmbedDisplay, DrawingEmbedExportOptions, DrawingEmbedExportResult,
+} from "src/types/drawingEmbedExportTypes";
 //import { ExcalidrawAutomate } from "./ExcalidrawAutomate";
 //export ExcalidrawAutomate from "./ExcalidrawAutomate";
 //export {ExcalidrawAutomate} from  "./ExcaildrawAutomate";

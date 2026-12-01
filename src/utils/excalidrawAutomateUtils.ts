@@ -299,6 +299,13 @@ export function _measureText(
   return { w: metrics.width, h: metrics.height };
 }
 
+type DrawingTemplateOverride = {
+  file: TFile;
+  current: () => boolean;
+  loadAssets?: (data: ExcalidrawData, ids?: ReadonlySet<FileId>) => Promise<FileData[]>;
+  mapLink?: (link: string, drawing: TFile) => string | null;
+};
+
 export async function getTemplate(
   plugin: ExcalidrawPlugin,
   fileWithPath: string,
@@ -308,6 +315,7 @@ export async function getTemplate(
   convertMarkdownLinksToObsidianURLs: boolean = false,
   cliFileIdAllowList?: Set<FileId>, // #3004 -- CLI export may load only images needed by its preview policy
   drawingThumbnail = false,
+  override?: DrawingTemplateOverride,
 ): Promise<{
   elements: ExcalidrawElement[];
   appState: Partial<AppState>;
@@ -321,23 +329,39 @@ export async function getTemplate(
   const vault = app.vault;
   const filenameParts = getEmbeddedFilenameParts(fileWithPath);
   const templatePath = normalizePath(filenameParts.filepath);
-  const file = app.metadataCache.getFirstLinkpathDest(templatePath, "");
+  const file = override?.file ?? app.metadataCache.getFirstLinkpathDest(templatePath, "");
   let hasSVGwithBitmap = false;
-  if (file && file instanceof TFile) {
-    const data = (await vault.read(file))
-      .replaceAll("\r\n", "\n")
-      .replaceAll("\r", "\n");
-    const excalidrawData: ExcalidrawData = new ExcalidrawData(plugin);
+  if (!(file instanceof TFile)) {
+    return { elements: [], appState: {}, frontmatter: "", files: {}, hasSVGwithBitmap, plaintext: "" };
+  }
 
+  const data = (await vault.read(file))
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n");
+  const excalidrawData: ExcalidrawData = new ExcalidrawData(plugin);
+  const exportLinks = (elements: ExcalidrawElement[]): ExcalidrawElement[] => {
+    if (override?.mapLink) {
+      return elements.map(element => element.link ? { ...element, link: override.mapLink(element.link, file) } : element);
+    }
+    return convertMarkdownLinksToObsidianURLs ? updateElementLinksToObsidianLinks({ elements, hostFile: file }) : elements;
+  };
+  const checkCurrent = () => {
+    if (override && !override.current()) throw new Error("Drawing changed during embed rendering");
+  };
+  try {
+    checkCurrent();
     if (file.extension === "excalidraw") {
       await excalidrawData.loadLegacyData(data, file);
+      checkCurrent();
+      if (override?.loadAssets) {
+        excalidrawData.scene.files = {};
+        for (const asset of await override.loadAssets(excalidrawData)) {
+          excalidrawData.scene.files[asset.id] = asset;
+        }
+        checkCurrent();
+      }
       return {
-        elements: convertMarkdownLinksToObsidianURLs
-          ? updateElementLinksToObsidianLinks({
-              elements: excalidrawData.scene.elements,
-              hostFile: file,
-            })
-          : excalidrawData.scene.elements,
+        elements: exportLinks(excalidrawData.scene.elements),
         appState: excalidrawData.scene.appState,
         frontmatter: "",
         files: excalidrawData.scene.files,
@@ -347,7 +371,8 @@ export async function getTemplate(
     }
 
     const textMode = getTextMode(data);
-    await excalidrawData.loadData(data, file, textMode);
+    await excalidrawData.loadData(data, file, textMode, override?.current);
+    checkCurrent();
 
     let trimLocation = data.search(/^##? Text Elements$/m);
     if (trimLocation == -1) {
@@ -379,7 +404,7 @@ export async function getTemplate(
     }
     if ((filenameParts.hasFrameref || filenameParts.hasClippedFrameref) && !(filenameParts.hasFrameref && (filenameParts.blockref ?? filenameParts.sectionref) === "")) {
       const el = getFrameBasedOnFrameNameOrId(
-        filenameParts.blockref,
+        filenameParts.blockref ?? filenameParts.sectionref,
         scene.elements,
       );
       if (el && el.type === "frame" && el.frameRole === "marker") {
@@ -426,9 +451,10 @@ export async function getTemplate(
 
     let fileIDWhiteList: Set<FileId>;
 
-    if (groupElements.length < scene.elements.length) {
+    const assetElements = thumbnail && override?.loadAssets ? getElementsInArea(groupElements, thumbnail) : groupElements;
+    if (assetElements.length < scene.elements.length) {
       fileIDWhiteList = new Set<FileId>();
-      groupElements
+      assetElements
         .filter((el) => el.type === "image")
         .forEach((el: ExcalidrawImageElement) =>
           fileIDWhiteList.add(el.fileId),
@@ -441,34 +467,31 @@ export async function getTemplate(
     }
 
     if (loadFiles) {
-      //debug({where:"getTemplate",template:file.name,loader:loader.uid});
-      await loader.loadSceneFiles({
-        excalidrawData,
-        addFiles: (fileArray: FileData[]) => {
-          //, isDark: boolean) => {
-          if (!fileArray || fileArray.length === 0) {
-            return;
-          }
-          for (const f of fileArray) {
-            if (f.hasSVGwithBitmap) {
-              hasSVGwithBitmap = true;
-            }
-            excalidrawData.scene.files[f.id] = {
-              mimeType: f.mimeType,
-              id: f.id,
-              dataURL: f.dataURL,
-              created: f.created,
-            };
-          }
-          scene = scaleLoadedImage(excalidrawData.scene, fileArray).scene;
-        },
-        depth,
-        fileIDWhiteList,
-        validationConcurrency: loader.beforeFileRead ? 1 : undefined,
-      });
+      const addFiles = (fileArray: FileData[]) => {
+        if (!fileArray?.length) return;
+        for (const f of fileArray) {
+          if (f.hasSVGwithBitmap) hasSVGwithBitmap = true;
+          excalidrawData.scene.files[f.id] = {
+            mimeType: f.mimeType,
+            id: f.id,
+            dataURL: f.dataURL,
+            created: f.created,
+          };
+        }
+        scene = scaleLoadedImage(excalidrawData.scene, fileArray).scene;
+      };
+      if (override?.loadAssets) {
+        excalidrawData.scene.files = {};
+        addFiles(await override.loadAssets(excalidrawData, fileIDWhiteList));
+        checkCurrent();
+      } else {
+        await loader.loadSceneFiles({
+          excalidrawData, addFiles, depth, fileIDWhiteList,
+          validationConcurrency: loader.beforeFileRead ? 1 : undefined,
+        });
+      }
     }
 
-    excalidrawData.destroy();
     const filehead = getExcalidrawMarkdownHeaderSection(data); // data.substring(0, trimLocation);
     let files: BinaryFiles = {};
     const sceneFilesSize = Object.values(scene.files).length;
@@ -486,12 +509,7 @@ export async function getTemplate(
 
     const frontmatter = filehead.match(/^---\n.*\n---\n/ms)?.[0] ?? filehead;
     return {
-      elements: convertMarkdownLinksToObsidianURLs
-        ? updateElementLinksToObsidianLinks({
-            elements: groupElements,
-            hostFile: file,
-          })
-        : groupElements,
+      elements: exportLinks(groupElements),
       appState: scene.appState,
       frontmatter,
       plaintext:
@@ -502,15 +520,9 @@ export async function getTemplate(
       hasSVGwithBitmap,
       thumbnailFrame: thumbnail ? { ...thumbnail, isDeleted: false } : undefined,
     };
+  } finally {
+    excalidrawData.destroy();
   }
-  return {
-    elements: [],
-    appState: {},
-    frontmatter: "",
-    files: {},
-    hasSVGwithBitmap,
-    plaintext: "",
-  };
 }
 
 export const generatePlaceholderDataURL = (
@@ -535,6 +547,7 @@ export async function createPNG(
   padding?: number,
   imagesDict?: Record<ExcalidrawElement["id"], BinaryFileData>,
   overrideFiles?: Record<ExcalidrawElement["id"], BinaryFileData>,
+  drawing?: DrawingTemplateOverride,
 ): Promise<Blob> {
   if (!loader) {
     loader = new EmbeddedFilesLoader(plugin);
@@ -543,7 +556,7 @@ export async function createPNG(
   const filenameParts = getEmbeddedFilenameParts(templatePath);
   padding = filenameParts.padding ?? padding ?? plugin.settings.exportPaddingSVG;
   const template = templatePath
-    ? await getTemplate(plugin, templatePath, true, loader, depth, false, undefined, exportSettings?.drawingThumbnail)
+    ? await getTemplate(plugin, templatePath, true, loader, depth, false, undefined, exportSettings?.drawingThumbnail, drawing)
     : null;
   if (loader.terminate) return null;
   let elements = template?.elements ?? [];
@@ -679,6 +692,7 @@ export async function createSVG(
   convertMarkdownLinksToObsidianURLs: boolean = false,
   includeInternalLinks: boolean = true,
   overrideFiles?: Record<ExcalidrawElement["id"], BinaryFileData>,
+  drawing?: DrawingTemplateOverride,
 ): Promise<SVGSVGElement> {
   if (!loader) {
     loader = new EmbeddedFilesLoader(plugin);
@@ -698,6 +712,7 @@ export async function createSVG(
         convertMarkdownLinksToObsidianURLs,
         undefined,
         exportSettings?.drawingThumbnail,
+        drawing,
       )
     : null;
   if (loader.terminate) return null;
@@ -739,6 +754,7 @@ export async function createSVG(
       withTheme,
       isMask: exportSettings?.isMask ?? false,
       exportingFrame: template?.thumbnailFrame,
+      ...(drawing ? { skipInliningFonts: exportSettings?.skipInliningFonts } : {}),
       ...(filenameParts?.hasClippedFrameref
         ? {
             frameRendering: {
@@ -756,6 +772,7 @@ export async function createSVG(
     filenameParts.padding !== undefined,
   );
 
+  if (!svg) return null;
   if (withTheme && theme === "dark") {
     addFilterToForeignObjects(svg);
   }
