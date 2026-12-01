@@ -1704,13 +1704,20 @@ export default {
   FONTS_DESC:
     "Configure local fontfaces and downloaded CJK fonts for Excalidraw.",
   CUSTOM_FONT_HEAD: "Local font",
-  ENABLE_FOURTH_FONT_NAME: "Enable local font option",
+  ENABLE_FOURTH_FONT_NAME: "Enable additional font 1",
   ENABLE_FOURTH_FONT_DESC:
     "Enabling this option will add a local font to the font list in the properties panel for text elements. " +
     "Be aware that using this local font may compromise platform independence. " +
     "Files using the custom font might render differently when opened in a different vault or at a later time, depending on the font settings. " +
     "Additionally, the 4th font will default to the system font on excalidraw.com or other Excalidraw versions.",
-  FOURTH_FONT_NAME: "Local font file",
+  ADDITIONAL_FONTS_NAME: "More vault fonts",
+  ADDITIONAL_FONTS_DESC: "Choose font files from your vault. Selecting a font opens another slot. Clearing a slot removes its font from the picker. Existing drawings can still use the file at the same vault path.",
+  ADDITIONAL_FONT_SLOT: "Additional font {number}",
+  ADDITIONAL_FONT_EMPTY: "No font selected",
+  ADDITIONAL_FONT_MISSING: "Missing font ({path})",
+  FONT_PICKER_PIN_TIP: "Drag any font onto your top picks to pin it.",
+  CONFIGURE_FONTS: "Configure fonts",
+  FOURTH_FONT_NAME: "Additional font 1",
   FOURTH_FONT_DESC:
     "Select a .otf, .ttf, .woff, or .woff2 font file from your vault to use as the local font. " +
     "If no file is selected, Excalidraw will default to the Virgil font. " +

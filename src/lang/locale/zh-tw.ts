@@ -1605,13 +1605,20 @@ export default {
   FONTS_HEAD: "字型",
   FONTS_DESC: "配置供 Excalidraw 使用的本地字型。",
   CUSTOM_FONT_HEAD: "本地字型",
-  ENABLE_FOURTH_FONT_NAME: "為文字元素啟用本地字型",
+  ENABLE_FOURTH_FONT_NAME: "啟用附加字型 1",
   ENABLE_FOURTH_FONT_DESC:
     "啟用該項將在文字元素的屬性面板的字型列表中新增一個本地字型。" +
     "請注意，使用這個本地字型可能會破壞平臺的獨立性。" +
     "使用自定義字型的檔案在不同倉庫中開啟或在以後開啟時，根據字型設定，可能會以不同的方式呈現。" +
     "此外，在 Excalidraw.com 或其他 Excalidraw 版本中，預設的本地字型字型將使用系統字型。",
-  FOURTH_FONT_NAME: "本地字型檔案",
+  ADDITIONAL_FONTS_NAME: "更多儲存庫字型",
+  ADDITIONAL_FONTS_DESC: "從儲存庫選擇字型檔案。選擇字型後會顯示另一個欄位。清空欄位會從選擇器移除該字型。只要檔案仍位於儲存庫中的原始路徑，現有繪圖就能繼續使用它。",
+  ADDITIONAL_FONT_SLOT: "附加字型 {number}",
+  ADDITIONAL_FONT_EMPTY: "未選擇字型",
+  ADDITIONAL_FONT_MISSING: "找不到字型（{path}）",
+  FONT_PICKER_PIN_TIP: "將任意字型拖到常用字型區域以釘選。",
+  CONFIGURE_FONTS: "設定字型",
+  FOURTH_FONT_NAME: "附加字型 1",
   FOURTH_FONT_DESC:
     "從倉庫中選擇一個 .otf/.ttf/.woff/.woff2 字型檔案作為本地字型使用。" +
     "Excalidraw 預設使用 Virgil 字型。" +

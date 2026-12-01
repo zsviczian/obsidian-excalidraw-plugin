@@ -121,6 +121,7 @@ const sanitizeFilenameSegment = (value: string): string =>
   value.replaceAll(/[<>:"/\\|?*]/g, "_");
 
 const NAVIGATION_TAG_EMBED_PREVIEW = "EmbedPreview";
+const FONT_SETTINGS_SECTION_ID = "excalidraw-font-settings";
 
 
 interface SettingsPageModel {
@@ -534,18 +535,7 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
         const handleClick = (event: MouseEvent): void => {
           event.preventDefault();
           event.stopPropagation();
-          let details = target.closest<HTMLDetailsElement>("details");
-          while (details && containerEl.contains(details)) {
-            details.open = true;
-            details =
-              details.parentElement?.closest<HTMLDetailsElement>("details") ??
-              null;
-          }
-          containerEl.ownerDocument.defaultView?.requestAnimationFrame(() => {
-            if (target.isConnected) {
-              target.scrollIntoView({ block: "center" });
-            }
-          });
+          this.revealLegacySettingsSection(target);
         };
         anchor.addEventListener("click", handleClick, true);
         cleanup.push(() =>
@@ -553,6 +543,35 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
         );
       });
     this.legacyCrossLinkCleanup = () => cleanup.forEach((remove) => remove());
+  }
+
+  private revealLegacySettingsSection(target: HTMLElement): void {
+    let details = target.closest<HTMLDetailsElement>("details");
+    while (details && this.containerEl.contains(details)) {
+      details.open = true;
+      details = details.parentElement?.closest<HTMLDetailsElement>("details") ?? null;
+    }
+    this.containerEl.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      if (target.isConnected) {
+        target.scrollIntoView({ block: "center" });
+      }
+    });
+  }
+
+  /** Opens the same Fonts page from both the canvas and plugin settings. */
+  public openFontSettings(): void {
+    this.app.setting.open();
+    const pagePath = this.useDeclarativeSettingsForSession
+      ? this.getDeclarativePagePathByTag(FONT_SETTINGS_SECTION_ID)
+      : null;
+    if (pagePath && navigateToSettingsPage(this.app, this.plugin.manifest.id, pagePath)) {
+      return;
+    }
+    this.app.setting.openTabById(this.plugin.manifest.id);
+    const section = this.containerEl.querySelector<HTMLElement>(`#${FONT_SETTINGS_SECTION_ID}`);
+    if (section) {
+      this.revealLegacySettingsSection(section);
+    }
   }
 
   private detachLegacySettingsCrossLinks(): void {
@@ -1124,6 +1143,7 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
   ): SettingsPageModel[] {
     const fontsPage: SettingsPageModel = {
       name: t("FONTS_HEAD"),
+      legacyId: FONT_SETTINGS_SECTION_ID,
       description: t("FONTS_DESC"),
       buildDefinitions: () => this.getLocalFontDefinitions(),
       renderLegacy: (container) => this.renderLocalFontSettings(container),
@@ -4760,73 +4780,70 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
     this.buildSetting(container, specs[1]);
   }
 
-  private getLocalFontSpecs(): SettingSpec[] {
-    return [
-      {
-        name: t("ENABLE_FOURTH_FONT_NAME"),
-        desc: fragWithHTML(t("ENABLE_FOURTH_FONT_DESC")),
-        aliases: ["fourth font", "local font option", "custom typeface"],
-        control: {
-          type: "toggle",
-          key: "experimentalEnableFourthFont",
-          before: () => {
-            this.requestReloadDrawings = true;
-          },
-          afterUpdate: async (value) => {
-            if (value) {
-              await this.plugin.initializeFonts();
+  private renderAdditionalFontSlots(container: HTMLElement): () => void {
+    const cleanups: (() => void)[] = [];
+    let renderedSlots = 0;
+    const addSlot = (index: number): void => {
+      renderedSlots++;
+      const name = t("ADDITIONAL_FONT_SLOT").replace("{number}", String(index + 1));
+      const setting = new Setting(container).setName(name);
+      const getOptions = () => {
+        const path = this.plugin.settings.additionalFonts[index];
+        const options = getSelectableFontOptions(this.app, this.plugin.settings.fontAssetsPath, []);
+        if (path && !options.some((option) => option.value === path)) {
+          options.unshift({
+            value: path,
+            label: this.app.vault.getFileByPath(path)?.basename ??
+              t("ADDITIONAL_FONT_MISSING").replace("{path}", path),
+          });
+        }
+        return [{ value: "", label: t("ADDITIONAL_FONT_EMPTY") }, ...options];
+      };
+      cleanups.push(this.trackFontPicker(
+        new FontPickerComponent(setting.controlEl, this.app, getOptions)
+          .setAriaLabel(name)
+          .setValue(this.plugin.settings.additionalFonts[index] ?? "")
+          .onChange((path) => {
+            const paths = this.plugin.settings.additionalFonts.slice();
+            paths[index] = path;
+            while (paths.length && !paths.at(-1)) {
+              paths.pop();
             }
-          },
-        },
-      },
-    ];
-  }
-
-  private configureFourthFontSetting(setting: Setting): () => void {
-    setting
-      .setName(t("FOURTH_FONT_NAME"))
-      .setDesc(fragWithHTML(t("FOURTH_FONT_DESC")));
-    return this.trackFontPicker(
-      new FontPickerComponent(
-        setting.controlEl,
-        this.app,
-        () =>
-          getSelectableFontOptions(
-            this.app,
-            this.plugin.settings.fontAssetsPath,
-            ["Virgil"],
-          ),
-        (fontFamily) => this.getBuiltInMarkdownFontCss(fontFamily),
-      )
-        .setAriaLabel(t("FOURTH_FONT_NAME"))
-        .setValue(this.plugin.settings.experimantalFourthFont)
-        .onChange((value) => {
-          this.requestReloadDrawings = true;
-          this.plugin.settings.experimantalFourthFont = value;
-          this.applySettingsUpdate(true);
-          void this.plugin.initializeFonts();
-        }),
-    );
+            this.plugin.settings.additionalFonts = paths;
+            this.applySettingsUpdate(true);
+            if (path && index === renderedSlots - 1) {
+              addSlot(renderedSlots);
+            }
+          }),
+      ));
+    };
+    for (let index = 0; index <= this.plugin.settings.additionalFonts.length; index++) {
+      addSlot(index);
+    }
+    return () => cleanups.forEach((cleanup) => cleanup());
   }
 
   private getLocalFontDefinitions(): SettingDefinitionItem<SettingBindingKey>[] {
     return [
       this.createYouTubeDefinition(t("CUSTOM_FONT_HEAD"), "eKFmrSQhFA4"),
-      ...this.toDeclarativeDefinitions(this.getLocalFontSpecs()),
-      this.createCustomSettingDefinition({
-        name: t("FOURTH_FONT_NAME"),
-        desc: fragWithHTML(t("FOURTH_FONT_DESC")),
-        aliases: ["fourth font file", "custom font file", "vault font"],
-        controlType: "font picker",
-        configure: (setting) => this.configureFourthFontSetting(setting),
+      this.createRenderedDefinition({
+        name: t("ADDITIONAL_FONTS_NAME"),
+        desc: t("ADDITIONAL_FONTS_DESC"),
+        aliases: ["font slots", "vault fonts", "custom fonts", "fourth font"],
+        controlType: "font pickers",
+        render: (container) => this.renderConfiguredFontSlots(container),
       }),
     ];
   }
 
   private renderLocalFontSettings(container: HTMLElement): void {
     addYouTubeThumbnail(container, "eKFmrSQhFA4");
-    this.renderSettingSpecs(container, this.getLocalFontSpecs());
-    this.configureFourthFontSetting(new Setting(container));
+    this.renderConfiguredFontSlots(container);
+  }
+
+  private renderConfiguredFontSlots(container: HTMLElement): () => void {
+    new Setting(container).setName(t("ADDITIONAL_FONTS_NAME")).setDesc(t("ADDITIONAL_FONTS_DESC"));
+    return this.renderAdditionalFontSlots(container.createDiv());
   }
 
   private getOfflineCjkSpecs(): SettingSpec[] {

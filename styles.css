@@ -3450,3 +3450,16 @@ button.excalidraw-font-picker {
 .is-mobile .excalidraw-resource-divider {
   flex-basis: 28px;
 }
+.excalidraw .FontPicker__tip .excalidraw-configure-fonts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.375rem;
+  padding: 0.25rem 0.375rem;
+  font: inherit;
+}
+
+.excalidraw-configure-fonts .svg-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}

@@ -1,19 +1,29 @@
 import type { Packages } from "src/types/types";
-import { Notice, normalizePath, TFile } from "obsidian";
+import { Notice, normalizePath, type TAbstractFile, TFile } from "obsidian";
 import {
   CJK_STYLE_ID,
   DEVICE,
-  FONTS_STYLE_ID,
 } from "src/constants/constants";
 import { t } from "src/lang/helpers";
 import { getCJKFontFaceData } from "src/utils/CJKLoader";
-import { getFontDataURL } from "src/utils/utils";
+import { getVaultFontDataURL } from "src/utils/embeddedAssetUtils";
 import { getFontMetrics } from "src/utils/fontMetrics";
+import { isVaultFontFile } from "src/utils/fontUtils";
+import type { FontProvider, FontProviders } from "@zsviczian/excalidraw/types/excalidraw/types";
 import type ExcalidrawPlugin from "src/core/main";
 
 declare const mainDocument: Document;
 
 type RuntimePackageProvider = () => Packages;
+
+// This provider key is persisted in drawings, libraries, and clipboard data.
+const VAULT_FONT_PROVIDER = "com.sketch-your-mind.excalidraw.vault";
+const DEFAULT_LOCAL_FONT_METRICS = {
+  unitsPerEm: 1000,
+  ascender: 750,
+  descender: -250,
+  lineHeight: 1.2,
+};
 
 interface RuntimeFontFaceDefinition {
   family: string;
@@ -29,6 +39,9 @@ export class FontManager {
   private isLocalCJKFontAvailabe: boolean = undefined;
   // Intentionally true to preserve the existing startup race behavior.
   private fontsReady = true;
+  private unregisterFontResolvers?: () => void;
+  private unregisterLocalFontMigration?: () => void;
+  private readonly fontAvailabilityListeners = new Set<() => void>();
   private readonly registeredFontFaces = new WeakMap<
     Document,
     Map<string, FontFace[]>
@@ -37,11 +50,94 @@ export class FontManager {
   public constructor(
     private readonly plugin: ExcalidrawPlugin,
     private readonly getRuntimePackage: RuntimePackageProvider,
-  ) {}
+  ) {
+    const vault = plugin.app.vault;
+    const notifyFontChanged = (file: TAbstractFile, oldPath?: string) => {
+      if (file instanceof TFile) {
+        if (isVaultFontFile(file) || (oldPath && this.isTrackedFontPath(oldPath))) {
+          this.notifyFontAvailability();
+        }
+      } else if (this.isTrackedFontPath(oldPath ?? file.path)) {
+        this.notifyFontAvailability();
+      }
+    };
+    plugin.registerEvent(vault.on("create", notifyFontChanged));
+    plugin.registerEvent(vault.on("delete", notifyFontChanged));
+    plugin.registerEvent(vault.on("rename", notifyFontChanged));
+  }
 
   /** Whether font initialization permits the plugin readiness wait to finish. */
   public get isReady(): boolean {
     return this.fontsReady;
+  }
+
+  private getVaultFont(path: string): TFile | null {
+    const file = this.plugin.app.vault.getFileByPath(path);
+    return file?.path === path && isVaultFontFile(file)
+      ? file
+      : null;
+  }
+
+  private isTrackedFontPath(path: string): boolean {
+    return [...(this.plugin.settings?.additionalFonts ?? []), this.plugin.settings?.legacyVaultFontPath]
+      .some((fontPath) => fontPath === path || fontPath?.startsWith(`${path}/`));
+  }
+
+  public subscribeToFontAvailability(listener: () => void): () => void {
+    this.fontAvailabilityListeners.add(listener);
+    return () => this.fontAvailabilityListeners.delete(listener);
+  }
+
+  public notifyFontAvailability(): void {
+    this.fontAvailabilityListeners.forEach((listener) => listener());
+  }
+
+  public updateLocalFontMigration(): void {
+    const { registerObsidianLocalFontMigration } = this.getRuntimePackage().excalidrawLib;
+    const path = this.plugin.settings.legacyVaultFontPath;
+    this.unregisterLocalFontMigration?.();
+    this.unregisterLocalFontMigration = registerObsidianLocalFontMigration(
+      path ? `${VAULT_FONT_PROVIDER}:${path}` : 1,
+    );
+  }
+
+  private readonly resolveVaultFont: FontProvider["resolve"] = async (path) => {
+    // Drawings refer to the font file itself, so clearing or reordering slots
+    // still lets existing text resolve the same file.
+    const file = this.getVaultFont(path);
+    const { FontUnavailableError } = this.getRuntimePackage().excalidrawLib;
+    if (!file) {
+      throw new FontUnavailableError();
+    }
+    const { dataURL, arrayBuffer } = await getVaultFontDataURL(this.plugin.app, file).catch((error: unknown) => {
+      if (this.getVaultFont(path) !== file) {
+        throw new FontUnavailableError();
+      }
+      throw error;
+    });
+    if (!this.unregisterFontResolvers || this.getVaultFont(path) !== file) {
+      throw new FontUnavailableError();
+    }
+    const metrics = arrayBuffer && !file.extension.toLowerCase().startsWith("woff")
+      ? getFontMetrics(arrayBuffer)
+      : undefined;
+    return {
+      label: file.basename,
+      metadata: { metrics: metrics || DEFAULT_LOCAL_FONT_METRICS },
+      fontFaces: [{ uri: dataURL }],
+    };
+  };
+
+  public getFontProviders(): FontProviders {
+    const availableFonts = [...new Set(this.plugin.settings.additionalFonts)]
+      .filter(Boolean)
+      .flatMap((path) => {
+        const file = this.getVaultFont(path);
+        return file ? [{ id: file.path, label: file.basename }] : [];
+      });
+    return {
+      [VAULT_FONT_PROVIDER]: { availableFonts, resolve: this.resolveVaultFont },
+    };
   }
 
   /** Returns the enabled CJK ranges when local CJK font assets are available. */
@@ -85,9 +181,16 @@ export class FontManager {
    * and registers custom font metrics with the shared Excalidraw runtime.
    */
   public async initializeFonts(): Promise<void> {
+    const { excalidrawLib } = this.getRuntimePackage();
+    this.unregisterFontResolvers ??= excalidrawLib.registerFontResolvers({
+      [VAULT_FONT_PROVIDER]: this.resolveVaultFont,
+    });
+    if (!this.unregisterLocalFontMigration) {
+      this.updateLocalFontMigration();
+    }
     const cjkFontFaceData = await getCJKFontFaceData(
       this.plugin,
-      this.getRuntimePackage().excalidrawLib.Fonts,
+      excalidrawLib.Fonts,
     );
     if (cjkFontFaceData === false) {
       new Notice(
@@ -118,65 +221,6 @@ export class FontManager {
       new Notice(t("FONTS_LOADED"));
     }
 
-    const font = await getFontDataURL(
-      this.plugin.app,
-      this.plugin.settings.experimantalFourthFont,
-      "",
-      "Local Font",
-    );
-
-    if (font.dataURL === "") {
-      this.plugin.fourthFontLoaded = true;
-      return;
-    }
-
-    const fourthFontDataURL = font.dataURL;
-
-    const file = this.plugin.app.metadataCache.getFirstLinkpathDest(
-      this.plugin.settings.experimantalFourthFont,
-      "",
-    );
-    let fontMetrics = file.extension.startsWith("woff") || !font.arrayBuffer
-      ? undefined
-      : getFontMetrics(font.arrayBuffer);
-
-    if (!fontMetrics) {
-      fontMetrics = {
-        unitsPerEm: 1000,
-        ascender: 750,
-        descender: -250,
-        lineHeight: 1.2,
-      };
-    }
-    const { excalidrawLib } = this.getRuntimePackage();
-    if (fontMetrics) {
-      excalidrawLib.registerLocalFont(
-        { metrics: fontMetrics },
-        fourthFontDataURL,
-      );
-    }
-    for (const ownerDocument of this.getOpenObsidianDocuments()) {
-      await this.registerFontFaces(
-        [
-          {
-            family: "Local Font",
-            source: `url(${JSON.stringify(fourthFontDataURL)})`,
-            descriptors: {
-              display: "swap",
-              weight: "400",
-            },
-          },
-        ],
-        ownerDocument,
-        FONTS_STYLE_ID,
-        true,
-      );
-    }
-    if (!this.plugin.fourthFontLoaded) {
-      window.setTimeout(() => {
-        this.plugin.fourthFontLoaded = true;
-      }, 100);
-    }
     this.fontsReady = true;
   }
 
@@ -184,7 +228,6 @@ export class FontManager {
     definitions: RuntimeFontFaceDefinition[],
     ownerDocument: Document,
     registrationId: string,
-    preload = false,
   ): Promise<void> {
     const ownerWindow = ownerDocument.defaultView;
     const FontFaceConstructor: typeof FontFace | undefined = ownerWindow
@@ -198,9 +241,6 @@ export class FontManager {
       ({ family, source, descriptors }) =>
         new FontFaceConstructor(family, source, descriptors),
     );
-    if (preload) {
-      await Promise.all(newFaces.map((face) => face.load()));
-    }
 
     let registrations = this.registeredFontFaces.get(ownerDocument);
     if (!registrations) {
@@ -218,17 +258,25 @@ export class FontManager {
 
   /** Removes custom and CJK font registrations from all open documents. */
   public removeFonts(): void {
+    const vaultFontFaces = this.unregisterFontResolvers
+      ? [...this.getRuntimePackage().excalidrawLib.Fonts.registered]
+        .flatMap(([family, entry]) =>
+          typeof family === "string" && family.startsWith(`${VAULT_FONT_PROVIDER}:`)
+            ? entry.fontFaces.map(({ fontFace }) => fontFace)
+            : [],
+        )
+      : [];
+    this.unregisterFontResolvers?.();
+    this.unregisterFontResolvers = undefined;
+    this.unregisterLocalFontMigration?.();
+    this.unregisterLocalFontMigration = undefined;
     this.getOpenObsidianDocuments().forEach((ownerDocument) => {
+      vaultFontFaces.forEach((face) => ownerDocument.fonts.delete(face));
       const registrations = this.registeredFontFaces.get(ownerDocument);
       registrations?.forEach((faces) => {
         faces.forEach((face) => ownerDocument.fonts.delete(face));
       });
       this.registeredFontFaces.delete(ownerDocument);
-      const oldCustomFontStylesheet =
-        ownerDocument.getElementById(FONTS_STYLE_ID);
-      if (oldCustomFontStylesheet) {
-        ownerDocument.head.removeChild(oldCustomFontStylesheet);
-      }
       const oldCJKFontStylesheet = ownerDocument.getElementById(CJK_STYLE_ID);
       if (oldCJKFontStylesheet) {
         ownerDocument.head.removeChild(oldCJKFontStylesheet);

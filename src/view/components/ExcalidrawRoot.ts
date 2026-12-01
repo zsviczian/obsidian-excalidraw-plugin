@@ -5,6 +5,7 @@ import {
 } from "@zsviczian/excalidraw/types/excalidraw/types";
 import { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import { setIcon } from "obsidian";
 import { DEVICE, obsidianToExcalidrawMap } from "../../constants/constants";
 import { t } from "../../lang/helpers";
 import { isMarkdownImageElement } from "../../shared/MarkdownImage";
@@ -16,6 +17,12 @@ import { EmbeddableMenu } from "./menu/EmbeddableActionsMenu";
 import { ObsidianMenu } from "./menu/ObsidianMenu";
 import { SelectedElementActionsMenu } from "./menu/SelectedElementActionsMenu";
 import { ToolsPanel } from "./menu/ToolsPanel";
+
+function setFontSettingsIcon(element: HTMLSpanElement | null): void {
+  if (element) {
+    setIcon(element, "settings");
+  }
+}
 
 /**
  * Purpose:
@@ -56,6 +63,30 @@ export function createExcalidrawRootElement(
 ) {
   const React = view.packages.react;
   const { Excalidraw } = view.packages.excalidrawLib;
+  const [fontProviders, setFontProviders] = React.useState(() => view.plugin.getFontProviders());
+  React.useEffect(() => view.plugin.subscribeToFontAvailability(
+    () => setFontProviders(view.plugin.getFontProviders()),
+  ), [view]);
+  const fontPickerTip = React.createElement(
+    React.Fragment,
+    null,
+    React.createElement("div", null, t("FONT_PICKER_PIN_TIP")),
+    React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "excalidraw-configure-fonts",
+        onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.stopPropagation();
+          }
+        },
+        onClick: () => view.plugin.openFontSettings(),
+      },
+      React.createElement("span", { "aria-hidden": true, ref: setFontSettingsIcon }),
+      t("CONFIGURE_FONTS"),
+    ),
+  );
 
   const excalidrawWrapperRef = React.useRef<HTMLDivElement>(null);
   const toolsPanelRef = React.useRef<ToolsPanel>(null);
@@ -190,6 +221,8 @@ export function createExcalidrawRootElement(
         Excalidraw,
         {
           ownerDocument: view.ownerDocument,
+          fontProviders,
+          fontPickerTip,
           onPointerDown: (_, pointerDownState) => {
             canvasPointerDown.current = pointerDownState;
           },

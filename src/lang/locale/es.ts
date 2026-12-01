@@ -1675,13 +1675,20 @@ export default {
   FONTS_DESC:
     "Configura los tipos de letra locales y las fuentes CJK (chino, japonés y coreano) descargadas para Excalidraw.",
   CUSTOM_FONT_HEAD: "Fuente local",
-  ENABLE_FOURTH_FONT_NAME: "Habilitar opción de fuente local",
+  ENABLE_FOURTH_FONT_NAME: "Activar la fuente adicional 1",
   ENABLE_FOURTH_FONT_DESC:
     "Habilitar esta opción añadirá una fuente local a la lista de fuentes en el panel de propiedades para elementos de texto. " +
     "Ten en cuenta que el uso de esta fuente local puede comprometer la independencia de la plataforma. " +
     "Los archivos que utilicen la fuente personalizada podrían renderizarse de forma diferente al ser abiertos en otra bóveda o en un momento posterior, dependiendo de la configuración de la fuente. " +
     "Además, la 4ta(cuarta) fuente se establecerá por defecto como la fuente del sistema en excalidraw.com o en otras versiones de Excalidraw.",
-  FOURTH_FONT_NAME: "Archivo de fuente local",
+  ADDITIONAL_FONTS_NAME: "Más fuentes de la bóveda",
+  ADDITIONAL_FONTS_DESC: "Elige archivos de fuentes de tu bóveda. Al elegir una fuente aparece otro espacio. Al vaciar un espacio, la fuente desaparece del selector. Los dibujos existentes pueden seguir usando el archivo en la misma ruta de la bóveda.",
+  ADDITIONAL_FONT_SLOT: "Fuente adicional {number}",
+  ADDITIONAL_FONT_EMPTY: "Sin fuente seleccionada",
+  ADDITIONAL_FONT_MISSING: "Falta la fuente ({path})",
+  FONT_PICKER_PIN_TIP: "Arrastra una fuente a tus favoritas para fijarla.",
+  CONFIGURE_FONTS: "Configurar fuentes",
+  FOURTH_FONT_NAME: "Fuente adicional 1",
   FOURTH_FONT_DESC:
     "Selecciona un archivo de fuente .otf, .ttf, .woff o .woff2 de tu bóveda para usarlo como fuente local. " +
     "Si no se selecciona ningún archivo, Excalidraw usará la fuente Virgil por defecto. " +

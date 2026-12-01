@@ -519,6 +519,24 @@ export class ExcalidrawData {
       return;
     }
 
+    // Swapping drawings in an existing editor bypasses the component's
+    // initial AppState restore, so migrate saved font preferences here too.
+    const appState = this.scene.appState;
+    if (appState && (
+      (appState.fontTopPicks == null && this.plugin.settings.legacyVaultFontPath) ||
+      (Array.isArray(appState.fontTopPicks) && appState.fontTopPicks.includes(4)) ||
+      appState.currentItemFontFamily === 4
+    )) {
+      const restored = this.plugin.getCLIRuntime().restoreAppState({
+        fontTopPicks: appState.fontTopPicks,
+        currentItemFontFamily: appState.currentItemFontFamily,
+      }, null);
+      appState.fontTopPicks = restored.fontTopPicks;
+      if (appState.currentItemFontFamily === 4) {
+        appState.currentItemFontFamily = restored.currentItemFontFamily;
+      }
+    }
+
     const saveVersion =
       this.scene.source?.split(
         `${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_RELEASES_TAG}/`,
@@ -611,6 +629,10 @@ export class ExcalidrawData {
 
       if (el.type === "text" && !Object.hasOwn(el ?? {}, "autoResize")) {
         el.autoResize = true;
+      }
+
+      if (el.type === "text" && el.fontFamily === 4) {
+        el.fontFamily = this.plugin.getCLIRuntime().migrateObsidianLocalFontFamily(el.fontFamily);
       }
 
       if (el.type === "text" && !Object.hasOwn(el ?? {}, "lineHeight")) {

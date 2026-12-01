@@ -11,6 +11,7 @@ import { getTextMode } from "src/shared/TextMode";
 import {
   ExcalidrawElement,
   ExcalidrawImageElement,
+  ExcalidrawTextElement,
   FileId,
   FixedPoint,
   FontString,
@@ -281,7 +282,7 @@ export function getLineBox(points: [x: number, y: number][]): {
 export function _measureText(
   newText: string,
   fontSize: number,
-  fontFamily: number,
+  fontFamily: ExcalidrawTextElement["fontFamily"],
   lineHeight: number,
 ): { w: number; h: number } {
   //following odd error with mindmap on iPad while synchornizing with desktop.

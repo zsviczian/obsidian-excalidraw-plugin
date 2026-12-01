@@ -31,17 +31,22 @@ export async function getFontDataURL(
   dataURL: string;
   arrayBuffer: ArrayBuffer | null;
 }> {
+  const file = app.metadataCache.getFirstLinkpathDest(fontFileName, sourcePath);
+  return getVaultFontDataURL(app, file, name);
+}
+
+/** Encodes a resolved vault font file for browser loading and SVG export. */
+export async function getVaultFontDataURL(app: App, file: TFile | null, name?: string) {
   let fontDef = "";
   let fontName = "";
   let dataURL = "";
   let arrayBuffer: ArrayBuffer | null = null;
-  const f = app.metadataCache.getFirstLinkpathDest(fontFileName, sourcePath);
-  if (f) {
-    arrayBuffer = await app.vault.readBinary(f);
+  if (file) {
+    arrayBuffer = await app.vault.readBinary(file);
     let mimeType = "";
     let format = "";
 
-    switch (f.extension) {
+    switch (file.extension.toLowerCase()) {
       case "woff":
         mimeType = "application/font-woff";
         format = "woff";
@@ -61,7 +66,7 @@ export async function getFontDataURL(
       default:
         mimeType = "application/octet-stream";
     }
-    fontName = name ?? f.basename;
+    fontName = name ?? file.basename;
     dataURL = await getDataURL(arrayBuffer, mimeType);
     const split = dataURL.split(";base64,", 2);
     dataURL = `${split[0]};charset=utf-8;base64,${split[1]}`;

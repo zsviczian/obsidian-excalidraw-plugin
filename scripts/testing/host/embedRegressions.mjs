@@ -337,48 +337,83 @@ async function exercise(c, env, template, modifier, context, font) {
   await c.case(`native:embed-regressions:${context}:local-font`, ["P02"], async () => {
     const bytes = Uint8Array.from(atob(font), character => character.charCodeAt(0));
     const file = await app.vault.createBinary(env.prefix + "/Fixture.otf", bytes.buffer);
-    const previous = p.settings.experimantalFourthFont;
-    p.settings.experimantalFourthFont = file.path;
+    const previousPath = p.settings.legacyVaultFontPath;
+    const previousFonts = p.settings.additionalFonts;
+    const previousCompression = p.settings.compress;
+    const missingPath = env.prefix + "/Late Sync.otf";
+    p.settings.legacyVaultFontPath = file.path;
+    p.settings.additionalFonts = [file.path, missingPath];
+    p.settings.compress = false;
     p.settings.desktopUIMode = "full";
+    const lib = p.getCLIRuntime();
+    const family = "com.sketch-your-mind.excalidraw.vault:" + file.path;
+    const missingFamily = "com.sketch-your-mind.excalidraw.vault:" + missingPath;
     try {
-      await c.waitFor(() => app.metadataCache.getFirstLinkpathDest(file.path, "") === file, "local OTF resolves in the vault");
-      await p.initializeFonts();
-      const view = await env.openDrawing("Local-font");
+      p.fontManager.updateLocalFontMigration();
+      const text = { type: "text", text: "AAA AAA", rawText: "AAA AAA", originalText: "AAA AAA",
+        width: 84, height: 24, fontSize: 20, x: 100 };
+      const [legacy, missing] = lib.restoreElements([
+        { ...text, id: "oldfnt01", y: 100 },
+        { ...text, id: "latefnt1", y: 200 },
+      ], null);
+      const json = template.match(/```json\s*([\s\S]*?)\s*```/)[1];
+      const scene = JSON.parse(json);
+      scene.elements.push({ ...legacy, fontFamily: 4 }, { ...missing, fontFamily: missingFamily });
+      const view = await env.openDrawing("Local-font", {}, template.replace(json, JSON.stringify(scene)));
       const api = view.excalidrawAPI;
-      const ea = p.ea.getAPI(view);
-      const id = ea.addText(100, 100, "AAA AAA");
-      try {
-        await ea.addElementsToView(false, true);
-      } finally {
-        ea.destroy();
-      }
-      const element = () => api.getSceneElements().find(candidate => candidate.id === id);
-      api.selectElements([element()]);
-      await c.waitFor(() => api.getAppState().selectedElementIds[id], "font fixture text selected");
+      const element = id => api.getSceneElements().find(candidate => candidate.id === id);
+      check(element(legacy.id)?.fontFamily === family, "legacy family after opening drawing: " +
+        JSON.stringify(api.getSceneElements().map(({ id, fontFamily }) => ({ id, fontFamily }))));
+      check(api.getAppState().fontTopPicks?.[0] === family, "font picks after opening drawing: " +
+        JSON.stringify(api.getAppState().fontTopPicks));
+      check(element(missing.id)?.fontFamily === missingFamily && element(missing.id)?.height > 0,
+        "missing font lost its identity or collapsed its text");
+      const glyphWidth = async (fontFamily) => {
+        const fontString = "20px " + lib.getFontFamilyString({ fontFamily });
+        await doc.fonts.load(fontString, "A");
+        const canvas = doc.createElement("canvas").getContext("2d");
+        canvas.font = fontString;
+        return canvas.measureText("AAA AAA").width;
+      };
+      check(Math.abs(await glyphWidth(family) - 84) < 0.01, "the migrated OTF did not render in the drawing window");
+      api.selectElements([element(legacy.id)]);
       const trigger = () => view.containerEl.querySelector('[data-testid="font-family-show-fonts"]');
-      await c.waitFor(() => trigger()?.getBoundingClientRect().height > 0, "show font picker control visible");
+      await c.waitFor(() => trigger()?.getBoundingClientRect().height > 0, "font picker control visible");
       await click(trigger);
-      const option = () => doc.querySelector('button[title="Local Font"][value="4"]');
-      await c.waitFor(option, "local font appears in picker");
-      check(element().height > 0, "opening the picker hid the selected text");
-      option().dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true }));
-      await c.waitFor(() => element()?.fontFamily === 4, "local font previews on the canvas");
-      check(element().height > 0 && element().lineHeight > 0, "OTF preview collapsed the text");
-      await click(option);
-      await c.waitFor(() => !option() && element()?.fontFamily === 4, "selecting local font closes picker and applies font");
-      const faces = await doc.fonts.load('20px "Local Font"', "A");
-      const canvas = doc.createElement("canvas").getContext("2d");
-      canvas.font = '20px "Local Font"';
-      const glyphWidth = canvas.measureText("AAA AAA").width;
-      c.observations = { ...c.observations, localFont: { height: element().height, glyphWidth, loadedFaces: faces.length } };
-      // The synthetic font has a 600-unit advance for every glyph, with 1000 units per em.
-      check(element().height > 0 && faces.length > 0 && Math.abs(glyphWidth - 84) < 0.01,
-        "selected OTF did not render its glyphs in the drawing's document");
+      const settingsButton = () => doc.querySelector(".FontPicker__tip .excalidraw-configure-fonts");
+      await c.waitFor(() => settingsButton()?.querySelector("svg"), "configure fonts button with Lucide icon");
+      await click(settingsButton);
+      const slot = number => app.setting.modalEl?.querySelector(
+        'button[aria-label="Additional font ' + number + '"]',
+      );
+      await c.waitFor(() => slot(1)?.getBoundingClientRect().height > 0 &&
+        slot(2)?.textContent.includes("Missing font") && slot(3)?.getBoundingClientRect().height > 0,
+        "picker action opens Fonts settings and identifies the missing file").catch(error => {
+          throw Error(error.message + "; modal open: " + app.setting.isOpen +
+            "; displayed slots: " + JSON.stringify([1, 2, 3].map(number => slot(number)?.textContent)));
+        });
+      app.setting.close();
+
+      await app.vault.createBinary(missingPath, bytes.buffer);
+      await c.waitFor(() => lib.Fonts.isFamilyLoaded(missingFamily), "font arriving from sync is loaded into the open drawing");
+      check(Math.abs(await glyphWidth(missingFamily) - 84) < 0.01, "the recovered OTF did not render in the drawing window");
+      const svg = await lib.exportToSvg({ elements: [element(legacy.id), element(missing.id)], appState: api.getAppState() });
+      check(svg.innerHTML.includes("data:font/otf") && svg.querySelectorAll("text").length > 0,
+        "vault OTF was not embedded by the programmatic SVG exporter");
+      await view.save(false, true);
+      check((await app.vault.read(view.file)).includes(family), "the migrated font did not survive drawing serialization");
     } finally {
-      p.fontManager.removeFonts();
-      p.settings.experimantalFourthFont = previous;
-      await p.initializeFonts();
+      app.setting.close();
+      p.settings.legacyVaultFontPath = previousPath;
+      p.settings.additionalFonts = previousFonts;
+      p.settings.compress = previousCompression;
+      p.fontManager.updateLocalFontMigration();
+      p.fontManager.notifyFontAvailability();
     }
-    return { assertions: ["a browser-loadable OTF with unusable vertical metrics remains visible in picker preview and after selection"] };
+    return { assertions: [
+      "numeric font 4 migrates to the vault provider and the first default top pick",
+      "Configure fonts opens the Fonts page and marks unsynced files as missing",
+      "fallback text retains its font identity and can recover live into the editor and SVG export",
+    ] };
   });
 }

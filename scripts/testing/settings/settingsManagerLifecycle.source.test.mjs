@@ -17,6 +17,7 @@ const defaults = {
   oEmbedAllowed: false, zoomMax: 3, allowWheelZoom: false, pinnedScripts: [], scriptEngineSettings: {},
   visualResources: {}, frameworkFolder: "", frameworksOnBlank: true, frameworksSnoozedUntil: 0,
   frameworkCatalogCheckedAt: 0, frameworkCatalog: [], frameworkInstalls: {},
+  additionalFonts: [], legacyVaultFontPath: null,
 };
 async function fixture(t, options = {}) {
   const harness = sourceHarness({
@@ -147,6 +148,24 @@ test("an already started disk write completes normally and a fresh manager reloa
   assert.equal(await fresh.manager.loadSettings(), true);
   assert.deepEqual(fresh.host.settings, original);
   assert.deepEqual(fresh.state.disk, original);
+});
+
+test("the old font migrates into slot one even while its vault file is missing", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  const path = "Fonts/Unsynced.otf";
+  delete state.disk.legacyVaultFontPath;
+  delete state.disk.additionalFonts;
+  state.disk.experimantalFourthFont = path;
+
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.additionalFonts, [path]);
+  assert.equal(state.disk.legacyVaultFontPath, path);
+
+  host.settings.additionalFonts = [];
+  await manager.saveSettings();
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.additionalFonts, []);
+  assert.equal(host.settings.legacyVaultFontPath, path);
 });
 
 test("a recovery read completing after teardown cannot resume startup or open a prompt", async (t) => {

@@ -3187,7 +3187,7 @@ export default class ExcalidrawView
         }
         let counter = 0;
         while (
-          (!this.semaphores.viewloaded || !plugin.fourthFontLoaded) &&
+          !this.semaphores.viewloaded &&
           counter++ < 50
         ) {
           await sleep(50);

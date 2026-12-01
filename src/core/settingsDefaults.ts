@@ -164,8 +164,8 @@ export interface ExcalidrawSettings {
   experimentalLivePreview: boolean;
   fadeOutExcalidrawMarkup: boolean;
   loadPropertySuggestions: boolean;
-  experimentalEnableFourthFont: boolean;
-  experimantalFourthFont: string;
+  legacyVaultFontPath: string | null;
+  additionalFonts: string[];
   addDummyTextElement: boolean;
   zoteroCompatibility: boolean;
   fieldSuggester: boolean;
@@ -515,8 +515,8 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   experimentalLivePreview: true,
   fadeOutExcalidrawMarkup: false,
   loadPropertySuggestions: false,
-  experimentalEnableFourthFont: false,
-  experimantalFourthFont: "Virgil",
+  legacyVaultFontPath: null,
+  additionalFonts: [],
   addDummyTextElement: false,
   zoteroCompatibility: false,
   fieldSuggester: true,
