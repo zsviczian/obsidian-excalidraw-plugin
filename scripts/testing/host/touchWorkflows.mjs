@@ -107,15 +107,22 @@ export async function exerciseTouchWorkflows(c, env) {
     check(tab, "Owned Markdown image editor tab missing");
     const trace = [], attempts = [];
     const editor = () => tab.contentEl.querySelector(".excalidraw-markdown-fragment-view .cm-content");
+    const cm = () => {
+      const content = editor();
+      return content?.cmTile?.view ?? content?.cmView?.rootView?.view;
+    };
     const observe = event => {
       if (!editor()?.contains(event.target)) return;
       trace.push({ at: event.timeStamp, type: event.type, key: event.key, trusted: event.isTrusted,
         activeEditor: app.workspace.activeEditor?.containerEl?.classList.contains("excalidraw-markdown-fragment-view") ?? false });
     };
-    for (const type of ["focusin", "focusout", "keydown"]) doc.addEventListener(type, observe, true);
+    const ownerWindow = doc.defaultView;
+    for (const type of ["focusin", "focusout", "keydown"]) ownerWindow.addEventListener(type, observe, true);
     try {
-      await c.waitFor(() => editor()?.getClientRects().length, "Mounted Markdown image editor is visible");
-      const source = editor().textContent;
+      await c.waitFor(() => editor()?.getClientRects().length && cm()?.state, "Mounted Markdown image editor is visible");
+      const source = "Markdown focus probe.\nSecond line.";
+      const editorView = cm();
+      editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: source } });
       for (let cycle = 0; cycle < 30; cycle++) {
         const from = trace.length;
         const content = editor();
@@ -126,20 +133,20 @@ export async function exerciseTouchWorkflows(c, env) {
         await touch("touchStart", [point]);
         await touch("touchEnd", []);
         await key("b", "KeyB", 66);
-        const changed = editor().textContent;
+        const changed = cm().state.doc.toString();
         const commandEvents = trace.slice(from);
         const focus = commandEvents.find(event => event.type === "focusin");
         const shortcut = commandEvents.find(event => event.type === "keydown" && event.key?.toLowerCase() === "b");
         const applied = changed.length === source.length + 4 && changed.replace("****", "") === source;
-        attempts.push({ cycle, applied, focused: !!focus, shortcut, focusToKeyMs: focus && shortcut ? shortcut.at - focus.at : null });
+        attempts.push({ cycle, applied, focused: !!focus, shortcut, after: changed, focusToKeyMs: focus && shortcut ? shortcut.at - focus.at : null });
         c.observations.markdownImageFocus = { profile: profile.id, attempts, trace };
         if (changed !== source) {
           await key("z", "KeyZ", 90);
-          await c.waitFor(() => editor().textContent === source, "Undo restores the local Markdown image editor");
+          await c.waitFor(() => cm()?.state.doc.toString() === source, "Undo restores the local Markdown image editor");
         }
       }
     } finally {
-      for (const type of ["focusin", "focusout", "keydown"]) doc.removeEventListener(type, observe, true);
+      for (const type of ["focusin", "focusout", "keydown"]) ownerWindow.removeEventListener(type, observe, true);
       tab.close();
       await c.waitForCleanup(() => !view.isSameFileEditingActive() && !view.isSaveInProgress(), "Markdown hotkey probe editor teardown");
       app.workspace.rightSplit.collapse();
@@ -168,7 +175,8 @@ export async function exerciseTouchWorkflows(c, env) {
     const previous = { longPressMobile: p.settings.longPressMobile, longPressDesktop: p.settings.longPressDesktop };
     Object.assign(p.settings, { longPressMobile: 600, longPressDesktop: 600 });
     c.defer(() => Object.assign(p.settings, previous));
-    const note = await ownFile(base + "-touch-embed.md", `![[${view.file.path}|160]]\n\n` + "Scroll fixture paragraph.\n\n".repeat(80));
+    const paragraph = "Scroll fixture paragraph.\n\n";
+    const note = await ownFile(base + "-touch-embed.md", paragraph.repeat(20) + `![[${view.file.path}|160]]\n\n` + paragraph.repeat(80));
     const tab = ownTab();
     await tab.setViewState({ type: "markdown", state: { file: note.path, mode: "preview" }, active: true });
     app.workspace.setActiveLeaf(tab, { focus: true });
@@ -178,15 +186,16 @@ export async function exerciseTouchWorkflows(c, env) {
     const scroller = embed.closest(".markdown-preview-view");
     check(scroller, "Reading view scroll surface missing");
     for (const slow of [false, true]) {
-      embed.scrollIntoView({ block: "start" });
-      const before = scroller.scrollTop;
+      embed.scrollIntoView({ block: "center" });
       const [x, y] = await waitForHit(embed.querySelector("svg") ?? embed, "Uncovered drawing image surface");
+      const before = { scrollTop: scroller.scrollTop, top: embed.getBoundingClientRect().top };
       await swipe([x, y], -Math.min(60, y - 5), slow);
       await pause(700);
       check(tab.view.file === note && app.workspace.activeLeaf === tab, "Scrolling over the drawing navigated away from the note");
-      check(scroller.scrollTop > before, "Swiping on the drawing did not scroll the note");
+      const after = { scrollTop: scroller.scrollTop, top: embed.getBoundingClientRect().top };
+      check(after.scrollTop > before.scrollTop && after.top < before.top, "Swiping on the drawing did not scroll the note: " + JSON.stringify({ before, after }));
     }
-    embed.scrollIntoView({ block: "start" });
+    embed.scrollIntoView({ block: "center" });
     const point = await waitForHit(embed.querySelector("svg") ?? embed, "Drawing image surface can receive a stationary touch");
     await touch("touchStart", [point]);
     try {
