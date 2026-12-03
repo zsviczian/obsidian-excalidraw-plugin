@@ -17,6 +17,7 @@ const defaults = {
   oEmbedAllowed: false, zoomMax: 3, allowWheelZoom: false, pinnedScripts: [], scriptEngineSettings: {},
   visualResources: {}, frameworkFolder: "", frameworksOnBlank: true, frameworksSnoozedUntil: 0,
   frameworkCatalogCheckedAt: 0, frameworkCatalog: [], frameworkInstalls: {},
+  additionalFonts: [], legacyVaultFontPath: null,
 };
 async function fixture(t, options = {}) {
   const harness = sourceHarness({
@@ -147,6 +148,51 @@ test("an already started disk write completes normally and a fresh manager reloa
   assert.equal(await fresh.manager.loadSettings(), true);
   assert.deepEqual(fresh.host.settings, original);
   assert.deepEqual(fresh.state.disk, original);
+});
+
+test("the old font migrates into slot one even while its vault file is missing", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  const path = "Fonts/Unsynced.otf";
+  delete state.disk.legacyVaultFontPath;
+  delete state.disk.additionalFonts;
+  state.disk.experimantalFourthFont = path;
+
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.additionalFonts, [path]);
+  assert.equal(state.disk.legacyVaultFontPath, path);
+
+  host.settings.additionalFonts = [];
+  await manager.saveSettings();
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.additionalFonts, []);
+  assert.equal(host.settings.legacyVaultFontPath, path);
+});
+
+test("unknown font preferences survive a synced load and a local settings save", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  assert.equal(await manager.loadSettings(), true);
+  const future = { enabled: false, size: 0, order: ["family"], selection: null };
+  state.disk.userFonts = {
+    folder: "../invalid",
+    network: "manual",
+    setupComplete: true,
+    registry: [],
+    offered: ["google:Fixture Sans", "invalid"],
+    favorites: [],
+    migrationVersion: 1,
+    future,
+  };
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.userFonts.future, future);
+  assert.equal(host.settings.userFonts.folder, "");
+  assert.deepEqual(host.settings.userFonts.offered, ["google:Fixture Sans"]);
+
+  host.settings.userFonts.folder = "Assets/Fonts";
+  await manager.saveSettings();
+  assert.deepEqual(state.disk.userFonts.future, future);
+  assert.equal(state.disk.userFonts.folder, "Assets/Fonts");
+  assert.equal(state.disk.userFonts.network, "manual");
+  assert.deepEqual(state.recoveryWrites.at(-1).userFonts.future, future);
 });
 
 test("a recovery read completing after teardown cannot resume startup or open a prompt", async (t) => {

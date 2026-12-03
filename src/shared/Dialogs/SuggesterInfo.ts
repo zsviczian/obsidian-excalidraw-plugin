@@ -124,8 +124,8 @@ export const EXCALIDRAW_AUTOMATE_INFO: SuggesterInfo[] = [
   },
   {
     field: "style.fontFamily",
-    code: "[number]",
-    desc: "1: Virgil, 2:Helvetica, 3:Cascadia, 4:Local Font, 5: Excalifont, 6: Nunito, 7: Lilita One, 8: Comic Shanns, 9: Liberation Sans",
+    code: "ExcalidrawTextElement[\"fontFamily\"]",
+    desc: "Use a built-in font ID or copy a vault font's family from a text element. Legacy ID 4 uses the migrated vault font.",
     after: "",
   },
   {

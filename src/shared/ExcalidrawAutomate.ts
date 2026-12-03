@@ -893,7 +893,7 @@ export class ExcalidrawAutomate {
     opacity: number;
     strokeSharpness?: StrokeRoundness; //defaults to undefined, use strokeRoundess and roundess instead. Only kept for legacy script compatibility type StrokeRoundness = "round" | "sharp"
     roundness: null | { type: RoundnessType; value?: number };
-    fontFamily: number; //1: Virgil, 2:Helvetica, 3:Cascadia, 4:Local Font
+    fontFamily: ExcalidrawTextElement["fontFamily"];
     fontSize: number;
     textAlign: string; //"left"|"right"|"center"
     verticalAlign: string; //"top"|"bottom"|"middle" :for future use, has no effect currently
@@ -1272,12 +1272,19 @@ export class ExcalidrawAutomate {
 
   /**
    * Sets the font family for new text elements.
-   * @param {number} val - The font family value (1: Virgil, 2: Helvetica, 3: Cascadia).
+   * @param val - A built-in font ID or a provider-qualified font family.
    * @returns {string} The font family string.
    */
-  setFontFamily(val: number): string {
-    this.setStyle({ fontFamily: val });
-    return getFontFamilyString({ fontFamily: val });
+  setFontFamily(val: ExcalidrawTextElement["fontFamily"]): string {
+    const fontFamily = this.resolveFontFamily(val);
+    this.setStyle({ fontFamily });
+    return getFontFamilyString({ fontFamily });
+  }
+
+  private resolveFontFamily(fontFamily: ExcalidrawTextElement["fontFamily"]) {
+    return fontFamily === 4
+      ? this.plugin.getCLIRuntime().migrateObsidianLocalFontFamily(fontFamily)
+      : fontFamily;
   }
 
   /**
@@ -2718,6 +2725,7 @@ export class ExcalidrawAutomate {
   ): string {
     id = id ?? nanoid();
     const originalText = text;
+    const fontFamily = this.resolveFontFamily(this.style.fontFamily);
     const autoresize =
       typeof formatting?.width === "undefined" || formatting?.box
         ? true
@@ -2730,8 +2738,8 @@ export class ExcalidrawAutomate {
     const { w, h } = _measureText(
       text,
       this.style.fontSize,
-      this.style.fontFamily,
-      getLineHeight(this.style.fontFamily),
+      fontFamily,
+      getLineHeight(fontFamily),
     );
     const width = formatting?.width ? formatting.width : w;
     const height = formatting?.height ? formatting.height : h;
@@ -2780,7 +2788,7 @@ export class ExcalidrawAutomate {
     const newTextElement = {
       text,
       fontSize: this.style.fontSize,
-      fontFamily: this.style.fontFamily,
+      fontFamily,
       textAlign: formatting?.textAlign
         ? formatting.textAlign
         : (this.style.textAlign ?? "left"),

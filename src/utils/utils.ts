@@ -284,12 +284,14 @@ export async function getSVG<TScene extends SceneForExport>(
           config: {
             ...getAreaExportConfig(area, exportSettings, scene.appState, padding),
             renderEmbeddables: true,
+            inlineRestrictedFonts: exportSettings.inlineRestrictedFonts,
             ...(exportSettings.skipInliningFonts ? { skipInliningFonts: true } : {}),
           },
         });
       } else if (exportSettings.exportingFrame && padding > 0) {
         svg = await exportScene({ type: "svg", data: { elements: exportElements, appState: scene.appState, files }, config: {
           ...getThumbnailPaddingConfig(exportSettings, scene.appState, padding),
+          inlineRestrictedFonts: exportSettings.inlineRestrictedFonts,
           ...(exportSettings.skipInliningFonts ? { skipInliningFonts: true } : {}), renderEmbeddables: true,
         } });
       } else svg = await exportToSvg({
@@ -312,6 +314,7 @@ export async function getSVG<TScene extends SceneForExport>(
         exportingFrame: exportSettings.exportingFrame ?? null,
         renderEmbeddables: true,
         skipInliningFonts: exportSettings.skipInliningFonts,
+        inlineRestrictedFonts: exportSettings.inlineRestrictedFonts,
       });
     }
     if (svg) {

@@ -79,6 +79,13 @@ type EmbeddedLink =
 
 export declare namespace ExcalidrawLib {
   const exportScene: typeof import("@zsviczian/excalidraw").exportScene;
+  const registerFontResolvers: typeof import("@zsviczian/excalidraw").registerFontResolvers;
+  const loadWoff2Codec: typeof import("@zsviczian/excalidraw").loadWoff2Codec;
+  const loadGoogleFontCatalog: typeof import("@zsviczian/excalidraw").loadGoogleFontCatalog;
+  const registerObsidianLocalFontMigration: typeof import("@zsviczian/excalidraw").registerObsidianLocalFontMigration;
+  const migrateObsidianLocalFontFamily: typeof import("@zsviczian/excalidraw").migrateObsidianLocalFontFamily;
+  const restoreAppState: typeof import("@zsviczian/excalidraw").restoreAppState;
+  const FontUnavailableError: typeof import("@zsviczian/excalidraw").FontUnavailableError;
   type ObsidianCommonHostUIMode = "full" | "compact" | "tray" | "mobile";
 
   type ObsidianCommonHostAdapter = Readonly<{
@@ -150,6 +157,7 @@ export declare namespace ExcalidrawLib {
       exportingFrame: ExcalidrawFrameElement | null | undefined;
       renderEmbeddables?: boolean;
       skipInliningFonts?: boolean;
+      inlineRestrictedFonts?: boolean;
     },
   ): Promise<SVGSVGElement>;
 
@@ -240,7 +248,7 @@ export declare namespace ExcalidrawLib {
     fontFamily: FontFamilyValues;
   }): FontString;
 
-  function getFontFamilyString({ fontFamily }: { fontFamily: number }): string;
+  const getFontFamilyString: typeof import("@zsviczian/excalidraw").getFontFamilyString;
 
   function getBoundTextMaxWidth(container: ExcalidrawElement): number;
 

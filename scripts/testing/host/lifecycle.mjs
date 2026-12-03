@@ -145,7 +145,7 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
     const oldPlugin = plugin, oldViews = [main.view, survivor.view], oldRuntime = plugin.getCLIRuntime();
     const settingsPath = app.vault.configDir + "/plugins/obsidian-excalidraw-plugin/data.json";
     const markerKey = "__excalidrawReloadRegression";
-    const settingsKeys = ["zoomMax", "linkOpacity", "exportPaddingSVG", "allowWheelZoom", "pasteCodeBlockAs", "pinnedScripts", "scriptEngineSettings", markerKey];
+    const settingsKeys = ["zoomMax", "linkOpacity", "exportPaddingSVG", "allowWheelZoom", "pasteCodeBlockAs", "pinnedScripts", "scriptEngineSettings", "userFonts", markerKey];
     const originalSettings = Object.fromEntries(settingsKeys.map(key => [key, {
       present: Object.prototype.hasOwnProperty.call(plugin.settings, key),
       value: plugin.settings[key],
@@ -160,6 +160,10 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
       await live.saveSettings();
     });
     const marker = { retained: true, zero: 0, flag: false, paths: ["custom/settings"] };
+    const fontMarker = { enabled: false, size: 0, order: ["family"], selection: null };
+    const hasFutureFontSettings = (settings) => settings.userFonts?.network === "manual" &&
+      settings.userFonts?.futurePreference?.enabled === false && settings.userFonts?.futurePreference?.size === 0 &&
+      settings.userFonts?.futurePreference?.order?.[0] === "family" && settings.userFonts?.futurePreference?.selection === null;
     const scriptKey = "__excalidrawReloadCaptureNote";
     const noteTypes = { Custom: { template: "Templates/Custom.md", enabled: false, padding: 0 } };
     Object.assign(plugin.settings, { zoomMax: 7, linkOpacity: 0.37, exportPaddingSVG: 0, allowWheelZoom: true, pasteCodeBlockAs: "markdown-image",
@@ -177,6 +181,10 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
     await oldPlugin.saveSettings();
     check(await app.vault.adapter.read(settingsPath) === persistedBeforeUnload, "late retired settings save replaced persisted preferences");
     let retired = false; try { oldPlugin.getCLIRuntime(); } catch { retired = true; } check(retired, "plugin disable retained runtime registrations");
+    // Sync can deliver settings from a newer plugin while this copy is unloaded.
+    const synced = JSON.parse(persistedBeforeUnload);
+    synced.userFonts = { ...synced.userFonts, network: "manual", futurePreference: fontMarker };
+    await app.vault.adapter.write(settingsPath, JSON.stringify(synced));
     await app.plugins.enablePlugin("obsidian-excalidraw-plugin");
     await c.waitFor(() => app.plugins.plugins["obsidian-excalidraw-plugin"]?.isReady, "reloaded plugin readiness");
     plugin = app.plugins.plugins["obsidian-excalidraw-plugin"];
@@ -186,9 +194,11 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
     check(plugin.settings.pasteCodeBlockAs === "markdown-image", "plugin reload reset the remembered code-block format");
     check(plugin.settings[markerKey]?.retained && plugin.settings[markerKey]?.zero === 0 && plugin.settings[markerKey]?.flag === false &&
       plugin.settings[markerKey]?.paths?.[0] === marker.paths[0], "reload lost unknown nested settings");
+    check(hasFutureFontSettings(plugin.settings), "startup lost font preferences written by the synced version");
     plugin.settings[markerKey].replacementInstance = true;
     await plugin.saveSettings();
     const replacementSettings = await app.vault.adapter.read(settingsPath);
+    check(hasFutureFontSettings(JSON.parse(replacementSettings)), "saving after startup removed the synced font preferences");
     await oldPlugin.saveSettings();
     check(await app.vault.adapter.read(settingsPath) === replacementSettings, "retired callback overwrote replacement plugin settings");
     // Simulate the outgoing 2.29.0 writer's empty record while the plugin is
@@ -210,11 +220,13 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
       "empty-record recovery lost wheel zoom, pinned tools or custom note types");
     check(plugin.settings[markerKey]?.replacementInstance === true && plugin.settings[markerKey]?.flag === false &&
       plugin.settings[markerKey]?.zero === 0, "empty-record recovery lost the latest unknown nested settings");
+    check(hasFutureFontSettings(plugin.settings), "settings recovery lost the synced font preferences");
     main = await open(first); survivor = await open(second);
     check(main.view.excalidrawAPI.getSceneElements()[0].x === 654 && survivor.view.excalidrawAPI.getSceneElements()[0].x === 777, "reload lost drawing data");
     check(Object.keys(app.commands.commands).filter(id => id === "obsidian-excalidraw-plugin:excalidraw-autocreate").length === 1, "command registration duplicated");
     return { assertions: ["disable unmounts editor APIs and retires runtime", "reload obtains a new plugin and runtime", "both saved drawings reopen", "stable command registered once",
-      "custom settings, zero/false and unknown nested keys survive reload", "late old-instance saves preserve disk before and after replacement",
+      "custom settings, zero/false and unknown nested keys survive reload", "synced userFonts fields survive startup, a local save and settings recovery",
+      "late old-instance saves preserve disk before and after replacement",
       "empty data.json record recovers from real device-local storage during plugin startup", "recovered disk bytes, wheel zoom, pinned tools and custom note types match the last valid save"] };
   });
   return { tests: c.tests };

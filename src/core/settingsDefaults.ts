@@ -1,3 +1,5 @@
+import { DEFAULT_USER_FONTS } from "src/core/settings/userFontSettings";
+import type { UserFontSettings } from "src/types/fontRegistry";
 /**
  * Plugin settings data model: the persisted-settings interface and its
  * default values, decoupled from `src/core/settings.ts`'s
@@ -164,8 +166,9 @@ export interface ExcalidrawSettings {
   experimentalLivePreview: boolean;
   fadeOutExcalidrawMarkup: boolean;
   loadPropertySuggestions: boolean;
-  experimentalEnableFourthFont: boolean;
-  experimantalFourthFont: string;
+  legacyVaultFontPath: string | null;
+  additionalFonts: string[];
+  userFonts: UserFontSettings;
   addDummyTextElement: boolean;
   zoteroCompatibility: boolean;
   fieldSuggester: boolean;
@@ -515,8 +518,9 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   experimentalLivePreview: true,
   fadeOutExcalidrawMarkup: false,
   loadPropertySuggestions: false,
-  experimentalEnableFourthFont: false,
-  experimantalFourthFont: "Virgil",
+  legacyVaultFontPath: null,
+  additionalFonts: [],
+  userFonts: DEFAULT_USER_FONTS,
   addDummyTextElement: false,
   zoteroCompatibility: false,
   fieldSuggester: true,

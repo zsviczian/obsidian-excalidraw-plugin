@@ -337,48 +337,828 @@ async function exercise(c, env, template, modifier, context, font) {
   await c.case(`native:embed-regressions:${context}:local-font`, ["P02"], async () => {
     const bytes = Uint8Array.from(atob(font), character => character.charCodeAt(0));
     const file = await app.vault.createBinary(env.prefix + "/Fixture.otf", bytes.buffer);
-    const previous = p.settings.experimantalFourthFont;
-    p.settings.experimantalFourthFont = file.path;
+    const previousPath = p.settings.legacyVaultFontPath;
+    const previousFonts = p.settings.additionalFonts;
+    const previousRegistry = p.settings.userFonts;
+    const previousCompression = p.settings.compress;
+    const missingPath = env.prefix + "/Late Sync.otf";
+    p.settings.legacyVaultFontPath = file.path;
+    p.settings.additionalFonts = [file.path, missingPath];
+    p.settings.userFonts = { folder: env.prefix + "/Fonts", network: "offline",
+      registry: [], offered: [], favorites: [], migrationVersion: 0 };
+    p.settings.compress = false;
     p.settings.desktopUIMode = "full";
+    const lib = p.getCLIRuntime();
+    const missingFamily = "com.sketch-your-mind.excalidraw.vault:" + missingPath;
     try {
-      await c.waitFor(() => app.metadataCache.getFirstLinkpathDest(file.path, "") === file, "local OTF resolves in the vault");
-      await p.initializeFonts();
-      const view = await env.openDrawing("Local-font");
+      const manager = p.getFontManager();
+      await manager.registry.migrateSlots();
+      const record = manager.registry.findLocal(file.path);
+      check(record && /@[a-f0-9]{64}$/.test(record.id), "legacy migration did not store an internal identity and fingerprint");
+      const family = record.id;
+      p.fontManager.updateLocalFontMigration();
+      const builtIn = lib.Fonts.registered.get(5)?.fontFaces[0]?.urls[0];
+      check(typeof builtIn === "string" && builtIn.startsWith("data:"), "expected an offline WOFF2 fixture");
+      const woff2 = Uint8Array.from(atob(builtIn.slice(builtIn.indexOf(",") + 1)), char => char.charCodeAt(0));
+      const woff2File = await app.vault.createBinary(env.prefix + "/Bundled.woff2", woff2.buffer);
+      const oldWoff2Path = woff2File.path;
+      const oldWoff2 = "com.sketch-your-mind.excalidraw.vault:" + oldWoff2Path;
+      await app.fileManager.renameFile(file, env.prefix + "/Renamed Fixture.otf");
+      await manager.setOffered(record, false);
+      check(record.assets[0].path === file.path && manager.registry.find(family) === record,
+        "moving or removing a font from the picker changed its identity");
+      const text = { type: "text", text: "AAA AAA", rawText: "AAA AAA", originalText: "AAA AAA",
+        width: 84, height: 24, fontSize: 20, x: 100 };
+      const [legacy, missing, oldPath] = lib.restoreElements([
+        { ...text, id: "oldfnt01", y: 100 },
+        { ...text, id: "latefnt1", y: 200 },
+        { ...text, id: "oldwoff2", y: 300, fontFamily: oldWoff2 },
+      ], null);
+      const json = template.match(/```json\s*([\s\S]*?)\s*```/)[1];
+      const scene = JSON.parse(json);
+      scene.elements.push({ ...legacy, fontFamily: 4 }, { ...missing, fontFamily: missingFamily }, oldPath);
+      const view = await env.openDrawing("Local-font", {}, template.replace(json, JSON.stringify(scene)));
       const api = view.excalidrawAPI;
-      const ea = p.ea.getAPI(view);
-      const id = ea.addText(100, 100, "AAA AAA");
-      try {
-        await ea.addElementsToView(false, true);
-      } finally {
-        ea.destroy();
-      }
-      const element = () => api.getSceneElements().find(candidate => candidate.id === id);
-      api.selectElements([element()]);
-      await c.waitFor(() => api.getAppState().selectedElementIds[id], "font fixture text selected");
+      const element = id => api.getSceneElements().find(candidate => candidate.id === id);
+      await c.waitFor(() => manager.registry.findLocal(oldWoff2Path), "remember unconfigured path-based font");
+      const recovered = manager.registry.findLocal(oldWoff2Path);
+      check(element(oldPath.id)?.fontFamily === oldWoff2 && !manager.registry.settings.offered.includes(recovered.id),
+        "opening an unconfigured path-based font did not record its alias independently of the picker");
+      check(recovered.metadata.format === "woff2" && recovered.metadata.metrics?.ascender > 0,
+        "WOFF2 did not yield real metrics from the shared decoder");
+      check(element(legacy.id)?.fontFamily === family, "legacy family after opening drawing: " +
+        JSON.stringify(api.getSceneElements().map(({ id, fontFamily }) => ({ id, fontFamily }))));
+      check(api.getAppState().fontTopPicks?.[0] === family, "font picks after opening drawing: " +
+        JSON.stringify(api.getAppState().fontTopPicks));
+      check(element(missing.id)?.fontFamily === missingFamily && element(missing.id)?.height > 0,
+        "missing font lost its identity or collapsed its text");
+      const glyphWidth = async (fontFamily) => {
+        const fontString = "20px " + lib.getFontFamilyString({ fontFamily });
+        await doc.fonts.load(fontString, "A");
+        const canvas = doc.createElement("canvas").getContext("2d");
+        canvas.font = fontString;
+        return canvas.measureText("AAA AAA").width;
+      };
+      check(Math.abs(await glyphWidth(family) - 84) < 0.01, "the migrated OTF did not render in the drawing window");
+      api.selectElements([element(legacy.id)]);
       const trigger = () => view.containerEl.querySelector('[data-testid="font-family-show-fonts"]');
-      await c.waitFor(() => trigger()?.getBoundingClientRect().height > 0, "show font picker control visible");
+      await c.waitFor(() => trigger()?.getBoundingClientRect().height > 0, "font picker control visible");
       await click(trigger);
-      const option = () => doc.querySelector('button[title="Local Font"][value="4"]');
-      await c.waitFor(option, "local font appears in picker");
-      check(element().height > 0, "opening the picker hid the selected text");
-      option().dispatchEvent(new win.MouseEvent("mousemove", { bubbles: true }));
-      await c.waitFor(() => element()?.fontFamily === 4, "local font previews on the canvas");
-      check(element().height > 0 && element().lineHeight > 0, "OTF preview collapsed the text");
-      await click(option);
-      await c.waitFor(() => !option() && element()?.fontFamily === 4, "selecting local font closes picker and applies font");
-      const faces = await doc.fonts.load('20px "Local Font"', "A");
-      const canvas = doc.createElement("canvas").getContext("2d");
-      canvas.font = '20px "Local Font"';
-      const glyphWidth = canvas.measureText("AAA AAA").width;
-      c.observations = { ...c.observations, localFont: { height: element().height, glyphWidth, loadedFaces: faces.length } };
-      // The synthetic font has a 600-unit advance for every glyph, with 1000 units per em.
-      check(element().height > 0 && faces.length > 0 && Math.abs(glyphWidth - 84) < 0.01,
-        "selected OTF did not render its glyphs in the drawing's document");
+      const settingsButton = () => doc.querySelector(".FontPicker__footer .excalidraw-configure-fonts");
+      await c.waitFor(() => settingsButton()?.querySelector("svg"), "configure fonts button with Lucide icon");
+      if (context === "popout") {
+        const bounds = nativeWindow.getBounds();
+        const minimum = nativeWindow.getMinimumSize();
+        try {
+          nativeWindow.setMinimumSize(360, minimum[1]);
+          nativeWindow.setSize(388, Math.max(700, bounds.height));
+          await c.waitFor(() => win.innerWidth < 430, "narrow native drawing window");
+          await c.waitFor(() => {
+            const rect = settingsButton()?.closest(".properties-content")?.getBoundingClientRect();
+            return rect?.width && rect.left >= 0 && rect.right <= win.innerWidth;
+          }, "font picker repositions within the narrow popout");
+        } finally {
+          nativeWindow.setBounds(bounds);
+          nativeWindow.setMinimumSize(...minimum);
+        }
+      }
+      check(app.commands.executeCommandById("command-palette:open"), "command palette command was not available");
+      await c.waitFor(() => !settingsButton() && api.getAppState().openPopup !== "fontFamily",
+        "the Obsidian command palette dismisses the font picker");
+      const palette = doc.querySelector(".prompt") ?? document.querySelector(".prompt");
+      check(palette, "command palette did not open");
+      palette.querySelector("input").dispatchEvent(new palette.ownerDocument.defaultView.KeyboardEvent("keydown", {
+        key: "Escape", code: "Escape", bubbles: true,
+      }));
+      await c.waitFor(() => !palette.isConnected, "command palette closes before continuing");
+      await click(trigger);
+      await c.waitFor(settingsButton, "font picker reopens after the command palette");
+      const hint = doc.querySelector(".FontPicker__tip");
+      check(hint?.textContent.includes("Drag a font to pin") && hint.querySelector(".FontPicker__tip-icon"),
+        "the default pin hint or its icon was replaced");
+      check(win.getComputedStyle(settingsButton()).boxShadow === "none",
+        "Configure fonts inherited a native button shadow");
+      check(settingsButton().getBoundingClientRect().top >= hint.getBoundingClientRect().bottom,
+        "Configure fonts must appear below the pin hint");
+      check(manager.getFontProviders().google.availableFonts.length === 0, "Google fonts appeared before setup");
+      await click(settingsButton);
+      const panel = () => app.setting.modalEl?.querySelector(".excalidraw-font-settings");
+      const settingsButtonByName = (name, root = panel()) =>
+        [...root?.querySelectorAll("button") || []].find((button) => button.textContent.trim() === name);
+      const checkWidths = async (root) => {
+        await c.waitFor(() => root.clientWidth > 0, "font settings visible for width check");
+        const owner = root.ownerDocument.defaultView;
+        const previous = root.style.inlineSize;
+        try {
+          for (const width of [280, 390, 585, 850]) {
+            root.style.inlineSize = "min(100%, " + width + "px)";
+            const bounds = root.getBoundingClientRect();
+            check(root.scrollWidth <= root.clientWidth + 2,
+              "font settings overflow at " + width + "px (" + root.clientWidth + "/" + root.scrollWidth + "): " +
+              [...root.querySelectorAll("*")].filter((el) => el.getBoundingClientRect().right > bounds.right + 2)
+                .slice(0, 5).map((el) => el.className + " " + owner.getComputedStyle(el).display).join(", "));
+            for (const control of root.querySelectorAll("button, select, input, .setting-item-info")) {
+              const rect = control.getBoundingClientRect();
+              check(!rect.width || rect.left >= bounds.left - 2 && rect.right <= bounds.right + 2,
+                control.textContent.trim().slice(0, 40) + " is clipped at " + width + "px");
+            }
+          }
+        } finally { root.style.inlineSize = previous; }
+      };
+      const stepLabel = () => panel()?.querySelector('[aria-current="step"]')?.textContent;
+      await c.waitFor(() => panel()?.textContent.includes("Set up additional fonts"), "first Configure fonts opens setup");
+      check(panel().textContent.includes("one-time setup") && panel().textContent.includes("legacy local font"),
+        "the introduction did not explain setup or the legacy local font");
+      check(stepLabel() === "1Font types" && panel().querySelectorAll(".excalidraw-font-setup-steps li").length === 2,
+        "the overview did not show the current step and the next step");
+      await checkWidths(panel());
+      const pressSettings = async (label, root = panel()) => {
+        const button = settingsButtonByName(label, root);
+        check(button, "Missing " + label);
+        button.scrollIntoView({block: "center"});
+        // A detached Settings window must become active before opening a child
+        // modal. A synthetic click alone does not transfer Electron focus.
+        if (["Manage offline fonts", "Manage vault fonts", "Set font download preference"].includes(label)) {
+          const owner = button.ownerDocument.defaultView;
+          const settingsWindow = owner.require("@electron/remote").getCurrentWindow();
+          settingsWindow.focus();
+          button.focus({preventScroll: true});
+          await c.waitFor(() => settingsWindow.isFocused() && button.ownerDocument.activeElement === button,
+            "Settings is the active owner before opening its font dialog");
+        }
+        button.click();
+      };
+      const currentPolicy = manager.registry.settings.network;
+      await pressSettings("Set up later");
+      await c.waitFor(() => {
+        const root = panel();
+        return !root?.isConnected || !root.getClientRects().length || root.ownerDocument.hidden;
+      }, "Set up later closes settings");
+      check(!manager.registry.settings.setupComplete && manager.registry.settings.network === currentPolicy,
+        "setting up later changed font preferences");
+      p.openFontSettings();
+      await c.waitFor(() => settingsButtonByName("Continue"), "setup returns after postponing");
+      await pressSettings("Continue");
+      check(stepLabel() === "2Choose your fonts", "Continue did not update the current step");
+      const setupDownloads = () => panel().querySelector(".excalidraw-font-setup-downloads");
+      check(panel().querySelector(".excalidraw-font-policies legend")?.textContent === "Download mode after setup",
+        "the ongoing policy does not have a separate label");
+      check(panel().querySelector("[data-font-policy]:checked").value === "manual", "explicit download is not the recommended policy");
+      check(panel().querySelectorAll("[data-font-policy]").length === 4, "setup must explain four download modes");
+      await c.waitFor(() => settingsButtonByName("Finish setup and save 9 fonts"), "setup names its planned downloads on the finish action");
+      check(panel().textContent.includes("Your local font will stay in its current folder."),
+        "setup does not explain where the existing local font stays");
+      for (const policy of ["manual", "cache"]) {
+        panel().querySelector('[data-font-policy="' + policy + '"]').click();
+        const group = setupDownloads();
+        check(group?.querySelector("legend")?.textContent === "Download when you finish setup" &&
+          group.textContent.includes("Excalidraw.com-compatible Google Fonts") &&
+          group.textContent.includes("CJK fonts"),
+          "upfront downloads weren't shown separately for " + policy);
+      }
+      panel().querySelector('[data-font-policy="on-demand"]').click();
+      check(!setupDownloads(), "load as needed still offers upfront downloads");
+      await checkWidths(panel());
+      panel().querySelector('[data-font-policy="manual"]').click();
+      await checkWidths(panel());
+      await pressSettings("Manage vault fonts");
+      const chooser = () => panel()?.ownerDocument.querySelector(".excalidraw-vault-font-manager");
+      const pickerChecks = () => [...chooser().querySelectorAll('[aria-label$="Show in picker"]')];
+      const moveChecks = () => [...chooser().querySelectorAll('[aria-label$="Move to fonts folder"]')];
+      await c.waitFor(() => chooser()?.querySelectorAll('[aria-label$="Show in picker"]').length >= 2, "vault font manager discovers vault files in setup");
+      const fontDocument = chooser().ownerDocument;
+      const fixtureRow = chooser().querySelector(`[data-vault-font="${record.id}"]`);
+      check(fixtureRow, "the chooser is missing the local font fixture");
+      fixtureRow.scrollIntoView({block: "nearest"});
+      const fixturePreview = () => {
+        const family = fixtureRow.querySelector(".excalidraw-font-management-name span")?.style.fontFamily?.replaceAll('"', "");
+        return family && [...fontDocument.fonts].find((face) => face.family.replaceAll('"', "") === family && face.status === "loaded");
+      };
+      await c.waitFor(fixturePreview, "vault chooser renders the fixture in its own typeface");
+      const preview = fixturePreview();
+      await checkWidths(chooser().querySelector(".modal-content"));
+      const setupOptions = () => fontDocument.querySelector(".excalidraw-vault-font-file-options");
+      const openSetupOptions = async () => {
+        fixtureRow.querySelector('[aria-label$="File options"]').click();
+        await c.waitFor(() => setupOptions()?.querySelector(".checkbox-container"), "setup font row opens file options");
+        return setupOptions().querySelector(".checkbox-container");
+      };
+      const closeSetupOptions = () => setupOptions().closest(".modal-container")
+        .querySelector(".modal-close-button, .modal-header-button").click();
+      const setupEmbedding = await openSetupOptions();
+      check(setupEmbedding.classList.contains("is-enabled"), "setup did not show the default embedding choice");
+      setupEmbedding.click();
+      closeSetupOptions();
+      check(record.externalEmbedding === undefined, "a draft embedding option was persisted before finishing setup");
+      const stagedEmbedding = await openSetupOptions();
+      check(!stagedEmbedding.classList.contains("is-enabled"), "setup lost the staged embedding choice");
+      stagedEmbedding.click();
+      closeSetupOptions();
+      const filter = chooser().querySelector('input[type="search"]');
+      const filterBy = (value) => {
+        filter.value = value;
+        filter.dispatchEvent(new fontDocument.defaultView.Event("input", {bubbles: true}));
+      };
+      filterBy(env.prefix + "/");
+      await pressSettings("Show all filtered fonts", chooser());
+      check(pickerChecks().filter((input) => !input.closest('[data-vault-font]').textContent.includes("Missing font file"))
+        .every((input) => input.checked), "bulk Show did not select the filtered files");
+      filterBy(file.basename);
+      check(pickerChecks().length === 1,
+        "filter did not narrow the vault font choices");
+      moveChecks()[0].click();
+      await pressSettings("Hide all filtered fonts", chooser());
+      check(!pickerChecks()[0].checked && moveChecks()[0].checked, "bulk Hide also changed the staged move");
+      filterBy("");
+      check(chooser().querySelector(`[data-vault-font="${recovered.id}"] input`).checked,
+        "bulk Hide changed a shown font outside the filtered results");
+      check(chooser().textContent.includes("Fonts with changes: 2"), "staged count includes changes outside the current filter");
+      filterBy(env.prefix + "/");
+      await pressSettings("Show all filtered fonts", chooser());
+      check(!settingsButtonByName("Show more", chooser()), "vault files still require pagination");
+      for (const move of moveChecks()) if (!move.checked) move.click();
+      await pressSettings("Apply changes", chooser());
+      check(!fontDocument.fonts.has(preview), "closing the chooser retained a preview face");
+      panel().querySelector('[data-font-policy="offline"]').click();
+      check(!setupDownloads(), "offline mode still offers upfront downloads");
+      await pressSettings("Finish setup");
+      await c.waitFor(() => settingsButtonByName("Set font download preference") && manager.registry.settings.setupComplete,
+        "setup saves and opens ongoing management");
+      const guidance = [...panel().children].slice(0, 2).map((element) => element.textContent);
+      check(guidance[0].startsWith("Drawings save font references.") && guidance[0].includes("install those same fonts") &&
+        guidance[1].includes("nine supported Google Fonts") && guidance[1].includes("fallback font"),
+        "Fonts settings open with practical sharing and Excalidraw.com compatibility guidance");
+      check(!panel().querySelector('[data-font-policy]'), "download modes are still displayed on the main Fonts page");
+      const saved = (await p.loadData()).userFonts;
+      check(saved.setupComplete, "setup completion was not persisted");
+      const managedPath = manager.registry.localFolder + "/" + woff2File.name;
+      const savedFont = saved.registry.find(({id}) => id === recovered.id);
+      check(savedFont?.assets[0].path === managedPath && savedFont.aliases.includes(oldWoff2Path) &&
+        !app.vault.getFileByPath(oldWoff2Path) && app.vault.getFileByPath(managedPath),
+        "the wizard move did not persist the new location and preserve the old alias");
+      manager.registry.find(recovered.id).assets[0].path = oldWoff2Path;
+      await p.saveSettings();
+      await p.onExternalSettingsChange();
+      await c.waitFor(() => manager.registry.find(recovered.id)?.assets[0].path === managedPath,
+        "the registry repairs a stale saved path without opening a drawing");
+      await c.waitFor(async () => (await p.loadData()).userFonts.registry
+        .some(({id, assets}) => id === recovered.id && assets[0].path === managedPath),
+        "the repaired path is saved");
+      check(manager.getFontProviders().google.availableFonts.length === 0, "unavailable Google fonts were listed offline");
+      check(manager.getFontProviders()["com.sketch-your-mind.excalidraw.vault"].availableFonts.some(
+        ({id, label}) => recovered.id.endsWith(":" + id) && label === recovered.label),
+        "font moved during setup is absent or shown as missing in the picker");
+      const vaultDialog = () => panel()?.ownerDocument.querySelector(".excalidraw-vault-font-manager");
+      const vaultRow = () => vaultDialog()?.querySelector(`[data-vault-font="${recovered.id}"]`);
+      const vaultCheck = () => vaultRow()?.querySelector('input[type="checkbox"]');
+      const setVaultFilter = (selector, value, event) => {
+        const control = vaultDialog().querySelector(selector);
+        control.value = value;
+        control.dispatchEvent(new control.ownerDocument.defaultView.Event(event, {bubbles: true}));
+      };
+      await pressSettings("Manage vault fonts");
+      await c.waitFor(vaultCheck, "vault font manager opens with registered fonts");
+      vaultRow().scrollIntoView({block: "nearest"});
+      check(vaultCheck().checked && !panel().querySelector('details[data-font-options="vault"]'),
+        "vault visibility is missing from the manager or the old settings list is still displayed");
+      const managedSample = () => {
+        const name = vaultRow()?.querySelector(".excalidraw-font-management-name span");
+        const family = name?.style.fontFamily?.replaceAll('"', "");
+        return family && [...name.ownerDocument.fonts].find((face) => face.family.replaceAll('"', "") === family && face.status === "loaded");
+      };
+      await c.waitFor(managedSample, "managing a registered vault font renders its own fontface");
+      const managementDocument = vaultDialog().ownerDocument;
+      const previewFace = managedSample();
+      await checkWidths(vaultDialog().querySelector(".modal-content"));
+      check(!vaultRow().querySelector('[aria-label$="Move to fonts folder"]'), "managed fonts still offer an unnecessary move");
+      vaultRow().querySelector('[aria-label$="File options"]').click();
+      const options = () => vaultDialog()?.ownerDocument.querySelector(".excalidraw-vault-font-file-options");
+      await c.waitFor(() => options()?.textContent.includes(managedPath), "vault font opens file options with its saved path");
+      check(options().textContent.includes("Allow embedding in external SVGs"), "vault file options lost the embedding control");
+      const svgToggle = () => options()?.querySelector(".checkbox-container");
+      check(svgToggle()?.classList.contains("is-enabled"), "eligible vault font embedding is disabled by default");
+      svgToggle().click();
+      await c.waitFor(async () => (await p.loadData()).userFonts.registry
+        .some(({id, externalEmbedding}) => id === recovered.id && externalEmbedding === false),
+        "explicit SVG embedding opt-out is saved");
+      check(!manager.canInlineFont(recovered.id), "export ignores the opt-out set from file options");
+      options().closest(".modal-container").querySelector(".modal-close-button, .modal-header-button").click();
+      vaultCheck().click();
+      setVaultFilter('input[type="search"]', "No matching font fixture", "input");
+      check(!vaultRow() && manager.registry.settings.offered.includes(recovered.id),
+        "filtering did not hide the row or picker visibility saved before Apply");
+      setVaultFilter('input[type="search"]', woff2File.basename, "input");
+      check(vaultCheck() && !vaultCheck().checked, "searching by filename lost the staged visibility");
+      await pressSettings("Apply changes", vaultDialog());
+      await c.waitFor(async () => !vaultDialog() && !(await p.loadData()).userFonts.offered.includes(recovered.id),
+        "applying vault font visibility saves and closes the manager");
+      check(!managementDocument.fonts.has(previewFace) && app.vault.getFileByPath(managedPath),
+        "closing management retained the fontface or hiding the font removed its file");
+      await pressSettings("Manage vault fonts");
+      await c.waitFor(vaultCheck, "vault font manager reopens");
+      setVaultFilter('select[aria-label="Picker visibility"]', "hidden", "change");
+      check(vaultCheck() && !vaultCheck().checked && [...vaultDialog().querySelectorAll('[aria-label$="Show in picker"]')]
+        .every((input) => !input.checked), "hidden-font filter includes a shown font");
+      vaultCheck().click();
+      await pressSettings("Apply changes", vaultDialog());
+      await c.waitFor(async () => !vaultDialog() && (await p.loadData()).userFonts.offered.includes(recovered.id),
+        "an existing vault font can be restored to the picker after filtering");
+      const outside = env.prefix + "/assets/deep/" + woff2File.name;
+      await app.fileManager.renameFile(app.vault.getFileByPath(managedPath), outside);
+      manager.registry.find(recovered.id).assets[0].path = managedPath;
+      await p.saveSettings();
+      await pressSettings("Manage vault fonts");
+      const moveBack = () => vaultRow()?.querySelector('[aria-label$="Move to fonts folder"]');
+      await c.waitFor(async () => moveBack() && (await p.loadData()).userFonts.registry
+        .some(({id, assets}) => id === recovered.id && assets[0].path === outside),
+        "management repairs the external move and offers to move the font back");
+      moveBack().click();
+      await pressSettings("Apply changes", vaultDialog());
+      await c.waitFor(() => !vaultDialog() && app.vault.getFileByPath(managedPath) && !app.vault.getFileByPath(outside),
+        "the unified manager moves a rediscovered font back to the Fonts folder");
+      const moveName = "Hidden move.otf";
+      const conflictName = "Hidden conflict.otf";
+      const moveSource = env.prefix + "/" + moveName;
+      const conflictSource = env.prefix + "/" + conflictName;
+      const embeddingSource = env.prefix + "/Hidden SVG preference.otf";
+      const moveDestination = manager.registry.localFolder + "/" + moveName;
+      const conflictDestination = manager.registry.localFolder + "/" + conflictName;
+      await app.vault.createBinary(moveSource, bytes.buffer);
+      await app.vault.createBinary(conflictSource, bytes.buffer);
+      // Use distinct bytes so the existing local fixture's saved identity can't supply this preference.
+      const embeddingBytes = new Uint8Array(bytes.length + 4);
+      embeddingBytes.set(bytes);
+      embeddingBytes.set([83, 86, 71, 33], bytes.length);
+      await app.vault.createBinary(embeddingSource, embeddingBytes.buffer);
+      const originalDestination = await app.vault.createBinary(conflictDestination, bytes.buffer);
+      await pressSettings("Manage vault fonts");
+      const hiddenRow = (path) => vaultDialog()?.querySelector(`[data-vault-font="${path}"]`);
+      await c.waitFor(() => hiddenRow(moveSource), "the manager discovers an unregistered copy of a font");
+      const vaultContent = vaultDialog().querySelector(".modal-content");
+      const previousVaultWidth = vaultContent.style.inlineSize;
+      try {
+        for (const width of [280, 390, 585]) {
+          vaultContent.style.inlineSize = "min(100%, " + width + "px)";
+          const registeredBox = vaultCheck().getBoundingClientRect();
+          const discoveredBox = hiddenRow(moveSource).querySelector('input[type="checkbox"]').getBoundingClientRect();
+          check(Math.abs(registeredBox.left - discoveredBox.left) <= 1,
+            "vault picker checkboxes shift when a row has a file-options menu or move action at " + width + "px");
+        }
+      } finally { vaultContent.style.inlineSize = previousVaultWidth; }
+      setVaultFilter('select[aria-label="Picker visibility"]', "hidden", "change");
+      const enclosingOptions = hiddenRow(embeddingSource)?.querySelector('[aria-label$="File options"]');
+      check(enclosingOptions, "an unregistered vault font lacks file options");
+      enclosingOptions.click();
+      await c.waitFor(() => options()?.textContent.includes(embeddingSource) && svgToggle(), "discovered font opens its own file options");
+      check(svgToggle().classList.contains("is-enabled") && !manager.registry.findLocal(embeddingSource),
+        "opening file options registered the discovered font or misreported its default");
+      svgToggle().click();
+      await c.waitFor(async () => (await p.loadData()).userFonts.registry.some(({aliases, externalEmbedding}) =>
+        aliases.includes(embeddingSource) && externalEmbedding === false), "SVG opt-out persists for the discovered font");
+      const embeddingRecord = manager.registry.findLocal(embeddingSource);
+      check(embeddingRecord && !manager.registry.settings.offered.includes(embeddingRecord.id) && !manager.canInlineFont(embeddingRecord.id),
+        "saving an export preference made the font visible or ignored the preference");
+      options().closest(".modal-container").querySelector(".modal-close-button, .modal-header-button").click();
+      const [hiddenText] = lib.restoreElements([{...text, id: "svg-off1", fontFamily: embeddingRecord.id}], null);
+      const hiddenSvg = await lib.exportToSvg({elements: [hiddenText], appState: api.getAppState()});
+      const hiddenPreview = await lib.exportToSvg({elements: [hiddenText], appState: api.getAppState(), inlineRestrictedFonts: true});
+      check(hiddenSvg.querySelector("text") && !hiddenSvg.innerHTML.includes("data:font/otf") &&
+        hiddenPreview.innerHTML.includes("data:font/otf"), "the discovered font's SVG option affected the wrong export path");
+      for (const path of [moveSource, conflictSource]) hiddenRow(path).querySelector('[aria-label$="Move to fonts folder"]').click();
+      const renameFile = app.fileManager.renameFile;
+      let resumeMove;
+      const holdMove = new Promise((resolve) => { resumeMove = resolve; });
+      app.fileManager.renameFile = async function (file, path) {
+        if (path === moveDestination) await holdMove;
+        return renameFile.call(this, file, path);
+      };
+      const vaultStatus = () => vaultDialog()?.querySelector('[role="status"]');
+      try {
+        await pressSettings("Apply changes", vaultDialog());
+        await c.waitFor(() => vaultStatus()?.textContent.includes("Updating " + moveSource), "a pending vault move announces its path");
+        check(settingsButtonByName("Apply changes", vaultDialog()).disabled, "Apply is enabled while moves are running");
+      } finally {
+        app.fileManager.renameFile = renameFile;
+        resumeMove();
+      }
+      await c.waitFor(() => vaultStatus()?.textContent.includes(conflictSource) &&
+        vaultStatus()?.textContent.includes("already exists at the destination"), "the failed move names the file and collision");
+      check(app.vault.getFileByPath(moveDestination) && !app.vault.getFileByPath(moveSource) &&
+        app.vault.getFileByPath(conflictDestination) === originalDestination && app.vault.getFileByPath(conflictSource),
+        "a successful move did not finish, or the conflict overwrote a file");
+      check(!manager.registry.settings.registry.some(({assets}) => assets.some(({path}) => path === moveDestination)),
+        "moving a hidden font silently registered the moved copy");
+      await app.fileManager.renameFile(originalDestination, manager.registry.localFolder + "/Preserved conflict.otf");
+      await pressSettings("Apply changes", vaultDialog());
+      await c.waitFor(() => !vaultDialog() && app.vault.getFileByPath(conflictDestination) && !app.vault.getFileByPath(conflictSource),
+        "retry applies just the failed move and closes the modal");
+      await checkWidths(panel());
+      const downloadDialog = () => panel()?.ownerDocument.querySelector(".excalidraw-font-download-preferences");
+      const openDownloadDialog = async (policy) => {
+        await pressSettings("Set font download preference");
+        await c.waitFor(() => downloadDialog()?.querySelectorAll('[data-font-policy]').length === 4,
+          "download preferences open with the four setup modes");
+        check(downloadDialog().querySelector('[data-font-policy]:checked').value === policy &&
+          settingsButtonByName("Apply changes", downloadDialog()).disabled,
+          "download preferences did not load the saved mode");
+      };
+      const chooseDownloadPolicy = (value) => downloadDialog().querySelector(`[data-font-policy="${value}"]`).click();
+      const applyDownloadPolicy = async (value) => {
+        const previous = manager.registry.settings.network;
+        await openDownloadDialog(previous);
+        chooseDownloadPolicy(value);
+        check((await p.loadData()).userFonts.network === previous, "a download mode saved before Apply");
+        await pressSettings("Apply changes", downloadDialog());
+        await c.waitFor(async () => !downloadDialog() && (await p.loadData()).userFonts.network === value,
+          "download preferences close and persist the applied mode");
+      };
+      await openDownloadDialog("offline");
+      await checkWidths(downloadDialog().querySelector(".modal-content"));
+      chooseDownloadPolicy("cache");
+      const dismissDownloads = downloadDialog().closest(".modal-container").querySelector(".modal-close-button, .modal-header-button");
+      check(dismissDownloads, "download preferences have a close button");
+      dismissDownloads.click();
+      await c.waitFor(() => !downloadDialog(), "download preferences can be closed without applying");
+      check((await p.loadData()).userFonts.network === "offline", "closing the dialog changed download preferences");
+      const moreOptions = () => [...panel()?.querySelectorAll(".setting-item") ?? []]
+        .find((row) => row.querySelector(".setting-item-name")?.textContent.startsWith("More Google Fonts"));
+      manager.registry.settings.offered.push("google:Uncatalogued Fixture");
+      await applyDownloadPolicy("manual");
+      await c.waitFor(() => settingsButtonByName("Download catalogue", moreOptions()), "management names the first catalogue download");
+      check(!settingsButtonByName("Manage offline fonts", moreOptions()),
+        "additional saved font references exposed offline management before a catalogue download");
+      manager.registry.settings.offered = manager.registry.settings.offered.filter((id) => id !== "google:Uncatalogued Fixture");
+      const refreshCatalog = manager.google.refreshCatalog;
+      const catalogFeedback = () => panel().querySelector("[data-font-catalog-status]");
+      try {
+        for (const [result, message] of [["updated", "Catalogue updated."], ["unchanged", "Catalogue is already up to date."],
+          ["failed", "Couldn’t download the catalogue. Try again."]]) {
+          let complete;
+          manager.google.refreshCatalog = () => new Promise((resolve, reject) => {
+            complete = () => result === "failed" ? reject(Error("Fixture request failed")) : resolve(result);
+          });
+          await pressSettings("Download catalogue");
+          check(catalogFeedback().textContent === "Updating catalogue…", "catalogue refresh did not announce progress");
+          complete();
+          await c.waitFor(() => catalogFeedback()?.textContent === message, "catalog feedback displays " + result);
+        }
+      } finally { manager.google.refreshCatalog = refreshCatalog; }
+      const firstFontControl = panel().querySelector('input[aria-label="Font assets folder"]');
+      const fontTypeSection = panel().querySelector("h3");
+      check(firstFontControl.compareDocumentPosition(fontTypeSection) & 4, "font folder settings are below the font sections");
+      check([...panel().querySelectorAll("button")].filter((button) => button.textContent === "Download CJK fonts").length === 1,
+        "CJK is not displayed as a single download");
+      const installCjk = manager.installCjk;
+      let finishCjk;
+      try {
+        manager.installCjk = (_languages, _download, progress) => {
+          progress(1, 206, 1000);
+          return new Promise((resolve) => { finishCjk = resolve; });
+        };
+        await pressSettings("Download CJK fonts");
+        check(panel().textContent.includes("Downloading CJK fonts · 1 of 206 subsets") &&
+          !panel().textContent.includes("0 of 206 subsets available"), "CJK lists both live progress and a stale installed count");
+      } finally {
+        manager.installCjk = installCjk;
+        finishCjk?.();
+      }
+      await c.waitFor(() => !panel().hasAttribute("aria-busy"), "CJK replaces live progress with the installed state");
+      await checkWidths(panel());
+
+      const catalogFolder = manager.registry.folder + "/Google Fonts";
+      await manager.google.ensureFolders(catalogFolder);
+      const lastFamily = "Waiting for the Sunrise";
+      const catalogNames = [...Array.from({length: 80}, (_, index) => "Preview Fixture " + String(index).padStart(2, "0")),
+        lastFamily];
+      await app.vault.adapter.write(catalogFolder + "/catalog.json", JSON.stringify({version: 1,
+        families: [...catalogNames].reverse().map((name) => [name, "normal", ""]),
+        categories: {[catalogNames[0]]: "monospace", [lastFamily]: "serif"},
+      }));
+      // Reload the fixture in the mounted Settings window. Closing and reopening
+      // detached Settings can retire the window that owns a newly opened modal.
+      await manager.google.loadCatalog();
+      await applyDownloadPolicy("offline");
+      await applyDownloadPolicy("manual");
+      await c.waitFor(() => manager.registry.settings.network === "manual" && moreOptions() &&
+        settingsButtonByName("Manage offline fonts", moreOptions()) && settingsButtonByName("Update catalogue", moreOptions()),
+        "downloaded catalogue switches to Update and exposes offline management");
+      const googleDocument = panel().ownerDocument;
+      const previewSource = [...lib.Fonts.registered.values()].flatMap(({fontFaces}) =>
+        fontFaces.flatMap(({urls}) => urls))
+        .find((url) => typeof url === "string" && url.startsWith("data:font/woff2;") && url.length < 32000);
+      check(previewSource, "expected a small WOFF2 preview fixture");
+      const previewBytes = Uint8Array.from(atob(previewSource.slice(previewSource.indexOf(",") + 1)), char => char.charCodeAt(0));
+      const previewFamilies = [];
+      const downloads = [];
+      const compatible = manager.google.compatibleFamilies;
+      const downloadUrl = "https://fonts.gstatic.com/s/fontfixture/v1/fixture.woff2";
+      const dialog = () => [panel()?.ownerDocument, googleDocument, doc, document]
+        .map((owner) => owner?.querySelector(".excalidraw-font-chooser")).find(Boolean);
+      const closeChooser = () => dialog()?.closest(".modal-container")?.querySelector(".modal-close-button, .modal-header-button");
+      const originalFetch = window.fetch;
+      window.fetch = async (url, options) => {
+        const request = new URL(url, window.location.href);
+        const family = request.searchParams.get("text");
+        if (request.origin === "https://fonts.googleapis.com" && [...catalogNames, ...compatible].includes(family)) {
+          previewFamilies.push(family);
+          check(request.searchParams.get("family") === family + ":wght@400", "preview includes unexpected text");
+          return new Response("@font-face { font-family: '" + family + "'; font-style: normal; font-weight: 400;" +
+            " src: url(https://fonts.gstatic.com/l/font?kit=preview-fixture&skey=abc123&v=v1) format('woff2'); }");
+        }
+        if (request.href === "https://fonts.gstatic.com/l/font?kit=preview-fixture&skey=abc123&v=v1") return new Response(previewBytes);
+        const install = request.searchParams.get("family")?.replace(":wght@400", "");
+        if (request.origin === "https://fonts.googleapis.com" && [...catalogNames, ...compatible].includes(install)) {
+          downloads.push(install);
+          return new Response("@font-face { font-family: '" + install + "'; font-style: normal; font-weight: 400;" +
+            " src: url(" + downloadUrl + ") format('woff2'); }");
+        }
+        if (request.href === downloadUrl) return new Response(previewBytes);
+        return originalFetch(url, options);
+      };
+      try {
+        check(settingsButtonByName("Open fonts folder"), "Fonts page does not offer a shortcut to its folder");
+        check(!panel().textContent.includes("Previous CJK folder"), "legacy CJK folder is still displayed");
+        check(moreOptions().querySelector(".excalidraw-custom-font-badge")?.textContent === "Custom" &&
+          moreOptions().textContent.includes("fallback font on Excalidraw.com"), "settings do not explain the picker tag");
+        await pressSettings("Manage offline fonts", moreOptions());
+        const fontOption = (family) => [...dialog()?.querySelectorAll(".excalidraw-font-management-name") ?? []]
+          .find((row) => row.textContent.trim() === family);
+        const storeOffline = (family) => fontOption(family)?.parentElement.querySelector('input[type="checkbox"]');
+        const shownNames = () => [...dialog().querySelectorAll(".excalidraw-font-management-name")].map((row) => row.textContent);
+        const changeFilter = (label, value) => {
+          const select = dialog().querySelector(`select[aria-label="${label}"]`);
+          check(select, "missing " + label);
+          select.value = value;
+          select.dispatchEvent(new select.ownerDocument.defaultView.Event("change", {bubbles: true}));
+        };
+        check(JSON.stringify(shownNames()) === JSON.stringify(catalogNames), "catalog is not alphabetical");
+        const loadedPreview = (family) => {
+          const option = fontOption(family);
+          const alias = option?.style.fontFamily.replaceAll('"', "");
+          return alias && [...option.ownerDocument.fonts].find((face) => face.family.replaceAll('"', "") === alias &&
+            face.status === "loaded");
+        };
+        await c.waitFor(() => loadedPreview(catalogNames[0]),
+          "the chooser renders a remote catalog preview").catch((error) => {
+          const row = fontOption(catalogNames[0]);
+          throw Error(error.message + " " + JSON.stringify({
+            previews: previewFamilies,
+            row: row?.outerHTML,
+            modalOpen: Boolean(dialog()),
+            settingsVisible: Boolean(panel()?.getClientRects().length),
+            document: googleDocument.title,
+          }));
+        });
+        const firstFace = loadedPreview(catalogNames[0]);
+        const previewDocument = fontOption(catalogNames[0]).ownerDocument;
+        for (let index = 0; index <= 48; index += 8) {
+          fontOption(catalogNames[index]).scrollIntoView({block: "start"});
+          await c.waitFor(() => loadedPreview(catalogNames[index + 7]), "scrolled preview " + (index + 7));
+        }
+        check(new Set(previewFamilies).size > 40, "scrolling stopped at the former preview limit");
+        check(!previewFamilies.includes(lastFamily), "the chooser preloaded an offscreen family");
+        check(!previewDocument.fonts.has(firstFace), "scrolling past 40 previews did not evict the oldest face");
+        const search = dialog().querySelector('input[type="search"]');
+        const searchFor = (text) => {
+          search.value = text;
+          search.dispatchEvent(new search.ownerDocument.defaultView.Event("input", {bubbles: true}));
+        };
+        storeOffline(catalogNames[0]).click();
+        searchFor("waiting");
+        await c.waitFor(() => loadedPreview(lastFamily), "search renders a new font after scrolling past 40 previews");
+        storeOffline(lastFamily).click();
+        check(!downloads.length && !manager.registry.find("google:" + lastFamily), "staged selections installed a font before Apply");
+        await checkWidths(dialog().querySelector(".modal-content"));
+        await pressSettings("Apply changes", dialog());
+        await c.waitFor(() => !dialog() && manager.google.isLocal(lastFamily), "staged fonts download together and Apply closes");
+        check(downloads.includes(lastFamily) && downloads.includes(catalogNames[0]) && manager.google.isLocal(lastFamily),
+          "filtering lost a staged font or Apply did not install it");
+        await pressSettings("Manage offline fonts", moreOptions());
+        changeFilter("Offline availability", "stored");
+        check(shownNames().join() === [catalogNames[0], lastFamily].join(), "offline filter did not limit the list to saved fonts");
+        changeFilter("Font category", "serif");
+        check(shownNames().join() === lastFamily, "category and offline filters do not combine");
+        check(storeOffline(lastFamily).checked, "saved family is not checked");
+        const installed = manager.registry.find("google:" + lastFamily);
+        const path = installed.assets[0].path;
+        storeOffline(lastFamily).click();
+        check(app.vault.getFileByPath(path), "unchecking removed a download before Apply");
+        await pressSettings("Apply changes", dialog());
+        await c.waitFor(() => !dialog() && !app.vault.getFileByPath(path), "Apply removes the downloaded file and closes");
+        check(manager.registry.find(installed.id) === installed, "removing a download removed its stable font identity");
+        check(![...previewDocument.fonts].some((face) => face.family.includes("excalidraw-preview-")),
+          "closing the catalog chooser retained preview faces");
+        const compatibleRow = () => [...panel()?.querySelectorAll(".setting-item") ?? []]
+          .find((row) => row.querySelector(".setting-item-name")?.textContent === "Excalidraw.com-compatible Google Fonts");
+        await pressSettings("Manage offline fonts", compatibleRow());
+        check(compatible.every((name) => storeOffline(name) && !storeOffline(name).checked), "compatible downloads were preselected without local files");
+        for (const name of compatible) storeOffline(name).click();
+        const googleModal = dialog().querySelector(".modal-content");
+        const applyBounds = settingsButtonByName("Apply changes", dialog()).getBoundingClientRect();
+        check(applyBounds.bottom <= Math.min(googleModal.getBoundingClientRect().bottom, dialog().getBoundingClientRect().bottom) + 1,
+          "the staged download count pushes Apply below the modal viewport");
+        await pressSettings("Apply changes", dialog());
+        await c.waitFor(() => !dialog() &&
+          compatibleRow()?.textContent.includes("All compatible fonts are saved for offline use."), "all downloaded fonts show a complete status").catch((error) => {
+            throw Error(error.message + " " + JSON.stringify({
+              modalOpen: Boolean(dialog()), status: dialog()?.querySelector('[role="status"]')?.textContent,
+              row: compatibleRow()?.textContent, settingsVisible: Boolean(panel()?.getClientRects().length),
+              families: compatible.map((name) => [name, manager.google.offlineState(name)]), downloads,
+            }));
+          });
+        await pressSettings("Manage offline fonts", compatibleRow());
+        check(compatible.every((name) => storeOffline(name)?.checked), "compatible downloads were not checked in the management list");
+        check(settingsButtonByName("Apply changes", dialog()).disabled, "Apply is available with no pending changes");
+        check(closeChooser(), "compatible font modal has a close button");
+        closeChooser().click();
+        app.setting.close();
+        await c.waitFor(() => !panel()?.getClientRects().length, "settings close before interacting with the drawing");
+        app.workspace.setActiveLeaf(leaf, {focus: true});
+        win.focus();
+        const picker = () => doc.querySelector(".FontPicker__footer .excalidraw-configure-fonts");
+        if (!picker()) await click(trigger);
+        const pick = (id) => doc.querySelector(`button[value="${id}"]`);
+        const badge = (id) => pick(id)?.querySelector(".DropDownMenuItemBadge")?.textContent;
+        await c.waitFor(() => badge("google:" + catalogNames[0]) === "Custom",
+          "extended Google font has the Custom badge").catch((error) => {
+            throw Error(error.message + " " + JSON.stringify({
+              pickerOpen: Boolean(picker()), row: pick("google:" + catalogNames[0])?.outerHTML,
+              rows: [...doc.querySelectorAll('button[value^="google:"]')].map((row) => row.value),
+              available: manager.google.pickerFamilies(), popup: api.getAppState().openPopup,
+            }));
+          });
+        for (const id of ["google:" + compatible[0], "5", "6"]) {
+          check(pick(id) && !badge(id), "a compatible font was marked Custom: " + id);
+        }
+        check(badge(recovered.id) === "Custom", "a vault font was missing the Custom badge");
+        await click(trigger);
+        await manager.setNetworkPolicy("offline");
+        // The downloaded families above share identical fixture bytes, so removing one
+        // makes it recoverable from a sibling vault file. Each window uses a
+        // different never-saved family because the component registry is shared.
+        const fallbackName = catalogNames[context === "popout" ? 2 : 1];
+        const fallbackId = "google:" + fallbackName;
+        const [fallback] = lib.restoreElements([{...text, id: "fallback", fontFamily: fallbackId, y: 430}], null);
+        api.updateScene({elements: [...api.getSceneElements(), fallback], captureUpdate: "NEVER"});
+        await c.waitFor(() => element(fallback.id)?.fontFamily === fallbackId, "drawing includes the uninstalled font");
+        api.selectElements([element(fallback.id)]);
+        await c.waitFor(() => api.getAppState().selectedElementIds[fallback.id] && trigger()?.getClientRects().length,
+          "unavailable font text is selected with a live picker trigger");
+        await click(trigger);
+        await c.waitFor(() => badge(fallbackId) === "Using fallback" && picker()?.parentElement.textContent
+          .includes("To download fonts, change your download preference."),
+        "the selected unavailable Google font shows a fallback and a way to enable downloads").catch((error) => {
+          throw Error(error.message + " " + JSON.stringify({
+            row: pick(fallbackId)?.outerHTML,
+            footer: picker()?.parentElement.textContent,
+            active: api.getAppState().openPopup,
+            selected: api.getAppState().selectedElementIds,
+            font: element(fallback.id)?.fontFamily,
+            unavailable: manager.getFontProviders().google.isUnavailable(fallbackName),
+            registered: lib.Fonts.registered.has(fallbackId),
+          }));
+        });
+        check(element(fallback.id).fontFamily === fallbackId, "fallback disclosure changed the saved selection");
+        await manager.setNetworkPolicy("manual");
+        const recovery = () => [...picker()?.parentElement.querySelectorAll("button") ?? []]
+          .find((button) => button.textContent === "Save " + fallbackName + " for offline use");
+        await c.waitFor(recovery, "the selected fallback offers a direct recovery action");
+        await click(recovery);
+        await c.waitFor(() => manager.google.isLocal(fallbackName) && badge(fallbackId) === "Custom",
+          "saving the missing font recovers the selected row without replacing its font");
+        check(element(fallback.id).fontFamily === fallbackId, "saving offline replaced the saved family");
+        await click(trigger);
+        p.openFontSettings();
+        await c.waitFor(() => settingsButtonByName("Open fonts folder"), "open fonts folder action is ready");
+        const currentFolder = manager.registry.folder;
+        const destination = env.prefix + "/Moved fonts";
+        const unrelated = await app.vault.create(currentFolder + "/Keep.md", "Keep this beside the original folder.");
+        const cjk = manager.cjkAssets({c: true, j: false, k: false})[0].uri;
+        const relativeCjk = "/Built-in/Xiaolai/" + cjk;
+        await app.vault.createFolder(currentFolder + "/Built-in/Xiaolai");
+        await app.vault.createBinary(currentFolder + relativeCjk, previewBytes.buffer);
+        const conflicting = env.prefix + "/Conflicting fonts";
+        await app.vault.createFolder(conflicting + "/Local");
+        check(await manager.changeAssetFolder(conflicting) === false && app.vault.getFileByPath(managedPath),
+          "a conflicting destination displaced the original font files");
+        await app.vault.createFolder(destination);
+        const folderInput = () => panel().querySelector('input[aria-label="Font assets folder"]');
+        check(folderInput().value === currentFolder && !settingsButtonByName("Move folder").getClientRects().length,
+          "font folder field does not show the current path or shows a redundant Move");
+        folderInput().focus();
+        folderInput().value = "Moved f";
+        const folderDocument = folderInput().ownerDocument;
+        folderInput().dispatchEvent(new folderDocument.defaultView.Event("input", {bubbles: true}));
+        const suggestion = () => [...folderDocument.querySelectorAll(".suggestion-item")]
+          .find((row) => row.textContent.includes(destination));
+        await c.waitFor(suggestion, "font folder suggester offers an existing vault folder");
+        suggestion().click();
+        check(folderInput().value === destination && settingsButtonByName("Move folder").getClientRects().length,
+          "selecting a destination reveals Move folder");
+        await pressSettings("Move folder");
+        await c.waitFor(async () => (await p.loadData()).userFonts.folder === destination && folderInput().value === destination &&
+          !settingsButtonByName("Move folder").getClientRects().length, "moving the managed font directory saves and refreshes the setting");
+        check(!app.vault.getFileByPath(managedPath) && app.vault.getFileByPath(destination + "/Local/" + woff2File.name) &&
+          app.vault.getFileByPath(destination + "/Google Fonts/catalog.json") && unrelated.path.startsWith(currentFolder + "/"),
+          "the font move did not relocate managed files or moved an unrelated note");
+        check(!app.vault.getFileByPath(currentFolder + relativeCjk) && app.vault.getFileByPath(destination + relativeCjk),
+          "the font move did not relocate built-in CJK subsets");
+        check(manager.registry.find(recovered.id)?.aliases.includes(oldWoff2Path) && manager.google.isLocal(compatible[0]),
+          "moving the folder changed a managed font identity or broke offline Google fonts");
+        const explorer = app.workspace.getLeavesOfType("file-explorer")[0]?.view;
+        check(typeof explorer?.revealInFolder === "function", "the isolated vault file explorer is unavailable");
+        const revealFolder = explorer.revealInFolder;
+        let revealed;
+        explorer.revealInFolder = function (folder) {
+          revealed = folder.path;
+          return revealFolder.call(this, folder);
+        };
+        try {
+          await pressSettings("Open fonts folder");
+          await c.waitFor(() => revealed === manager.registry.folder, "font folder shortcut reveals the managed folder");
+        } finally { explorer.revealInFolder = revealFolder; }
+      } finally {
+        window.fetch = originalFetch;
+        closeChooser()?.click();
+      }
+      app.setting.close();
+
+      await app.vault.createBinary(missingPath, bytes.buffer);
+      await c.waitFor(() => lib.Fonts.isFamilyLoaded(missingFamily), "font arriving from sync is loaded into the open drawing");
+      check(Math.abs(await glyphWidth(missingFamily) - 84) < 0.01, "the recovered OTF did not render in the drawing window");
+      const fontElements = [element(legacy.id), element(missing.id)];
+      const defaultSvg = await lib.exportToSvg({ elements: fontElements, appState: api.getAppState() });
+      check(defaultSvg.innerHTML.includes("data:font/otf"), "external SVG did not embed an eligible vault font by default");
+      const lateFont = manager.registry.findLocal(missingPath);
+      const lateFlags = lateFont.metadata.embeddingFlags;
+      lateFont.metadata.embeddingFlags = lateFlags | 2;
+      check(!manager.canInlineFont(missingFamily), "the embedding default bypasses OpenType restrictions");
+      lateFont.metadata.embeddingFlags = lateFlags;
+      record.externalEmbedding = false;
+      lateFont.externalEmbedding = false;
+      const svg = await lib.exportToSvg({ elements: fontElements, appState: api.getAppState() });
+      check(!svg.innerHTML.includes("data:font/otf") && svg.querySelectorAll("text").length > 0,
+        "external SVG embedded a vault font after opt-out");
+      const internal = await lib.exportToSvg({ elements: [element(legacy.id), element(missing.id)],
+        appState: api.getAppState(), inlineRestrictedFonts: true });
+      check(internal.innerHTML.includes("data:font/otf"), "internal preview lost its font bytes");
+      await view.save(false, true);
+      check((await app.vault.read(view.file)).includes(family), "the migrated font did not survive drawing serialization");
+      const {Component, MarkdownRenderer} = p.ea.obsidian;
+      const previousPreviewType = p.settings.previewImageType;
+      try {
+        for (const type of ["SVG", "SVGIMG"]) {
+          p.settings.previewImageType = type;
+          const component = new Component();
+          component.load();
+          const preview = doc.body.createDiv({cls: "markdown-preview-view markdown-rendered"});
+          try {
+            await MarkdownRenderer.render(app, `![[${view.file.path}]]`, preview, note.path, component);
+            const image = () => preview.querySelector(type === "SVG" ? ".excalidraw-embedded-img svg" : "img.excalidraw-embedded-img");
+            await c.waitFor(() => image() && (type === "SVG" ? image().querySelector("text") : image().src),
+              "Markdown " + type + " renders a drawing with a local font");
+            const markup = type === "SVG" ? image().innerHTML : await (await win.fetch(image().src)).text();
+            check(markup.includes("data:font/otf"), "Markdown " + type + " lost the private vault font bytes");
+          } finally {
+            component.unload();
+            preview.remove();
+          }
+        }
+      } finally {
+        p.settings.previewImageType = previousPreviewType;
+      }
+      const detached = await p.ea.renderMarkdownDrawingEmbed(view.file.path, {sourcePath: note.path, format: "svg"});
+      check(detached?.kind === "svg" && !detached.svg.innerHTML.includes("data:font/otf"),
+        "the detached export redistributed a restricted vault font");
     } finally {
-      p.fontManager.removeFonts();
-      p.settings.experimantalFourthFont = previous;
-      await p.initializeFonts();
+      app.setting.close();
+      p.settings.legacyVaultFontPath = previousPath;
+      p.settings.additionalFonts = previousFonts;
+      p.settings.userFonts = previousRegistry;
+      p.settings.compress = previousCompression;
+      p.fontManager.updateLocalFontMigration();
+      p.fontManager.notifyFontAvailability();
+      await p.saveSettings();
     }
-    return { assertions: ["a browser-loadable OTF with unusable vertical metrics remains visible in picker preview and after selection"] };
+    return { assertions: [
+      "numeric font 4 migrates to a permanent identity that survives moving or hiding the registered font",
+      "the shared WOFF2 decoder extracts real metrics, remembers path-only font aliases, and Configure fonts opens the unified page",
+      "the native pin hint and neutral settings action are separate, and first setup gates Google picker discovery",
+      "the wizard shows both steps and deferring keeps font preferences and setup pending",
+      "upfront downloads are available for manual downloads and vault caching, and hidden in both other modes",
+      "the vault chooser loads and releases typeface previews and can clear all selected files through a filter",
+      "the wizard move preserves font identity and aliases, and a stale saved path is repaired before the picker needs it",
+      "vault management previews registered fonts, keeps file options, and stages picker visibility across filtering until Apply",
+      "the unified manager discovers moved font files, preserves their identity, and only offers relocation for files outside the fonts folder",
+      "catalog updates report progress, changes, unchanged data and failures beneath the controls, with the folder settings above the font sections",
+      "sharing guidance appears first and download modes can be reviewed, dismissed or applied in a separate dialog",
+      "More Google Fonts keeps previewing after scrolling past 40 rows, previews new search results, and releases faces on close",
+      "both catalogs show offline state, with staged downloads and removals that preserve family identity",
+      "both catalogs sort the list, filter metadata and availability, and close after successful Apply",
+      "only vault and extended Google Fonts receive the Custom badge and all compatible downloads show a complete status",
+      "the folder suggester displays the current folder and moves managed assets while preserving identities and unrelated files",
+      "setup and ongoing settings fit narrow and wide layouts, including all vault font choices and one CJK action",
+      "unsynced paths recover in the editor, local Markdown SVG previews embed vault fonts, and detached exports respect embedding policy",
+    ] };
   });
 }

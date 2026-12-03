@@ -16,6 +16,7 @@ import type ExcalidrawView from "src/view/ExcalidrawView";
 
 declare const mainDocument: Document;
 const MODAL_CONTAINER_SELECTOR = ".modal-container";
+const OBSIDIAN_POPUP_SELECTOR = MODAL_CONTAINER_SELECTOR + ", .prompt";
 
 /**
  * Checks an observed DOM node without relying on cross-window constructors.
@@ -312,24 +313,24 @@ export class ObserverManager {
           ? Array.from(mutation.addedNodes)
           : [],
       );
-      const modalOpened = addedNodes.some(
+      const opens = (selector: string) => addedNodes.some(
         (node) =>
           isObservedElement(node) &&
-          (node.matches(MODAL_CONTAINER_SELECTOR) ||
-            node.querySelector(MODAL_CONTAINER_SELECTOR) !== null),
+          (node.matches(selector) || node.querySelector(selector) !== null),
       );
       if (
-        !modalOpened ||
         !observedView ||
         observedView.semaphores?.viewunload ||
-        !observedView.isDirty() ||
         !observedView.excalidrawAPI
       ) {
         return;
       }
 
-      const { errorMessage } = observedView.excalidrawAPI.getAppState();
-      if (!errorMessage) {
+      const { errorMessage, openPopup } = observedView.excalidrawAPI.getAppState();
+      if (openPopup === "fontFamily" && opens(OBSIDIAN_POPUP_SELECTOR)) {
+        observedView.excalidrawAPI.updateScene({appState: {openPopup: null}, captureUpdate: "NEVER"});
+      }
+      if (!errorMessage && opens(MODAL_CONTAINER_SELECTOR) && observedView.isDirty()) {
         void observedView.save();
       }
     };

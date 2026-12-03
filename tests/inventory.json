@@ -681,1574 +681,1579 @@
     {
       "name": "setTheme",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1288
+      "line": 1295
     },
     {
       "name": "addToGroup",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1304
+      "line": 1311
     },
     {
       "name": "toClipboard",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1319
+      "line": 1326
     },
     {
       "name": "getSceneFromFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1366
+      "line": 1373
     },
     {
       "name": "getElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1394
+      "line": 1401
     },
     {
       "name": "getElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1408
+      "line": 1415
     },
     {
       "name": "convertLineToFreedraw",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1418
+      "line": 1425
     },
     {
       "name": "convertFreedrawToLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1428
+      "line": 1435
     },
     {
       "name": "concatenateLines",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1438
+      "line": 1445
     },
     {
       "name": "getBoundTextElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1468
+      "line": 1475
     },
     {
       "name": "create",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1532
+      "line": 1539
     },
     {
       "name": "getPagePDFDimensions",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1792
+      "line": 1799
     },
     {
       "name": "createPDF",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1821
+      "line": 1828
     },
     {
       "name": "createViewSVG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1951
+      "line": 1958
     },
     {
       "name": "createViewPNG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 1991
+      "line": 1998
     },
     {
       "name": "renderMarkdownDrawingEmbed",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2018
+      "line": 2025
     },
     {
       "name": "createSVG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2036
+      "line": 2043
     },
     {
       "name": "createPNG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2098
+      "line": 2105
     },
     {
       "name": "createPNGBase64",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2155
+      "line": 2162
     },
     {
       "name": "wrapText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2180
+      "line": 2187
     },
     {
       "name": "addIFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2284
+      "line": 2291
     },
     {
       "name": "addEmbeddable",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2328
+      "line": 2335
     },
     {
       "name": "addElementsToFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2405
+      "line": 2412
     },
     {
       "name": "addFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2426
+      "line": 2433
     },
     {
       "name": "addRect",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2457
+      "line": 2464
     },
     {
       "name": "addStickyNote",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2494
+      "line": 2501
     },
     {
       "name": "addDiamond",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2551
+      "line": 2558
     },
     {
       "name": "addEllipse",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2581
+      "line": 2588
     },
     {
       "name": "addBlob",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2611
+      "line": 2618
     },
     {
       "name": "refreshTextElementSize",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2669
+      "line": 2676
     },
     {
       "name": "addText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2702
+      "line": 2709
     },
     {
       "name": "addLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2843
+      "line": 2851
     },
     {
       "name": "addArrow",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 2888
+      "line": 2896
     },
     {
       "name": "addMermaid",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3011
+      "line": 3019
     },
     {
       "name": "addImage",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3071
+      "line": 3079
     },
     {
       "name": "addLaTex",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3214
+      "line": 3222
     },
     {
       "name": "tex2dataURL",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3263
+      "line": 3271
     },
     {
       "name": "connectObjects",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3290
+      "line": 3298
     },
     {
       "name": "addLabelToLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3422
+      "line": 3430
     },
     {
       "name": "clear",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3461
+      "line": 3469
     },
     {
       "name": "reset",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3469
+      "line": 3477
     },
     {
       "name": "isExcalidrawFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3502
+      "line": 3510
     },
     {
       "name": "setView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3538
+      "line": 3546
     },
     {
       "name": "getExcalidrawAPI",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3587
+      "line": 3595
     },
     {
       "name": "getViewElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3599
+      "line": 3607
     },
     {
       "name": "deleteViewElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3612
+      "line": 3620
     },
     {
       "name": "addBackOfTheCardNoteToView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3642
+      "line": 3650
     },
     {
       "name": "getViewSelectedElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3666
+      "line": 3674
     },
     {
       "name": "getViewSelectedElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3676
+      "line": 3684
     },
     {
       "name": "getViewFileForImageElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3691
+      "line": 3699
     },
     {
       "name": "getPathForImageFileId",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3707
+      "line": 3715
     },
     {
       "name": "getColorMapForImageElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3716
+      "line": 3724
     },
     {
       "name": "updateViewSVGImageColorMap",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3730
+      "line": 3738
     },
     {
       "name": "getSVGColorInfoForImgElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3803
+      "line": 3811
     },
     {
       "name": "getColosFromExcalidrawFile",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3844
+      "line": 3852
     },
     {
       "name": "getColorsFromSVGString",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3889
+      "line": 3897
     },
     {
       "name": "copyViewElementsToEAforEditing",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 3961
+      "line": 3969
     },
     {
       "name": "viewToggleFullScreen",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4019
+      "line": 4027
     },
     {
       "name": "setViewModeEnabled",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4047
+      "line": 4055
     },
     {
       "name": "registerViewLinkClickHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4070
+      "line": 4078
     },
     {
       "name": "viewUpdateScene",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4089
+      "line": 4097
     },
     {
       "name": "connectObjectWithViewSelectedElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4132
+      "line": 4140
     },
     {
       "name": "viewZoomToElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4178
+      "line": 4186
     },
     {
       "name": "viewZoomToFit",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4196
+      "line": 4204
     },
     {
       "name": "clearViewDirty",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4211
+      "line": 4219
     },
     {
       "name": "addElementsToView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4227
+      "line": 4235
     },
     {
       "name": "registerThisAsViewEA",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4260
+      "line": 4268
     },
     {
       "name": "deregisterThisAsViewEA",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4274
+      "line": 4282
     },
     {
       "name": "registerElementActionProvider",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4306
+      "line": 4314
     },
     {
       "name": "registerAutostart",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4369
+      "line": 4377
     },
     {
       "name": "getEmbeddedFilesLoader",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4693
+      "line": 4701
     },
     {
       "name": "getExportSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4704
+      "line": 4712
     },
     {
       "name": "getElementsInArea",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4720
+      "line": 4728
     },
     {
       "name": "getElementsIntersectionArea",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4740
+      "line": 4748
     },
     {
       "name": "getBoundingBox",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4754
+      "line": 4762
     },
     {
       "name": "getMaximumGroups",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4774
+      "line": 4782
     },
     {
       "name": "getLargestElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4784
+      "line": 4792
     },
     {
       "name": "intersectElementWithLine",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4811
+      "line": 4819
     },
     {
       "name": "getCommonGroupForElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4830
+      "line": 4838
     },
     {
       "name": "getReleaseNotes",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4841
+      "line": 4849
     },
     {
       "name": "getElementsInTheSameGroupWithElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4851
+      "line": 4859
     },
     {
       "name": "getElementsInFrame",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4908
+      "line": 4916
     },
     {
       "name": "getScriptSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4934
+      "line": 4942
     },
     {
       "name": "setScriptSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4946
+      "line": 4954
     },
     {
       "name": "setScriptSettingValue",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4955
+      "line": 4963
     },
     {
       "name": "getScriptSettingValue",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4963
+      "line": 4971
     },
     {
       "name": "saveScriptSettings",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4974
+      "line": 4982
     },
     {
       "name": "openFileInNewOrAdjacentLeaf",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4986
+      "line": 4994
     },
     {
       "name": "measureText",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5011
+      "line": 5019
     },
     {
       "name": "getOriginalImageSize",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5027
+      "line": 5035
     },
     {
       "name": "resetImageAspectRatio",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5077
+      "line": 5085
     },
     {
       "name": "verifyMinimumPluginVersion",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5121
+      "line": 5129
     },
     {
       "name": "isExcalidrawView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5130
+      "line": 5138
     },
     {
       "name": "toggleViewMode",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5145
+      "line": 5153
     },
     {
       "name": "selectElementsInView",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5197
+      "line": 5205
     },
     {
       "name": "generateElementId",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5220
+      "line": 5228
     },
     {
       "name": "cloneElement",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5232
+      "line": 5240
     },
     {
       "name": "cloneElements",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5246
+      "line": 5254
     },
     {
       "name": "moveViewElementToZIndex",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5379
+      "line": 5387
     },
     {
       "name": "hexStringToRgb",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5419
+      "line": 5427
     },
     {
       "name": "rgbToHexString",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5430
+      "line": 5438
     },
     {
       "name": "hslToRgb",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5441
+      "line": 5449
     },
     {
       "name": "rgbToHsl",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5452
+      "line": 5460
     },
     {
       "name": "colorNameToHex",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5462
+      "line": 5470
     },
     {
       "name": "getCM",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5474
+      "line": 5482
     },
     {
       "name": "getViewColorPalette",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5501
+      "line": 5509
     },
     {
       "name": "showColorPicker",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5521
+      "line": 5529
     },
     {
       "name": "getPolyBool",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5538
+      "line": 5546
     },
     {
       "name": "importSVG",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5558
+      "line": 5566
     },
     {
       "name": "addLucideIcon",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5595
+      "line": 5603
     },
     {
       "name": "getCM6",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5610
+      "line": 5618
     },
     {
       "name": "getMathEditorExtensions",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5636
+      "line": 5644
     },
     {
       "name": "destroy",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 5664
+      "line": 5672
     }
   ],
   "settings": [
     {
       "name": "showRibbonIcon",
       "path": "src/core/settingsDefaults.ts",
-      "line": 47
+      "line": 49
     },
     {
       "name": "showNewDrawingInEmptyTab",
       "path": "src/core/settingsDefaults.ts",
-      "line": 48
+      "line": 50
     },
     {
       "name": "thumbnailRenamePolicy",
       "path": "src/core/settingsDefaults.ts",
-      "line": 49
+      "line": 51
     },
     {
       "name": "showTabTitlebarButtons",
       "path": "src/core/settingsDefaults.ts",
-      "line": 50
+      "line": 52
     },
     {
       "name": "copyLinkToElemenetAnchorTo100",
       "path": "src/core/settingsDefaults.ts",
-      "line": 51
+      "line": 53
     },
     {
       "name": "copyFrameLinkByName",
       "path": "src/core/settingsDefaults.ts",
-      "line": 52
+      "line": 54
     },
     {
       "name": "disableDoubleClickTextEditing",
       "path": "src/core/settingsDefaults.ts",
-      "line": 53
+      "line": 55
     },
     {
       "name": "phoneFooterSafeAreaPadding",
       "path": "src/core/settingsDefaults.ts",
-      "line": 54
+      "line": 56
     },
     {
       "name": "tabletFooterSafeAreaPadding",
       "path": "src/core/settingsDefaults.ts",
-      "line": 55
+      "line": 57
     },
     {
       "name": "folder",
       "path": "src/core/settingsDefaults.ts",
-      "line": 56
+      "line": 58
     },
     {
       "name": "libraryFolderPath",
       "path": "src/core/settingsDefaults.ts",
-      "line": 57
+      "line": 59
     },
     {
       "name": "libraryFileName",
       "path": "src/core/settingsDefaults.ts",
-      "line": 58
+      "line": 60
     },
     {
       "name": "libraryStorageMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 59
+      "line": 61
     },
     {
       "name": "libraryMigrationStatus",
       "path": "src/core/settingsDefaults.ts",
-      "line": 60
+      "line": 62
     },
     {
       "name": "libraryMigrationSnoozeUntil",
       "path": "src/core/settingsDefaults.ts",
-      "line": 61
+      "line": 63
     },
     {
       "name": "cropFolder",
       "path": "src/core/settingsDefaults.ts",
-      "line": 62
+      "line": 64
     },
     {
       "name": "annotateFolder",
       "path": "src/core/settingsDefaults.ts",
-      "line": 63
+      "line": 65
     },
     {
       "name": "embedUseExcalidrawFolder",
       "path": "src/core/settingsDefaults.ts",
-      "line": 64
+      "line": 66
     },
     {
       "name": "templateFilePath",
       "path": "src/core/settingsDefaults.ts",
-      "line": 65
+      "line": 67
     },
     {
       "name": "scriptFolderPath",
       "path": "src/core/settingsDefaults.ts",
-      "line": 66
+      "line": 68
     },
     {
       "name": "allowJavaScriptFiles",
       "path": "src/core/settingsDefaults.ts",
-      "line": 67
+      "line": 69
     },
     {
       "name": "storeScriptFilesAsJavaScript",
       "path": "src/core/settingsDefaults.ts",
-      "line": 68
+      "line": 70
     },
     {
       "name": "fontAssetsPath",
       "path": "src/core/settingsDefaults.ts",
-      "line": 69
+      "line": 71
     },
     {
       "name": "loadChineseFonts",
       "path": "src/core/settingsDefaults.ts",
-      "line": 70
+      "line": 72
     },
     {
       "name": "loadJapaneseFonts",
       "path": "src/core/settingsDefaults.ts",
-      "line": 71
+      "line": 73
     },
     {
       "name": "loadKoreanFonts",
       "path": "src/core/settingsDefaults.ts",
-      "line": 72
+      "line": 74
     },
     {
       "name": "compress",
       "path": "src/core/settingsDefaults.ts",
-      "line": 73
+      "line": 75
     },
     {
       "name": "decompressForMDView",
       "path": "src/core/settingsDefaults.ts",
-      "line": 74
+      "line": 76
     },
     {
       "name": "onceOffCompressFlagReset",
       "path": "src/core/settingsDefaults.ts",
-      "line": 75
+      "line": 77
     },
     {
       "name": "autosaveIntervalDesktop",
       "path": "src/core/settingsDefaults.ts",
-      "line": 76
+      "line": 78
     },
     {
       "name": "autosaveIntervalMobile",
       "path": "src/core/settingsDefaults.ts",
-      "line": 77
+      "line": 79
     },
     {
       "name": "drawingFilenamePrefix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 78
+      "line": 80
     },
     {
       "name": "drawingEmbedPrefixWithFilename",
       "path": "src/core/settingsDefaults.ts",
-      "line": 79
+      "line": 81
     },
     {
       "name": "drawingFilnameEmbedPostfix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 80
+      "line": 82
     },
     {
       "name": "drawingFilenameDateTime",
       "path": "src/core/settingsDefaults.ts",
-      "line": 81
+      "line": 83
     },
     {
       "name": "useExcalidrawExtension",
       "path": "src/core/settingsDefaults.ts",
-      "line": 82
+      "line": 84
     },
     {
       "name": "cropSuffix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 83
+      "line": 85
     },
     {
       "name": "cropPrefix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 84
+      "line": 86
     },
     {
       "name": "annotateSuffix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 85
+      "line": 87
     },
     {
       "name": "annotatePrefix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 86
+      "line": 88
     },
     {
       "name": "annotatePreserveSize",
       "path": "src/core/settingsDefaults.ts",
-      "line": 87
+      "line": 89
     },
     {
       "name": "displaySVGInPreview",
       "path": "src/core/settingsDefaults.ts",
-      "line": 88
+      "line": 90
     },
     {
       "name": "previewImageType",
       "path": "src/core/settingsDefaults.ts",
-      "line": 89
+      "line": 91
     },
     {
       "name": "renderingConcurrency",
       "path": "src/core/settingsDefaults.ts",
-      "line": 90
+      "line": 92
     },
     {
       "name": "imageCacheRetentionDays",
       "path": "src/core/settingsDefaults.ts",
-      "line": 91
+      "line": 93
     },
     {
       "name": "allowImageCache",
       "path": "src/core/settingsDefaults.ts",
-      "line": 92
+      "line": 94
     },
     {
       "name": "allowImageCacheInScene",
       "path": "src/core/settingsDefaults.ts",
-      "line": 93
+      "line": 95
     },
     {
       "name": "displayExportedImageIfAvailable",
       "path": "src/core/settingsDefaults.ts",
-      "line": 94
+      "line": 96
     },
     {
       "name": "previewMatchObsidianTheme",
       "path": "src/core/settingsDefaults.ts",
-      "line": 95
+      "line": 97
     },
     {
       "name": "width",
       "path": "src/core/settingsDefaults.ts",
-      "line": 96
+      "line": 98
     },
     {
       "name": "height",
       "path": "src/core/settingsDefaults.ts",
-      "line": 97
+      "line": 99
     },
     {
       "name": "overrideObsidianFontSize",
       "path": "src/core/settingsDefaults.ts",
-      "line": 98
+      "line": 100
     },
     {
       "name": "dynamicStyling",
       "path": "src/core/settingsDefaults.ts",
-      "line": 99
+      "line": 101
     },
     {
       "name": "isLeftHanded",
       "path": "src/core/settingsDefaults.ts",
-      "line": 100
+      "line": 102
     },
     {
       "name": "desktopUIMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 101
+      "line": 103
     },
     {
       "name": "tabletUIMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 102
+      "line": 104
     },
     {
       "name": "phoneUIMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 103
+      "line": 105
     },
     {
       "name": "iframeMatchExcalidrawTheme",
       "path": "src/core/settingsDefaults.ts",
-      "line": 104
+      "line": 106
     },
     {
       "name": "matchTheme",
       "path": "src/core/settingsDefaults.ts",
-      "line": 105
+      "line": 107
     },
     {
       "name": "matchThemeAlways",
       "path": "src/core/settingsDefaults.ts",
-      "line": 106
+      "line": 108
     },
     {
       "name": "matchThemeTrigger",
       "path": "src/core/settingsDefaults.ts",
-      "line": 107
+      "line": 109
     },
     {
       "name": "defaultMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 108
+      "line": 110
     },
     {
       "name": "defaultPenMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 109
+      "line": 111
     },
     {
       "name": "penModeDoubleTapEraser",
       "path": "src/core/settingsDefaults.ts",
-      "line": 110
+      "line": 112
     },
     {
       "name": "penModeSingleFingerPanning",
       "path": "src/core/settingsDefaults.ts",
-      "line": 111
+      "line": 113
     },
     {
       "name": "penModeCrosshairVisible",
       "path": "src/core/settingsDefaults.ts",
-      "line": 112
+      "line": 114
     },
     {
       "name": "renderImageInMarkdownReadingMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 113
+      "line": 115
     },
     {
       "name": "renderImageInHoverPreviewForMDNotes",
       "path": "src/core/settingsDefaults.ts",
-      "line": 114
+      "line": 116
     },
     {
       "name": "renderImageInMarkdownToPDF",
       "path": "src/core/settingsDefaults.ts",
-      "line": 115
+      "line": 117
     },
     {
       "name": "allowPinchZoom",
       "path": "src/core/settingsDefaults.ts",
-      "line": 116
+      "line": 118
     },
     {
       "name": "allowWheelZoom",
       "path": "src/core/settingsDefaults.ts",
-      "line": 117
+      "line": 119
     },
     {
       "name": "zoomToFitOnOpen",
       "path": "src/core/settingsDefaults.ts",
-      "line": 118
+      "line": 120
     },
     {
       "name": "zoomToFitOnResize",
       "path": "src/core/settingsDefaults.ts",
-      "line": 119
+      "line": 121
     },
     {
       "name": "zoomToFitMaxLevel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 120
+      "line": 122
     },
     {
       "name": "zoomStep",
       "path": "src/core/settingsDefaults.ts",
-      "line": 121
+      "line": 123
     },
     {
       "name": "zoomMin",
       "path": "src/core/settingsDefaults.ts",
-      "line": 122
+      "line": 124
     },
     {
       "name": "zoomMax",
       "path": "src/core/settingsDefaults.ts",
-      "line": 123
+      "line": 125
     },
     {
       "name": "openInAdjacentPane",
       "path": "src/core/settingsDefaults.ts",
-      "line": 124
+      "line": 126
     },
     {
       "name": "showSecondOrderLinks",
       "path": "src/core/settingsDefaults.ts",
-      "line": 125
+      "line": 127
     },
     {
       "name": "focusOnFileTab",
       "path": "src/core/settingsDefaults.ts",
-      "line": 126
+      "line": 128
     },
     {
       "name": "openInMainWorkspace",
       "path": "src/core/settingsDefaults.ts",
-      "line": 127
+      "line": 129
     },
     {
       "name": "showLinkBrackets",
       "path": "src/core/settingsDefaults.ts",
-      "line": 128
+      "line": 130
     },
     {
       "name": "syncElementLinkWithText",
       "path": "src/core/settingsDefaults.ts",
-      "line": 129
+      "line": 131
     },
     {
       "name": "linkPrefix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 130
+      "line": 132
     },
     {
       "name": "urlPrefix",
       "path": "src/core/settingsDefaults.ts",
-      "line": 131
+      "line": 133
     },
     {
       "name": "parseTODO",
       "path": "src/core/settingsDefaults.ts",
-      "line": 132
+      "line": 134
     },
     {
       "name": "todo",
       "path": "src/core/settingsDefaults.ts",
-      "line": 133
+      "line": 135
     },
     {
       "name": "done",
       "path": "src/core/settingsDefaults.ts",
-      "line": 134
+      "line": 136
     },
     {
       "name": "hoverPreviewWithoutCTRL",
       "path": "src/core/settingsDefaults.ts",
-      "line": 135
+      "line": 137
     },
     {
       "name": "linkOpacity",
       "path": "src/core/settingsDefaults.ts",
-      "line": 136
+      "line": 138
     },
     {
       "name": "allowCtrlClick",
       "path": "src/core/settingsDefaults.ts",
-      "line": 137
+      "line": 139
     },
     {
       "name": "forceWrap",
       "path": "src/core/settingsDefaults.ts",
-      "line": 138
+      "line": 140
     },
     {
       "name": "pageTransclusionCharLimit",
       "path": "src/core/settingsDefaults.ts",
-      "line": 139
+      "line": 141
     },
     {
       "name": "wordWrappingDefault",
       "path": "src/core/settingsDefaults.ts",
-      "line": 140
+      "line": 142
     },
     {
       "name": "removeTransclusionQuoteSigns",
       "path": "src/core/settingsDefaults.ts",
-      "line": 141
+      "line": 143
     },
     {
       "name": "oEmbedAllowed",
       "path": "src/core/settingsDefaults.ts",
-      "line": 142
+      "line": 144
     },
     {
       "name": "pngExportScale",
       "path": "src/core/settingsDefaults.ts",
-      "line": 143
+      "line": 145
     },
     {
       "name": "exportWithTheme",
       "path": "src/core/settingsDefaults.ts",
-      "line": 144
+      "line": 146
     },
     {
       "name": "exportWithBackground",
       "path": "src/core/settingsDefaults.ts",
-      "line": 145
+      "line": 147
     },
     {
       "name": "exportPaddingSVG",
       "path": "src/core/settingsDefaults.ts",
-      "line": 146
+      "line": 148
     },
     {
       "name": "exportEmbedScene",
       "path": "src/core/settingsDefaults.ts",
-      "line": 147
+      "line": 149
     },
     {
       "name": "keepInSync",
       "path": "src/core/settingsDefaults.ts",
-      "line": 148
+      "line": 150
     },
     {
       "name": "autoexportSVG",
       "path": "src/core/settingsDefaults.ts",
-      "line": 149
+      "line": 151
     },
     {
       "name": "autoexportPNG",
       "path": "src/core/settingsDefaults.ts",
-      "line": 150
+      "line": 152
     },
     {
       "name": "autoExportLightAndDark",
       "path": "src/core/settingsDefaults.ts",
-      "line": 151
+      "line": 153
     },
     {
       "name": "autoexportExcalidraw",
       "path": "src/core/settingsDefaults.ts",
-      "line": 152
+      "line": 154
     },
     {
       "name": "embedType",
       "path": "src/core/settingsDefaults.ts",
-      "line": 153
+      "line": 155
     },
     {
       "name": "embedMarkdownCommentLinks",
       "path": "src/core/settingsDefaults.ts",
-      "line": 154
+      "line": 156
     },
     {
       "name": "embedWikiLink",
       "path": "src/core/settingsDefaults.ts",
-      "line": 155
+      "line": 157
     },
     {
       "name": "embedPlaceholderImage",
       "path": "src/core/settingsDefaults.ts",
-      "line": 159
+      "line": 161
     },
     {
       "name": "syncExcalidraw",
       "path": "src/core/settingsDefaults.ts",
-      "line": 160
+      "line": 162
     },
     {
       "name": "compatibilityMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 161
+      "line": 163
     },
     {
       "name": "experimentalFileType",
       "path": "src/core/settingsDefaults.ts",
-      "line": 162
+      "line": 164
     },
     {
       "name": "experimentalFileTag",
       "path": "src/core/settingsDefaults.ts",
-      "line": 163
+      "line": 165
     },
     {
       "name": "experimentalLivePreview",
       "path": "src/core/settingsDefaults.ts",
-      "line": 164
+      "line": 166
     },
     {
       "name": "fadeOutExcalidrawMarkup",
       "path": "src/core/settingsDefaults.ts",
-      "line": 165
+      "line": 167
     },
     {
       "name": "loadPropertySuggestions",
       "path": "src/core/settingsDefaults.ts",
-      "line": 166
-    },
-    {
-      "name": "experimentalEnableFourthFont",
-      "path": "src/core/settingsDefaults.ts",
-      "line": 167
-    },
-    {
-      "name": "experimantalFourthFont",
-      "path": "src/core/settingsDefaults.ts",
       "line": 168
     },
     {
-      "name": "addDummyTextElement",
+      "name": "legacyVaultFontPath",
       "path": "src/core/settingsDefaults.ts",
       "line": 169
     },
     {
-      "name": "zoteroCompatibility",
+      "name": "additionalFonts",
       "path": "src/core/settingsDefaults.ts",
       "line": 170
     },
     {
-      "name": "fieldSuggester",
+      "name": "userFonts",
       "path": "src/core/settingsDefaults.ts",
       "line": 171
     },
     {
-      "name": "enableOnloadScripts",
+      "name": "addDummyTextElement",
       "path": "src/core/settingsDefaults.ts",
       "line": 172
     },
     {
-      "name": "enableCommandLinks",
+      "name": "zoteroCompatibility",
       "path": "src/core/settingsDefaults.ts",
       "line": 173
     },
     {
-      "name": "drawingOpenCount",
+      "name": "fieldSuggester",
+      "path": "src/core/settingsDefaults.ts",
+      "line": 174
+    },
+    {
+      "name": "enableOnloadScripts",
       "path": "src/core/settingsDefaults.ts",
       "line": 175
     },
     {
-      "name": "library",
+      "name": "enableCommandLinks",
       "path": "src/core/settingsDefaults.ts",
       "line": 176
     },
     {
-      "name": "library2",
+      "name": "drawingOpenCount",
       "path": "src/core/settingsDefaults.ts",
-      "line": 177
+      "line": 178
     },
     {
-      "name": "imageElementNotice",
+      "name": "library",
       "path": "src/core/settingsDefaults.ts",
       "line": 179
     },
     {
-      "name": "mdSVGwidth",
+      "name": "library2",
+      "path": "src/core/settingsDefaults.ts",
+      "line": 180
+    },
+    {
+      "name": "imageElementNotice",
       "path": "src/core/settingsDefaults.ts",
       "line": 182
     },
     {
-      "name": "mdSVGmaxHeight",
-      "path": "src/core/settingsDefaults.ts",
-      "line": 183
-    },
-    {
-      "name": "mdFont",
-      "path": "src/core/settingsDefaults.ts",
-      "line": 184
-    },
-    {
-      "name": "mdFontColor",
+      "name": "mdSVGwidth",
       "path": "src/core/settingsDefaults.ts",
       "line": 185
     },
     {
-      "name": "mdBorderColor",
+      "name": "mdSVGmaxHeight",
       "path": "src/core/settingsDefaults.ts",
       "line": 186
     },
     {
-      "name": "mdCSS",
+      "name": "mdFont",
       "path": "src/core/settingsDefaults.ts",
       "line": 187
     },
     {
-      "name": "markdownImageSettings",
+      "name": "mdFontColor",
       "path": "src/core/settingsDefaults.ts",
       "line": 188
     },
     {
-      "name": "markdownImageDeletionPreference",
+      "name": "mdBorderColor",
       "path": "src/core/settingsDefaults.ts",
       "line": 189
     },
     {
-      "name": "pasteCodeBlockAs",
+      "name": "mdCSS",
       "path": "src/core/settingsDefaults.ts",
       "line": 190
     },
     {
-      "name": "scriptEngineSettings",
+      "name": "markdownImageSettings",
       "path": "src/core/settingsDefaults.ts",
       "line": 191
     },
     {
+      "name": "markdownImageDeletionPreference",
+      "path": "src/core/settingsDefaults.ts",
+      "line": 192
+    },
+    {
+      "name": "pasteCodeBlockAs",
+      "path": "src/core/settingsDefaults.ts",
+      "line": 193
+    },
+    {
+      "name": "scriptEngineSettings",
+      "path": "src/core/settingsDefaults.ts",
+      "line": 194
+    },
+    {
       "name": "autostartScripts",
       "path": "src/core/settingsDefaults.ts",
-      "line": 199
+      "line": 202
     },
     {
       "name": "autostartScriptFailures",
       "path": "src/core/settingsDefaults.ts",
-      "line": 206
+      "line": 209
     },
     {
       "name": "previousRelease",
       "path": "src/core/settingsDefaults.ts",
-      "line": 209
+      "line": 212
     },
     {
       "name": "showReleaseNotes",
       "path": "src/core/settingsDefaults.ts",
-      "line": 210
+      "line": 213
     },
     {
       "name": "useDeclarativeSettings",
       "path": "src/core/settingsDefaults.ts",
-      "line": 211
+      "line": 214
     },
     {
       "name": "excalidrawMasteryPromoCollapsed",
       "path": "src/core/settingsDefaults.ts",
-      "line": 212
+      "line": 215
     },
     {
       "name": "compareManifestToPluginVersion",
       "path": "src/core/settingsDefaults.ts",
-      "line": 213
+      "line": 216
     },
     {
       "name": "showNewVersionNotification",
       "path": "src/core/settingsDefaults.ts",
-      "line": 214
+      "line": 217
     },
     {
       "name": "latexBoilerplate",
       "path": "src/core/settingsDefaults.ts",
-      "line": 216
+      "line": 219
     },
     {
       "name": "latexPreambleLocation",
       "path": "src/core/settingsDefaults.ts",
-      "line": 217
+      "line": 220
     },
     {
       "name": "taskboneEnabled",
       "path": "src/core/settingsDefaults.ts",
-      "line": 218
+      "line": 221
     },
     {
       "name": "taskboneAPIkey",
       "path": "src/core/settingsDefaults.ts",
-      "line": 219
+      "line": 222
     },
     {
       "name": "taskboneAPIKeySource",
       "path": "src/core/settingsDefaults.ts",
-      "line": 220
+      "line": 223
     },
     {
       "name": "taskboneAPIKeySecret",
       "path": "src/core/settingsDefaults.ts",
-      "line": 221
+      "line": 224
     },
     {
       "name": "pinnedScripts",
       "path": "src/core/settingsDefaults.ts",
-      "line": 222
+      "line": 225
     },
     {
       "name": "visualResources",
       "path": "src/core/settingsDefaults.ts",
-      "line": 223
+      "line": 226
     },
     {
       "name": "frameworkFolder",
       "path": "src/core/settingsDefaults.ts",
-      "line": 224
+      "line": 227
     },
     {
       "name": "frameworksOnBlank",
       "path": "src/core/settingsDefaults.ts",
-      "line": 225
+      "line": 228
     },
     {
       "name": "frameworksSnoozedUntil",
       "path": "src/core/settingsDefaults.ts",
-      "line": 226
+      "line": 229
     },
     {
       "name": "frameworkCatalogCheckedAt",
       "path": "src/core/settingsDefaults.ts",
-      "line": 227
+      "line": 230
     },
     {
       "name": "frameworkCatalog",
       "path": "src/core/settingsDefaults.ts",
-      "line": 228
+      "line": 231
     },
     {
       "name": "frameworkInstalls",
       "path": "src/core/settingsDefaults.ts",
-      "line": 229
+      "line": 232
     },
     {
       "name": "sidepanelTabs",
       "path": "src/core/settingsDefaults.ts",
-      "line": 230
+      "line": 233
     },
     {
       "name": "sidepanelOpenInPopout",
       "path": "src/core/settingsDefaults.ts",
-      "line": 231
+      "line": 234
     },
     {
       "name": "customPens",
       "path": "src/core/settingsDefaults.ts",
-      "line": 232
+      "line": 235
     },
     {
       "name": "numberOfCustomPens",
       "path": "src/core/settingsDefaults.ts",
-      "line": 233
+      "line": 236
     },
     {
       "name": "pdfScale",
       "path": "src/core/settingsDefaults.ts",
-      "line": 234
+      "line": 237
     },
     {
       "name": "pdfBorderBox",
       "path": "src/core/settingsDefaults.ts",
-      "line": 235
+      "line": 238
     },
     {
       "name": "pdfFrame",
       "path": "src/core/settingsDefaults.ts",
-      "line": 236
+      "line": 239
     },
     {
       "name": "pdfGapSize",
       "path": "src/core/settingsDefaults.ts",
-      "line": 237
+      "line": 240
     },
     {
       "name": "pdfGroupPages",
       "path": "src/core/settingsDefaults.ts",
-      "line": 238
+      "line": 241
     },
     {
       "name": "pdfLockAfterImport",
       "path": "src/core/settingsDefaults.ts",
-      "line": 239
+      "line": 242
     },
     {
       "name": "pdfNumColumns",
       "path": "src/core/settingsDefaults.ts",
-      "line": 240
+      "line": 243
     },
     {
       "name": "pdfNumRows",
       "path": "src/core/settingsDefaults.ts",
-      "line": 241
+      "line": 244
     },
     {
       "name": "pdfDirection",
       "path": "src/core/settingsDefaults.ts",
-      "line": 242
+      "line": 245
     },
     {
       "name": "pdfImportScale",
       "path": "src/core/settingsDefaults.ts",
-      "line": 243
+      "line": 246
     },
     {
       "name": "gridSettings",
       "path": "src/core/settingsDefaults.ts",
-      "line": 244
+      "line": 247
     },
     {
       "name": "laserSettings",
       "path": "src/core/settingsDefaults.ts",
-      "line": 245
+      "line": 248
     },
     {
       "name": "embeddableMarkdownDefaults",
       "path": "src/core/settingsDefaults.ts",
-      "line": 250
+      "line": 253
     },
     {
       "name": "markdownNodeOneClickEditing",
       "path": "src/core/settingsDefaults.ts",
-      "line": 251
+      "line": 254
     },
     {
       "name": "canvasImmersiveEmbed",
       "path": "src/core/settingsDefaults.ts",
-      "line": 252
+      "line": 255
     },
     {
       "name": "startupScriptPath",
       "path": "src/core/settingsDefaults.ts",
-      "line": 253
+      "line": 256
     },
     {
       "name": "aiEnabled",
       "path": "src/core/settingsDefaults.ts",
-      "line": 254
+      "line": 257
     },
     {
       "name": "aiVerboseLogging",
       "path": "src/core/settingsDefaults.ts",
-      "line": 255
+      "line": 258
     },
     {
       "name": "aiProviderProfiles",
       "path": "src/core/settingsDefaults.ts",
-      "line": 256
+      "line": 259
     },
     {
       "name": "aiTextModelConfigs",
       "path": "src/core/settingsDefaults.ts",
-      "line": 257
+      "line": 260
     },
     {
       "name": "aiImageModelConfigs",
       "path": "src/core/settingsDefaults.ts",
-      "line": 258
+      "line": 261
     },
     {
       "name": "aiDefaultTextModel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 259
+      "line": 262
     },
     {
       "name": "aiDefaultMultimodalModel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 260
+      "line": 263
     },
     {
       "name": "aiDefaultImageGenerationModel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 261
+      "line": 264
     },
     {
       "name": "aiDefaultMaxOutgoingTokens",
       "path": "src/core/settingsDefaults.ts",
-      "line": 262
+      "line": 265
     },
     {
       "name": "aiDefaultMaxResponseTokens",
       "path": "src/core/settingsDefaults.ts",
-      "line": 263
+      "line": 266
     },
     {
       "name": "modifierKeyConfig",
       "path": "src/core/settingsDefaults.ts",
-      "line": 264
+      "line": 267
     },
     {
       "name": "slidingPanesSupport",
       "path": "src/core/settingsDefaults.ts",
-      "line": 268
+      "line": 271
     },
     {
       "name": "areaZoomLimit",
       "path": "src/core/settingsDefaults.ts",
-      "line": 269
+      "line": 272
     },
     {
       "name": "longPressDesktop",
       "path": "src/core/settingsDefaults.ts",
-      "line": 270
+      "line": 273
     },
     {
       "name": "longPressMobile",
       "path": "src/core/settingsDefaults.ts",
-      "line": 271
+      "line": 274
     },
     {
       "name": "doubleClickLinkOpenViewMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 272
+      "line": 275
     },
     {
       "name": "rank",
       "path": "src/core/settingsDefaults.ts",
-      "line": 273
+      "line": 276
     },
     {
       "name": "modifierKeyOverrides",
       "path": "src/core/settingsDefaults.ts",
-      "line": 274
+      "line": 277
     },
     {
       "name": "showSplashscreen",
       "path": "src/core/settingsDefaults.ts",
-      "line": 275
+      "line": 278
     },
     {
       "name": "pdfSettings",
       "path": "src/core/settingsDefaults.ts",
-      "line": 276
+      "line": 279
     },
     {
       "name": "disableContextMenu",
       "path": "src/core/settingsDefaults.ts",
-      "line": 277
+      "line": 280
     }
   ],
   "frontmatter": [
@@ -2464,72 +2469,72 @@
     {
       "name": "onViewUnloadHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4425
+      "line": 4433
     },
     {
       "name": "onViewModeChangeHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4431
+      "line": 4439
     },
     {
       "name": "onLinkHoverHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4443
+      "line": 4451
     },
     {
       "name": "onLinkClickHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4456
+      "line": 4464
     },
     {
       "name": "onDropHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4470
+      "line": 4478
     },
     {
       "name": "onPasteHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4492
+      "line": 4500
     },
     {
       "name": "onImageFilePathHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4530
+      "line": 4538
     },
     {
       "name": "onImageExportPathHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4578
+      "line": 4586
     },
     {
       "name": "onTriggerAutoexportHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4609
+      "line": 4617
     },
     {
       "name": "onSceneChangeHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4624
+      "line": 4632
     },
     {
       "name": "onFileOpenHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4642
+      "line": 4650
     },
     {
       "name": "onFileCreateHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4652
+      "line": 4660
     },
     {
       "name": "onCanvasColorChangeHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4664
+      "line": 4672
     },
     {
       "name": "onUpdateElementLinkForExportHook",
       "path": "src/shared/ExcalidrawAutomate.ts",
-      "line": 4681
+      "line": 4689
     }
   ],
   "testFiles": [
@@ -2675,6 +2680,10 @@
     },
     {
       "path": "scripts/testing/flowchartNavigationShortcut.test.mjs",
+      "mode": "direct-module-or-tooling"
+    },
+    {
+      "path": "scripts/testing/fontManagement.test.mjs",
       "mode": "direct-module-or-tooling"
     },
     {

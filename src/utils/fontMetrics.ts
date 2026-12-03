@@ -1,27 +1,14 @@
 /**
- * Reads only the SFNT metadata required to register a local Excalidraw font.
+ * Shared font table and vertical metrics readers.
  *
  * @packageDocumentation
  */
-
-const SFNT_HEADER_SIZE = 12;
-const TABLE_RECORD_SIZE = 16;
-const TABLE_TAG_SIZE = 4;
-const TABLE_OFFSET_POSITION = 8;
-const TABLE_LENGTH_POSITION = 12;
 
 const HEAD_UNITS_PER_EM_POSITION = 18;
 const HEAD_REQUIRED_LENGTH = HEAD_UNITS_PER_EM_POSITION + 2;
 const HHEA_ASCENDER_POSITION = 4;
 const HHEA_DESCENDER_POSITION = 6;
 const HHEA_REQUIRED_LENGTH = HHEA_DESCENDER_POSITION + 2;
-
-const SUPPORTED_SFNT_SIGNATURES = new Set([
-  0x00010000, // TrueType outlines
-  0x4f54544f, // OTTO: OpenType with CFF/CFF2 outlines
-  0x74727565, // true: legacy Apple TrueType
-  0x74797031, // typ1: legacy OpenType wrapper
-]);
 
 /** Font metrics registered for Excalidraw's local font family. */
 export interface FontMetrics {
@@ -35,69 +22,41 @@ export interface FontMetrics {
   lineHeight: number;
 }
 
-type SfntTable = {
-  offset: number;
-  length: number;
-};
+export function readFontTag(view: DataView, offset: number): string {
+  return String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + offset, 4));
+}
 
-const readTableTag = (view: DataView, offset: number): string => {
-  let tag = "";
-  for (let index = 0; index < TABLE_TAG_SIZE; index++) {
-    tag += String.fromCharCode(view.getUint8(offset + index));
+export function getSfntFormat(view: DataView): "ttf" | "otf" | undefined {
+  if (view.byteLength < 12) return;
+  const signature = view.getUint32(0);
+  if (signature === 0x00010000 || signature === 0x74727565) return "ttf";
+  if (signature === 0x4f54544f || signature === 0x74797031) return "otf";
+}
+
+export function* fontTableRecords(view: DataView, woff = false, maxTables = 65535) {
+  const header = woff ? 44 : 12;
+  const recordSize = woff ? 20 : 16;
+  if (view.byteLength < header) throw Error("Invalid font table directory");
+  const count = view.getUint16(woff ? 12 : 4);
+  if (!count || count > maxTables || header + count * recordSize > view.byteLength) {
+    throw Error("Invalid font table directory");
   }
-  return tag;
-};
-
-const isRangeAvailable = (
-  byteLength: number,
-  offset: number,
-  length: number,
-): boolean =>
-  Number.isSafeInteger(offset) &&
-  Number.isSafeInteger(length) &&
-  offset >= 0 &&
-  length >= 0 &&
-  offset <= byteLength - length;
-
-const findRequiredTables = (
-  view: DataView,
-): { head: SfntTable; hhea: SfntTable } | null => {
-  if (view.byteLength < SFNT_HEADER_SIZE) {
-    return null;
-  }
-  if (!SUPPORTED_SFNT_SIGNATURES.has(view.getUint32(0))) {
-    return null;
-  }
-
-  const tableCount = view.getUint16(4);
-  const directoryLength = tableCount * TABLE_RECORD_SIZE;
-  if (!isRangeAvailable(view.byteLength, SFNT_HEADER_SIZE, directoryLength)) {
-    return null;
-  }
-
-  let head: SfntTable | null = null;
-  let hhea: SfntTable | null = null;
-  for (let index = 0; index < tableCount && (!head || !hhea); index++) {
-    const recordOffset = SFNT_HEADER_SIZE + index * TABLE_RECORD_SIZE;
-    const tag = readTableTag(view, recordOffset);
-    if (tag !== "head" && tag !== "hhea") {
-      continue;
-    }
-    const table = {
-      offset: view.getUint32(recordOffset + TABLE_OFFSET_POSITION),
-      length: view.getUint32(recordOffset + TABLE_LENGTH_POSITION),
+  for (let index = 0; index < count; index++) {
+    const record = header + index * recordSize;
+    const length = view.getUint32(record + (woff ? 8 : 12));
+    yield {
+      tag: readFontTag(view, record),
+      offset: view.getUint32(record + (woff ? 4 : 8)),
+      length,
+      expandedLength: woff ? view.getUint32(record + 12) : length,
     };
-    if (!isRangeAvailable(view.byteLength, table.offset, table.length)) {
-      return null;
-    }
-    if (tag === "head") {
-      head = table;
-    } else {
-      hhea = table;
-    }
   }
-  return head && hhea ? { head, hhea } : null;
-};
+}
+
+export function readFontTable(bytes: ArrayBuffer, offset: number, length: number): DataView {
+  if (offset > bytes.byteLength - length) throw Error("Font table exceeds file bounds");
+  return new DataView(bytes, offset, length);
+}
 
 /**
  * Reads the vertical metrics needed by Excalidraw from a TTF or OTF buffer.
@@ -111,24 +70,34 @@ const findRequiredTables = (
  */
 export function getFontMetrics(fontData: ArrayBuffer): FontMetrics | null {
   const view = new DataView(fontData);
-  const tables = findRequiredTables(view);
+  if (!getSfntFormat(view)) return null;
+  let head: DataView | undefined;
+  let hhea: DataView | undefined;
+  try {
+    for (const {tag, offset, length} of fontTableRecords(view)) {
+      if (tag === "head") head = readFontTable(fontData, offset, length);
+      if (tag === "hhea") hhea = readFontTable(fontData, offset, length);
+      if (head && hhea) break;
+    }
+  } catch {
+    return null;
+  }
+  return readFontMetrics(head, hhea);
+}
+
+/** Reads the same vertical metrics from uncompressed SFNT or WOFF tables. */
+export function readFontMetrics(head?: DataView, hhea?: DataView): FontMetrics | null {
   if (
-    !tables ||
-    tables.head.length < HEAD_REQUIRED_LENGTH ||
-    tables.hhea.length < HHEA_REQUIRED_LENGTH
+    !head || !hhea ||
+    head.byteLength < HEAD_REQUIRED_LENGTH ||
+    hhea.byteLength < HHEA_REQUIRED_LENGTH
   ) {
     return null;
   }
 
-  const unitsPerEm = view.getUint16(
-    tables.head.offset + HEAD_UNITS_PER_EM_POSITION,
-  );
-  const ascender = view.getInt16(
-    tables.hhea.offset + HHEA_ASCENDER_POSITION,
-  );
-  const descender = view.getInt16(
-    tables.hhea.offset + HHEA_DESCENDER_POSITION,
-  );
+  const unitsPerEm = head.getUint16(HEAD_UNITS_PER_EM_POSITION);
+  const ascender = hhea.getInt16(HHEA_ASCENDER_POSITION);
+  const descender = hhea.getInt16(HHEA_DESCENDER_POSITION);
   // A browser can render the glyphs of a font whose hhea metrics collapse.
   // Let the caller use its fallback metrics instead of making canvas text zero-height.
   if (unitsPerEm === 0 || ascender <= descender) {

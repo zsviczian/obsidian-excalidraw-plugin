@@ -196,7 +196,6 @@ export default class ExcalidrawPlugin extends Plugin {
   private autoexportCoordinator: AutoexportCoordinator;
   public stencilLibraryManager: StencilLibraryManager;
   public eaInstances = new WeakArray<ExcalidrawAutomate>();
-  public fourthFontLoaded: boolean = false;
   public excalidrawConfig: ExcalidrawConfig;
   public excalidrawFileModes: { [file: string]: string } = {};
   declare public settings: ExcalidrawSettings;
@@ -719,6 +718,23 @@ export default class ExcalidrawPlugin extends Plugin {
     await this.fontManager.initializeFonts();
   }
 
+  public getFontProviders() {
+    return this.fontManager.getFontProviders();
+  }
+
+  /** Shared lifetime owner for vault font settings and font resolution. */
+  public getFontManager(): FontManager {
+    return this.fontManager;
+  }
+
+  public subscribeToFontAvailability(listener: () => void): () => void {
+    return this.fontManager.subscribeToFontAvailability(listener);
+  }
+
+  public openFontSettings(): void {
+    this.settingsTab.openFontSettings();
+  }
+
   /** Removes plugin-owned runtime fonts from all open documents. */
   public removeFonts(): void {
     this.fontManager.removeFonts();
@@ -1013,7 +1029,7 @@ export default class ExcalidrawPlugin extends Plugin {
     this.stylesManager.destroy();
     this.stylesManager = null;
 
-    this.removeFonts();
+    this.fontManager.destroy();
     this.footerSafeAreaManager.destroy();
 
     this.eaInstances.forEach((ea) => ea?.destroy());
@@ -1085,6 +1101,11 @@ export default class ExcalidrawPlugin extends Plugin {
   async onExternalSettingsChange() {
     const didLoadSettings = await this.settingsManager.loadSettings();
     if (didLoadSettings) {
+      if (this.isReady) {
+        this.fontManager.updateLocalFontMigration();
+        this.fontManager.reconcileManagedLocalFonts();
+        this.fontManager.notifyFontAvailability();
+      }
       this.stencilLibraryManager?.invalidate();
       this.drawingCreationUI?.refresh();
     }

@@ -25,6 +25,7 @@ import {
   type SettingsDataFileState,
 } from "src/core/settings/settingsDataValidation";
 import { t } from "src/lang/helpers";
+import { normalizeUserFontSettings } from "src/core/settings/userFontSettings";
 
 type PersistedExcalidrawSettings = Partial<ExcalidrawSettings> &
   Record<string, unknown>;
@@ -213,6 +214,28 @@ export class PluginSettingsManager {
     this.host.settings.visualResources = { ...this.host.settings.visualResources };
     this.host.settings.frameworkInstalls = { ...this.host.settings.frameworkInstalls };
     if (!Array.isArray(this.host.settings.frameworkCatalog)) this.host.settings.frameworkCatalog = [];
+    this.host.settings.additionalFonts = Array.isArray(this.host.settings.additionalFonts)
+      ? this.host.settings.additionalFonts.map((path) => typeof path === "string" ? path : "")
+      : [];
+    if (this.host.settings.userFonts) {
+      this.host.settings.userFonts = normalizeUserFontSettings(this.host.settings.userFonts);
+    }
+    if (typeof this.host.settings.legacyVaultFontPath !== "string") {
+      this.host.settings.legacyVaultFontPath = null;
+    }
+    const oldFont = decryptedSettings.experimantalFourthFont;
+    if (!Object.hasOwn(decryptedSettings, "legacyVaultFontPath") &&
+        typeof oldFont === "string" && oldFont && oldFont !== "Virgil") {
+      const path = oldFont.includes("/")
+        ? oldFont
+        : this.host.app.metadataCache.getFirstLinkpathDest(oldFont, "")?.path ?? oldFont;
+      this.host.settings.legacyVaultFontPath = path;
+      this.host.settings.additionalFonts = [
+        path,
+        ...this.host.settings.additionalFonts.filter((otherPath) => otherPath !== path),
+      ];
+      didSettingsMigration = true;
+    }
     if (typeof decryptedSettings.libraryStorageMode === "undefined") {
       const legacyLibrary: unknown =
         typeof decryptedSettings.library === "string" &&

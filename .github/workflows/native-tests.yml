@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: zsviczian/excalidraw
-          ref: 07b7e0cd0c53c50fa56db6830774cbab99414a56
+          ref: 5b41f9d84965db309ba684383a2062bc1ffc2fe9
           path: .test-work/checkouts/fork
           persist-credentials: false
       - uses: actions/checkout@v4

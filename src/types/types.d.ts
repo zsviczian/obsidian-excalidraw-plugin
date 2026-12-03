@@ -47,6 +47,8 @@ type ObsidianInternalPluginsManager = {
 
 type ObsidianSettingsManager = {
   open(): void;
+  /** Unpublished Settings window method. Guard before closing. */
+  close?(): void;
   findTabById?(tabId: string): PluginSettingTab | null;
   openTabById(tabId: string): void;
   /**

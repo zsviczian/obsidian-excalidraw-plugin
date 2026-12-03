@@ -5,6 +5,8 @@ import {
 } from "@zsviczian/excalidraw/types/excalidraw/types";
 import { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import { Notice, setIcon } from "obsidian";
+import type { DrawingFontFamily } from "src/types/fontRegistry";
 import { DEVICE, obsidianToExcalidrawMap } from "../../constants/constants";
 import { t } from "../../lang/helpers";
 import { isMarkdownImageElement } from "../../shared/MarkdownImage";
@@ -16,6 +18,16 @@ import { EmbeddableMenu } from "./menu/EmbeddableActionsMenu";
 import { ObsidianMenu } from "./menu/ObsidianMenu";
 import { SelectedElementActionsMenu } from "./menu/SelectedElementActionsMenu";
 import { ToolsPanel } from "./menu/ToolsPanel";
+
+function setFontSettingsIcon(element: HTMLSpanElement | null): void {
+  if (element) {
+    setIcon(element, "settings");
+  }
+}
+
+function stopFontFooterKey(event: ReactKeyboardEvent<HTMLButtonElement>): void {
+  if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+}
 
 /**
  * Purpose:
@@ -56,6 +68,46 @@ export function createExcalidrawRootElement(
 ) {
   const React = view.packages.react;
   const { Excalidraw } = view.packages.excalidrawLib;
+  const [fontProviders, setFontProviders] = React.useState(() => view.plugin.getFontProviders());
+  React.useEffect(() => view.plugin.subscribeToFontAvailability(
+    () => setFontProviders(view.plugin.getFontProviders()),
+  ), [view]);
+  const [savingFont, setSavingFont] = React.useState<string>();
+  const fontPickerFooter = (fallback: DrawingFontFamily | null) => {
+    const manager = view.plugin.getFontManager();
+    const google = typeof fallback === "string" && fallback.startsWith("google:") ? fallback.slice(7) : "";
+    const action = google && (manager.registry.settings.network === "offline"
+      ? React.createElement("div", null, t("FONT_PICKER_ENABLE_DOWNLOADS"))
+      : React.createElement("button", {
+        type: "button",
+        className: "excalidraw-configure-fonts",
+        disabled: savingFont !== undefined,
+        onKeyDown: stopFontFooterKey,
+        onClick: async () => {
+          setSavingFont(google);
+          try {
+            const failed = await manager.applyGoogleFontChanges(new Map([[google, {stored: true}]]));
+            if (failed.length) new Notice(t("FONT_RETRY_OPERATION"));
+          } catch {
+            new Notice(t("FONT_RETRY_OPERATION"));
+          } finally {
+            setSavingFont(undefined);
+          }
+        },
+      }, t(savingFont === google ? "FONT_DOWNLOADING" : "FONT_PICKER_SAVE_OFFLINE").replace("{font}", () => google)));
+    const configure = React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "excalidraw-configure-fonts",
+        onKeyDown: stopFontFooterKey,
+        onClick: () => view.plugin.openFontSettings(),
+      },
+      React.createElement("span", { "aria-hidden": true, ref: setFontSettingsIcon }),
+      t("CONFIGURE_FONTS"),
+    );
+    return React.createElement(React.Fragment, null, action || null, configure);
+  };
 
   const excalidrawWrapperRef = React.useRef<HTMLDivElement>(null);
   const toolsPanelRef = React.useRef<ToolsPanel>(null);
@@ -190,6 +242,12 @@ export function createExcalidrawRootElement(
         Excalidraw,
         {
           ownerDocument: view.ownerDocument,
+          fontProviders,
+          fontFavorites: {
+            fonts: view.plugin.getFontManager().getPickerFavorites(),
+            onChange: (fonts) => void view.plugin.getFontManager().setPickerFavorites(fonts),
+          },
+          fontPickerFooter,
           onPointerDown: (_, pointerDownState) => {
             canvasPointerDown.current = pointerDownState;
           },
