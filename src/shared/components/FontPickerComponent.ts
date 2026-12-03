@@ -1,7 +1,8 @@
-import { App, Menu, ValueComponent, type TFile } from "obsidian";
+import { App, Menu, ValueComponent } from "obsidian";
 import { DEVICE } from "src/constants/constants";
 import type { SelectableFontOption } from "src/types/fontTypes";
 import { removeStyle, setStyle } from "src/utils/styleUtils";
+import { VaultFontPreview } from "./VaultFontPreview";
 
 declare const deliberateCreateElement: (
   document: Document,
@@ -11,15 +12,6 @@ declare const deliberateCreateElement: (
 type BuiltInFontCssProvider = (
   fontFamily: string,
 ) => Promise<string | null>;
-
-type LoadedPreviewFont = {
-  document: Document;
-  face: FontFace;
-  family: string;
-  modified: number;
-};
-
-let fontPickerId = 0;
 
 const quoteFontFamily = (fontFamily: string): string =>
   `"${fontFamily.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
@@ -36,24 +28,23 @@ const quoteFontFamily = (fontFamily: string): string =>
 export class FontPickerComponent extends ValueComponent<string> {
   public readonly buttonEl: HTMLButtonElement;
   private readonly labelEl: HTMLSpanElement;
-  private readonly id = ++fontPickerId;
-  private previewFontId = 0;
   private value = "";
   private onChanged: (value: string) => void = () => {};
   private menu: Menu | null = null;
   private optionObserver: IntersectionObserver | null = null;
-  private readonly loadedPreviewFonts = new Map<string, LoadedPreviewFont>();
+  private readonly vaultPreview: VaultFontPreview;
   private readonly builtInPreviewStyles = new Map<string, HTMLStyleElement>();
   private readonly builtInPreviewLoads = new Map<string, Promise<void>>();
   private readonly handleClick = (): void => this.openMenu();
 
   public constructor(
     containerEl: HTMLElement,
-    private readonly app: App,
+    app: App,
     private readonly getOptions: () => SelectableFontOption[],
     private readonly getBuiltInFontCss?: BuiltInFontCssProvider,
   ) {
     super();
+    this.vaultPreview = new VaultFontPreview(app.vault);
     this.buttonEl = containerEl.createEl("button", {
       cls: "dropdown excalidraw-font-picker",
       attr: {
@@ -106,10 +97,7 @@ export class FontPickerComponent extends ValueComponent<string> {
     this.optionObserver?.disconnect();
     this.optionObserver = null;
     this.buttonEl.removeEventListener("click", this.handleClick);
-    for (const loaded of this.loadedPreviewFonts.values()) {
-      loaded.document.fonts.delete(loaded.face);
-    }
-    this.loadedPreviewFonts.clear();
+    this.vaultPreview.clear();
     for (const styleElement of this.builtInPreviewStyles.values()) {
       styleElement.remove();
     }
@@ -129,7 +117,7 @@ export class FontPickerComponent extends ValueComponent<string> {
     // Deliberately refresh on every open: the vault may have gained, lost, or
     // renamed a font since this settings page or sidepanel was rendered.
     const options = this.getOptions();
-    this.prunePreviewFonts(options);
+    this.vaultPreview.prune(options.flatMap(({fontFile}) => fontFile ? [fontFile] : []));
     this.updateTrigger(options);
 
     const doc = this.buttonEl.ownerDocument;
@@ -243,7 +231,7 @@ export class FontPickerComponent extends ValueComponent<string> {
     element: HTMLElement,
   ): void {
     const family = option.fontFile
-      ? this.ensureLocalPreviewFont(option.fontFile)
+      ? this.vaultPreview.ensure(option.fontFile, this.buttonEl.ownerDocument)
       : option.value;
     if (!family) {
       removeStyle(element, ["fontFamily"]);
@@ -286,65 +274,5 @@ export class FontPickerComponent extends ValueComponent<string> {
     doc.head.appendChild(styleElement);
     this.builtInPreviewStyles.set(fontFamily, styleElement);
     await doc.fonts.load(`20px ${quoteFontFamily(fontFamily)}`);
-  }
-
-  private ensureLocalPreviewFont(file: TFile): string | null {
-    const doc = this.buttonEl.ownerDocument;
-    const existing = this.loadedPreviewFonts.get(file.path);
-    if (
-      existing &&
-      existing.document === doc &&
-      existing.modified === file.stat.mtime
-    ) {
-      return existing.family;
-    }
-    if (existing) {
-      existing.document.fonts.delete(existing.face);
-      this.loadedPreviewFonts.delete(file.path);
-    }
-    const ownerWindow = doc.defaultView;
-    if (!ownerWindow) {
-      return null;
-    }
-    const FontFaceConstructor: typeof FontFace | undefined = Reflect.get(
-      ownerWindow,
-      "FontFace",
-    );
-    if (!FontFaceConstructor) {
-      return null;
-    }
-    const family = `Excalidraw Font Preview ${this.id} ${++this.previewFontId}`;
-    const resourcePath = this.app.vault.getResourcePath(file);
-    const face = new FontFaceConstructor(
-      family,
-      `url(${JSON.stringify(resourcePath)})`,
-    );
-    doc.fonts.add(face);
-    this.loadedPreviewFonts.set(file.path, {
-      document: doc,
-      face,
-      family,
-      modified: file.stat.mtime,
-    });
-    void face.load().catch((): void => {});
-    return family;
-  }
-
-  private prunePreviewFonts(options: SelectableFontOption[]): void {
-    const currentFiles = new Map(
-      options
-        .filter(
-          (option): option is SelectableFontOption & { fontFile: TFile } =>
-            option.fontFile !== undefined,
-        )
-        .map((option) => [option.fontFile.path, option.fontFile.stat.mtime]),
-    );
-    for (const [path, loaded] of this.loadedPreviewFonts) {
-      if (currentFiles.get(path) === loaded.modified) {
-        continue;
-      }
-      loaded.document.fonts.delete(loaded.face);
-      this.loadedPreviewFonts.delete(path);
-    }
   }
 }

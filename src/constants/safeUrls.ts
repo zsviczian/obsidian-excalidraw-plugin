@@ -19,6 +19,14 @@ const PLUGIN_REPOSITORY_RAW_BASE_URL =
 const PLUGIN_REPOSITORY_BLOB_BASE_URL =
   "https://github.com/zsviczian/obsidian-excalidraw-plugin/blob/master";
 
+/** Network endpoints used only under the vault's opt-in font policy. */
+export const FONT_URLS = {
+  googleCatalog: "https://fonts.google.com/metadata/fonts",
+  googleCss: "https://fonts.googleapis.com/css2",
+  googleBinaries: "https://fonts.gstatic.com",
+  xiaolai: "https://raw.githubusercontent.com/zsviczian/excalidraw/9496e061313d8652af9cc16596b099495e705788/packages/excalidraw/fonts/Xiaolai/",
+} as const;
+
 /** Encodes a repository-relative path while leaving the destination visible in source. */
 const encodeRepositoryPath = (value: string): string =>
   value

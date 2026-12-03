@@ -1,16 +1,8 @@
-import type ExcalidrawPlugin from "src/core/main";
 import type {
   ExcalidrawFontFaceDescriptor,
   Fonts,
 } from "@zsviczian/excalidraw/types/excalidraw/fonts/Fonts";
 import { PromisePool, promiseTry } from "./utils";
-import { blobToBase64 } from "./fileUtils";
-
-/** A locally loaded CJK subset with the descriptors required for font matching. */
-export interface CJKFontFaceData {
-  dataURL: string;
-  descriptors?: FontFaceDescriptors;
-}
 
 type CJKRange = [number, number];
 
@@ -70,82 +62,50 @@ export function matchesCJKRange(
   });
 }
 
+export function getXiaolaiSubsets(fonts: typeof Fonts) {
+  const xiaolai = [...fonts.registered.values()].find(
+    ({ fontFaces }) => fontFaces[0]?.family === "Xiaolai" || fontFaces[0]?.fontFace.family === "Xiaolai",
+  );
+  return (xiaolai?.fontFaces ?? []).flatMap((face) => {
+    const source = face.urls[0];
+    if (!source || typeof source === "string") return [];
+    return [{
+      uri: decodeURIComponent(source.pathname.slice(source.pathname.lastIndexOf("/") + 1)),
+      descriptors: { unicodeRange: face.descriptors?.unicodeRange ?? face.fontFace.unicodeRange },
+      face,
+    }];
+  });
+}
+
 /**
- * Loads the locally configured CJK font subsets selected by plugin settings.
- *
- * Reads subset metadata from the already loaded component, preserving its order
- * while keeping configured range selection and vault file access in the plugin.
- *
- * @param plugin - Plugin instance used to resolve settings and read font files.
- * @param fonts - The package manager's shared, published component font registry.
- * @returns Loaded subsets with their original descriptors, `undefined` when no
- * CJK range is enabled, or `false` when no matching local font could be loaded.
+ * Preloads the chosen local ranges through the same faces used by the editor.
+ * Returns undefined when no language was selected.
  */
-export async function getCJKFontFaceData(
-  plugin: ExcalidrawPlugin,
+export async function preloadXiaolaiSubsets(
   fonts: typeof Fonts,
-): Promise<CJKFontFaceData[] | undefined | false> {
-  const rangesToLoad = plugin.getCJKFontSettings();
+  rangesToLoad: { c: boolean; j: boolean; k: boolean },
+  documents: readonly Document[],
+  readLocal: (filename: string) => Promise<ArrayBuffer | undefined>,
+): Promise<boolean | undefined> {
   if (!(rangesToLoad.c || rangesToLoad.j || rangesToLoad.k)) {
     return;
   }
 
-  // The shared component registry owns the subset filenames and ranges. Read
-  // URL properties directly so fonts created in another realm need no instanceof.
-  const xiaolai = [...fonts.registered.values()].find(
-    ({ fontFaces }) => fontFaces[0]?.fontFace.family === "Xiaolai",
-  );
-  const fontFaces: ExcalidrawFontFaceDescriptor[] = (xiaolai?.fontFaces ?? [])
-    .flatMap(({ urls, fontFace }) => {
-      const source = urls[0];
-      // Vault loading accepts filenames; data/local fonts have no subset file.
-      if (!source || typeof source === "string") return [];
-      return [
-        {
-          uri: decodeURIComponent(
-            source.pathname.slice(source.pathname.lastIndexOf("/") + 1),
-          ),
-          descriptors: { unicodeRange: fontFace.unicodeRange },
-        },
-      ];
-    })
-    .filter((face) => matchesCJKRange(face, rangesToLoad));
-
-  const loadedFaces: Array<{
-    buffer: ArrayBuffer;
-    descriptors?: FontFaceDescriptors;
-  }> = [];
-
-  // Generator to load fonts
-  function* symbolIterator(): Generator<Promise<void>> {
-    for (const fontFace of fontFaces) {
+  let loaded = false;
+  function* loads(): Generator<Promise<void>> {
+    for (const subset of getXiaolaiSubsets(fonts)) {
+      if (!matchesCJKRange(subset, rangesToLoad)) continue;
       yield promiseTry(async () => {
-        const ab = await plugin.loadFontFromFile(fontFace.uri);
-        if (ab) {
-          loadedFaces.push({
-            buffer: ab,
-            descriptors: fontFace.descriptors,
-          });
-        }
+        const installed = await Promise.all(documents.map((ownerDocument) =>
+          subset.face.loadManagedFace(null, ownerDocument.fonts, {
+            ownerDocument, readLocal: () => readLocal(subset.uri),
+          }),
+        ));
+        loaded ||= installed.some(Boolean);
       });
     }
   }
 
-  const concurrency = 5;
-  const iterator = symbolIterator();
-  await new PromisePool(iterator, concurrency).all();
-
-  // Create an array to hold the Data URLs
-  const result: CJKFontFaceData[] = [];
-
-  for (const { buffer, descriptors } of loadedFaces) {
-    const blob = new Blob([buffer], { type: "font/woff2" });
-    const dataUrl = await blobToBase64(blob);
-    result.push({
-      dataURL: `data:font/woff2;base64,${dataUrl}`,
-      descriptors,
-    });
-  }
-
-  return result.length > 0 ? result : false;
+  await new PromisePool(loads(), 5).all();
+  return loaded;
 }

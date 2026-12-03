@@ -64,6 +64,7 @@ export interface ExportSettings {
   isMask: boolean;
   frameRendering?: FrameRenderingOptions; //optional, overrides relevant appState settings for rendering the frame
   skipInliningFonts?: boolean;
+  inlineRestrictedFonts?: boolean;
   /** Preview-only opt-in; ordinary scene exports must ignore the document thumbnail. */
   drawingThumbnail?: boolean;
   exportingFrame?: NonDeleted<ExcalidrawFrameElement>;

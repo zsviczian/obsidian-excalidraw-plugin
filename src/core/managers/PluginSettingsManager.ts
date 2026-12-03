@@ -25,6 +25,7 @@ import {
   type SettingsDataFileState,
 } from "src/core/settings/settingsDataValidation";
 import { t } from "src/lang/helpers";
+import { normalizeUserFontSettings } from "src/core/settings/userFontSettings";
 
 type PersistedExcalidrawSettings = Partial<ExcalidrawSettings> &
   Record<string, unknown>;
@@ -216,6 +217,9 @@ export class PluginSettingsManager {
     this.host.settings.additionalFonts = Array.isArray(this.host.settings.additionalFonts)
       ? this.host.settings.additionalFonts.map((path) => typeof path === "string" ? path : "")
       : [];
+    if (this.host.settings.userFonts) {
+      this.host.settings.userFonts = normalizeUserFontSettings(this.host.settings.userFonts);
+    }
     if (typeof this.host.settings.legacyVaultFontPath !== "string") {
       this.host.settings.legacyVaultFontPath = null;
     }

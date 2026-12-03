@@ -168,6 +168,33 @@ test("the old font migrates into slot one even while its vault file is missing",
   assert.equal(host.settings.legacyVaultFontPath, path);
 });
 
+test("unknown font preferences survive a synced load and a local settings save", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  assert.equal(await manager.loadSettings(), true);
+  const future = { enabled: false, size: 0, order: ["family"], selection: null };
+  state.disk.userFonts = {
+    folder: "../invalid",
+    network: "manual",
+    setupComplete: true,
+    registry: [],
+    offered: ["google:Fixture Sans", "invalid"],
+    favorites: [],
+    migrationVersion: 1,
+    future,
+  };
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.userFonts.future, future);
+  assert.equal(host.settings.userFonts.folder, "");
+  assert.deepEqual(host.settings.userFonts.offered, ["google:Fixture Sans"]);
+
+  host.settings.userFonts.folder = "Assets/Fonts";
+  await manager.saveSettings();
+  assert.deepEqual(state.disk.userFonts.future, future);
+  assert.equal(state.disk.userFonts.folder, "Assets/Fonts");
+  assert.equal(state.disk.userFonts.network, "manual");
+  assert.deepEqual(state.recoveryWrites.at(-1).userFonts.future, future);
+});
+
 test("a recovery read completing after teardown cannot resume startup or open a prompt", async (t) => {
   for (const missing of [false, true]) {
     const started = deferred(), release = deferred();

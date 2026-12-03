@@ -771,6 +771,7 @@ export async function createSVG(
       withTheme,
       isMask: exportSettings?.isMask ?? false,
       exportingFrame: template?.thumbnailFrame,
+      inlineRestrictedFonts: exportSettings?.inlineRestrictedFonts,
       ...(drawing ? { skipInliningFonts: exportSettings?.skipInliningFonts } : {}),
       ...(filenameParts?.hasClippedFrameref
         ? {

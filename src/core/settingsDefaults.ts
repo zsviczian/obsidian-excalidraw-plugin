@@ -1,3 +1,5 @@
+import { DEFAULT_USER_FONTS } from "src/core/settings/userFontSettings";
+import type { UserFontSettings } from "src/types/fontRegistry";
 /**
  * Plugin settings data model: the persisted-settings interface and its
  * default values, decoupled from `src/core/settings.ts`'s
@@ -166,6 +168,7 @@ export interface ExcalidrawSettings {
   loadPropertySuggestions: boolean;
   legacyVaultFontPath: string | null;
   additionalFonts: string[];
+  userFonts: UserFontSettings;
   addDummyTextElement: boolean;
   zoteroCompatibility: boolean;
   fieldSuggester: boolean;
@@ -517,6 +520,7 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   loadPropertySuggestions: false,
   legacyVaultFontPath: null,
   additionalFonts: [],
+  userFonts: DEFAULT_USER_FONTS,
   addDummyTextElement: false,
   zoteroCompatibility: false,
   fieldSuggester: true,

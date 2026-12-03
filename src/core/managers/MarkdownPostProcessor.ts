@@ -306,7 +306,7 @@ const _getSVGIMG = async ({
   exportSettings.skipInliningFonts = false;
   const cacheKey = {
     ...filenameParts,
-    cacheId: "frame-thumbnail-v2",
+    cacheId: "markdown-svg-fonts-v1",
     isDark: theme === "dark",
     previewImageType: PreviewImageType.SVGIMG,
     scale: 1,
@@ -328,9 +328,13 @@ const _getSVGIMG = async ({
   if (!(filenameParts.hasBlockref || filenameParts.hasSectionref)) {
     const quickSVG = await getQuickImagePreview(plugin, file.path, "svg");
     if (quickSVG) {
-      const svg = convertSVGStringToElement(quickSVG);
-      if (svg) {
-        return addSVGToImgSrc(img, svg, cacheReady, cacheKey);
+      // The autoexport is an external SVG. Use the drawing when it omits
+      // fonts that this local preview can include.
+      const source = await getTemplate(plugin, file.path, false, loader, 0);
+      if (source && !source.elements.some((element) => element.type === "text" &&
+        !plugin.getFontManager().canInlineFont(element.fontFamily))) {
+        const svg = convertSVGStringToElement(quickSVG);
+        if (svg) return addSVGToImgSrc(img, svg, cacheReady, cacheKey);
       }
     }
   }
@@ -402,7 +406,7 @@ const _getSVGNative = async ({
   exportSettings.skipInliningFonts = false;
   const cacheKey = {
     ...filenameParts,
-    cacheId: "frame-thumbnail-v2",
+    cacheId: "markdown-svg-fonts-v1",
     isDark: theme === "dark",
     previewImageType: PreviewImageType.SVG,
     scale: 1,
@@ -525,6 +529,7 @@ const getIMG = async (
   );
 
   const { settings: exportSettings, theme } = getDrawingEmbedAppearance(plugin, file);
+  exportSettings.inlineRestrictedFonts = true;
   const loader = new EmbeddedFilesLoader(
     plugin,
     theme ? theme === "dark" : undefined,

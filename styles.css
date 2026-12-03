@@ -3450,16 +3450,317 @@ button.excalidraw-font-picker {
 .is-mobile .excalidraw-resource-divider {
   flex-basis: 28px;
 }
-.excalidraw .FontPicker__tip .excalidraw-configure-fonts {
+.excalidraw .FontPicker__footer .excalidraw-configure-fonts {
+  appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  margin-block-start: 0.375rem;
-  padding: 0.25rem 0.375rem;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  max-width: 100%;
+  height: auto;
+  min-height: 1.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
   font: inherit;
+  text-align: start;
+  white-space: normal;
+}
+
+.excalidraw .FontPicker__footer {
+  margin-block-start: 0.25rem;
+  padding-inline: 0.5rem;
+  color: var(--color-gray-60);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.excalidraw .FontPicker__footer .excalidraw-configure-fonts:hover,
+.excalidraw .FontPicker__footer .excalidraw-configure-fonts:focus-visible {
+  background: var(--button-hover-bg);
+  color: var(--text-primary-color);
 }
 
 .excalidraw-configure-fonts .svg-icon {
   width: 0.875rem;
   height: 0.875rem;
+}
+
+.excalidraw-font-settings,
+.excalidraw-font-chooser .modal-content {
+  min-width: 0;
+  width: 100%;
+}
+
+.excalidraw-font-settings .setting-item,
+.excalidraw-font-chooser .setting-item {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.excalidraw-font-settings .setting-item-info,
+.excalidraw-font-chooser .setting-item-info {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.excalidraw-font-settings .setting-item-name,
+.excalidraw-font-settings .setting-item-description,
+.excalidraw-font-choice small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.excalidraw-font-settings .setting-item-control,
+.excalidraw-font-chooser .setting-item-control {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.excalidraw-font-settings .setting-item-control :is(input, select, button),
+.excalidraw-font-chooser .setting-item-control :is(input, select, button),
+.excalidraw-font-settings .search-input-container,
+.excalidraw-font-chooser .search-input-container {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.excalidraw-font-settings .setting-item-control button,
+.excalidraw-font-chooser .setting-item-control button {
+  height: auto;
+  min-height: var(--input-height);
+  white-space: normal;
+}
+
+.excalidraw-font-settings h3 {
+  margin-block: 1rem 0.5rem;
+}
+
+.excalidraw-font-setup-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.excalidraw-font-setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.excalidraw-font-setup-steps li[aria-current="step"] {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.excalidraw-font-setup-step-number {
+  display: grid;
+  flex: 0 0 1.25rem;
+  place-items: center;
+  height: 1.25rem;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 50%;
+}
+
+.excalidraw-font-setup-steps li[aria-current="step"] .excalidraw-font-setup-step-number {
+  border-color: var(--interactive-accent);
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.excalidraw-font-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+
+.excalidraw-font-setup-actions button {
+  flex: 1 1 5.5rem;
+  max-width: 12rem;
+  height: auto;
+  min-height: var(--input-height);
+  margin: 0;
+  white-space: normal;
+}
+
+.excalidraw-font-types {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.excalidraw-font-types dt {
+  font-weight: var(--font-semibold);
+}
+
+.excalidraw-font-types dd {
+  margin: 0 0 0.5rem;
+  color: var(--text-muted);
+}
+
+.excalidraw-font-details {
+  margin-block: 0.625rem;
+}
+
+.excalidraw-font-details summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.excalidraw-font-choices {
+  max-height: min(45vh, 24rem);
+  overflow: auto;
+}
+
+.excalidraw-font-chooser .modal-content.excalidraw-font-management {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.excalidraw-font-management > :not(.excalidraw-font-management-fields) {
+  flex-shrink: 0;
+}
+
+.excalidraw-font-management-fields {
+  display: flex;
+  flex-direction: column;
+  min-height: 3rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.excalidraw-font-management-footer {
+  background-color: var(--modal-background);
+  position: sticky;
+  bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.excalidraw-font-management-footer .setting-item {
+  padding-bottom: 0;
+}
+
+.excalidraw-font-management-footer [role="status"] {
+  max-height: 6rem;
+  overflow: auto;
+}
+
+.excalidraw-font-management-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  padding: 0.25rem;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.excalidraw-font-management-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.excalidraw-vault-font-manager .excalidraw-font-management-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(11rem, 45%) 1.75rem;
+  gap: 0 0.5rem;
+}
+
+.excalidraw-vault-font-manager .excalidraw-font-management-name {
+  grid-area: 1 / 1;
+}
+
+.excalidraw-vault-font-picker-choice {
+  grid-area: 1 / 2;
+}
+
+.excalidraw-vault-font-move-choice {
+  grid-area: 2 / 2;
+}
+
+.excalidraw-vault-font-manager .excalidraw-font-management-row > .extra-setting-button {
+  grid-area: 1 / 3;
+  justify-self: center;
+}
+
+.excalidraw-custom-font-badge {
+  display: inline-block;
+  margin-inline-start: 0.5rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-normal);
+}
+
+.excalidraw-font-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.25rem;
+  cursor: pointer;
+}
+
+.excalidraw-font-choice input {
+  flex: 0 0 auto;
+}
+
+.excalidraw-font-choice small {
+  display: block;
+}
+
+.excalidraw-font-policies,
+.excalidraw-font-setup-downloads {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.excalidraw-font-setup-downloads {
+  margin-block-start: 1rem;
+}
+
+.excalidraw-font-policies legend,
+.excalidraw-font-setup-downloads legend {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.excalidraw-font-policies .excalidraw-font-choice {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .mod-settings.mod-sidebar-layout .excalidraw-fonts-layout > .vertical-tab-header {
+    display: none;
+  }
+
+  .mod-settings .excalidraw-fonts-layout .setting-page-content {
+    padding-inline: 0.75rem;
+  }
+
+  .mod-settings .excalidraw-fonts-setting {
+    padding-inline: 0;
+  }
 }

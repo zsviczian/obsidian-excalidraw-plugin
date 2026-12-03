@@ -28,17 +28,14 @@ const harness = sourceHarness({
     PromisePool,
     promiseTry: (callback) => Promise.resolve().then(callback),
   },
-  "./fileUtils": {
-    blobToBase64: async (blob) =>
-      Buffer.from(await blob.arrayBuffer()).toString("base64"),
-  },
 });
-const { getCJKFontFaceData, matchesCJKRange } = await harness.importModule(
+const { preloadXiaolaiSubsets, matchesCJKRange } = await harness.importModule(
   "src/utils/CJKLoader.ts",
 );
 test.after(() => harness.close());
 
-function registry(subsets = faces) {
+const doc = {fonts: new Set()};
+function registry(subsets = faces, install = async (_uri, _descriptor, bytes) => Boolean(bytes)) {
   return {
     registered: new Map([
       [1, { fontFaces: [{ fontFace: { family: "Virgil" }, urls: [] }] }],
@@ -55,6 +52,12 @@ function registry(subsets = faces) {
               family: "Xiaolai",
               unicodeRange: descriptors.unicodeRange,
             },
+            loadManagedFace: async (characters, fontSet, {ownerDocument, readLocal}) => {
+              assert.equal(characters, null);
+              assert.equal(ownerDocument, doc);
+              assert.equal(fontSet, doc.fonts);
+              return install(uri, descriptors, await readLocal());
+            },
           })),
         },
       ],
@@ -63,33 +66,14 @@ function registry(subsets = faces) {
 }
 for (const { ranges, indices } of selections) {
   test(`shared CJK registry preserves former selection and bytes for ${JSON.stringify(ranges)}`, async () => {
-    const reads = [],
-      settings = { ...ranges };
-    const plugin = {
-      getCJKFontSettings: () => settings,
-      loadFontFromFile: async (name) => {
-        reads.push(name);
-        return new TextEncoder().encode(name).buffer;
-      },
-    };
-    const result = await getCJKFontFaceData(plugin, registry());
     const expected = indices.map((i) => faces[i]);
-    assert.deepEqual(
-      reads,
-      expected.map((face) => face.uri),
-    );
-    if (!expected.length) {
-      assert.equal(result, false);
-      return;
-    }
-    assert.equal(result.length, expected.length);
-    for (let i = 0; i < result.length; i++) {
-      assert.equal(
-        Buffer.from(result[i].dataURL.split(",")[1], "base64").toString(),
-        expected[i].uri,
-      );
-      assert.deepEqual(result[i].descriptors, expected[i].descriptors);
-    }
+    const installed = [];
+    const result = await preloadXiaolaiSubsets(registry(faces, async (uri, descriptors, bytes) => {
+      installed.push({uri: Buffer.from(bytes).toString(), descriptors});
+      return true;
+    }), ranges, [doc], async (name) => new TextEncoder().encode(name).buffer);
+    assert.deepEqual(installed, expected);
+    assert.equal(result, Object.values(ranges).some(Boolean) ? Boolean(expected.length) : undefined);
   });
 }
 test("disabled CJK loading leaves the component registry uninitialized", async () => {
@@ -99,23 +83,18 @@ test("disabled CJK loading leaves the component registry uninitialized", async (
     },
   };
   assert.equal(
-    await getCJKFontFaceData(
-      { getCJKFontSettings: () => ({ c: false, j: false, k: false }) },
-      fonts,
-    ),
+    await preloadXiaolaiSubsets(fonts, {c: false, j: false, k: false}, [doc], async () => undefined),
     undefined,
   );
 });
 test("missing registry and missing local files retain the failure signal", async () => {
-  const plugin = {
-    getCJKFontSettings: () => ({ c: true, j: true, k: true }),
-    loadFontFromFile: async () => undefined,
-  };
+  const enabled = {c: true, j: true, k: true};
+  const missing = async () => undefined;
   assert.equal(
-    await getCJKFontFaceData(plugin, { registered: new Map() }),
+    await preloadXiaolaiSubsets({registered: new Map()}, enabled, [doc], missing),
     false,
   );
-  assert.equal(await getCJKFontFaceData(plugin, registry()), false);
+  assert.equal(await preloadXiaolaiSubsets(registry(), enabled, [doc], missing), false);
 });
 test("range filtering accepts FontFace-normalized uppercase ranges and structural URLs", async () => {
   assert.equal(
@@ -126,13 +105,6 @@ test("range filtering accepts FontFace-normalized uppercase ranges and structura
     true,
   );
   const bytes = new Uint8Array([0, 1, 255]);
-  const plugin = {
-    getCJKFontSettings: () => ({ c: true, j: false, k: false }),
-    loadFontFromFile: async (name) => {
-      assert.equal(name, "local subset.woff2");
-      return bytes.buffer;
-    },
-  };
   const fonts = {
     registered: new Map([
       [
@@ -142,15 +114,19 @@ test("range filtering accepts FontFace-normalized uppercase ranges and structura
             {
               urls: [{ pathname: "/assets/local%20subset.woff2" }],
               fontFace: { family: "Xiaolai", unicodeRange: "U+4E00-9FFF" },
+              loadManagedFace: async (_characters, _fontSet, {readLocal}) => {
+                assert.equal(await readLocal(), bytes.buffer);
+                return true;
+              },
             },
           ],
         },
       ],
     ]),
   };
-  const result = await getCJKFontFaceData(plugin, fonts);
-  assert.deepEqual(
-    [...Buffer.from(result[0].dataURL.split(",")[1], "base64")],
-    [...bytes],
-  );
+  const result = await preloadXiaolaiSubsets(fonts, {c: true, j: false, k: false}, [doc], async (name) => {
+    assert.equal(name, "local subset.woff2");
+    return bytes.buffer;
+  });
+  assert.equal(result, true);
 });

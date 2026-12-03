@@ -722,6 +722,11 @@ export default class ExcalidrawPlugin extends Plugin {
     return this.fontManager.getFontProviders();
   }
 
+  /** Shared lifetime owner for vault font settings and font resolution. */
+  public getFontManager(): FontManager {
+    return this.fontManager;
+  }
+
   public subscribeToFontAvailability(listener: () => void): () => void {
     return this.fontManager.subscribeToFontAvailability(listener);
   }
@@ -1024,7 +1029,7 @@ export default class ExcalidrawPlugin extends Plugin {
     this.stylesManager.destroy();
     this.stylesManager = null;
 
-    this.removeFonts();
+    this.fontManager.destroy();
     this.footerSafeAreaManager.destroy();
 
     this.eaInstances.forEach((ea) => ea?.destroy());
@@ -1098,6 +1103,7 @@ export default class ExcalidrawPlugin extends Plugin {
     if (didLoadSettings) {
       if (this.isReady) {
         this.fontManager.updateLocalFontMigration();
+        this.fontManager.reconcileManagedLocalFonts();
         this.fontManager.notifyFontAvailability();
       }
       this.stencilLibraryManager?.invalidate();

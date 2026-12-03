@@ -80,6 +80,8 @@ type EmbeddedLink =
 export declare namespace ExcalidrawLib {
   const exportScene: typeof import("@zsviczian/excalidraw").exportScene;
   const registerFontResolvers: typeof import("@zsviczian/excalidraw").registerFontResolvers;
+  const loadWoff2Codec: typeof import("@zsviczian/excalidraw").loadWoff2Codec;
+  const loadGoogleFontCatalog: typeof import("@zsviczian/excalidraw").loadGoogleFontCatalog;
   const registerObsidianLocalFontMigration: typeof import("@zsviczian/excalidraw").registerObsidianLocalFontMigration;
   const migrateObsidianLocalFontFamily: typeof import("@zsviczian/excalidraw").migrateObsidianLocalFontFamily;
   const restoreAppState: typeof import("@zsviczian/excalidraw").restoreAppState;
@@ -155,6 +157,7 @@ export declare namespace ExcalidrawLib {
       exportingFrame: ExcalidrawFrameElement | null | undefined;
       renderEmbeddables?: boolean;
       skipInliningFonts?: boolean;
+      inlineRestrictedFonts?: boolean;
     },
   ): Promise<SVGSVGElement>;
 

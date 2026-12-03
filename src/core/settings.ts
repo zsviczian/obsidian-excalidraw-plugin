@@ -113,6 +113,7 @@ import {
   navigateToSettingsPage,
 } from "src/core/settings/settingsNavigation";
 import { ExcalidrawSidepanelView } from "src/view/sidepanel/Sidepanel";
+import { renderUnifiedFontSettings } from "src/core/settings/UnifiedFontSettings";
 
 declare const mainDocument: Document;
 
@@ -146,6 +147,7 @@ interface SettingsRenderState {
 }
 
 export class ExcalidrawSettingTab extends PluginSettingTab {
+  private disposeLegacyFontSettings?: () => void;
   plugin: ExcalidrawPlugin;
   private requestEmbedUpdate: boolean = false;
   private requestReloadDrawings: boolean = false;
@@ -207,6 +209,8 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
   }
 
   private destroyFontPickers(): void {
+    this.disposeLegacyFontSettings?.();
+    this.disposeLegacyFontSettings = undefined;
     for (const picker of this.fontPickers) {
       picker.destroy();
     }
@@ -1144,17 +1148,9 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
     const fontsPage: SettingsPageModel = {
       name: t("FONTS_HEAD"),
       legacyId: FONT_SETTINGS_SECTION_ID,
-      description: t("FONTS_DESC"),
+      description: "",
       buildDefinitions: () => this.getLocalFontDefinitions(),
       renderLegacy: (container) => this.renderLocalFontSettings(container),
-      children: [
-        {
-          name: t("OFFLINE_CJK_NAME"),
-          description: t("OFFLINE_CJK_GROUP_DESC"),
-          buildDefinitions: () => this.getOfflineCjkDefinitions(),
-          renderLegacy: (container) => this.renderOfflineCjkSettings(container),
-        },
-      ],
     };
 
     const experimentalPage: SettingsPageModel = {
@@ -1251,11 +1247,9 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
       name: page.name,
       desc: page.description,
       visible: page.visible,
-      items: this.createDeclarativePageItems(
-        pagePath,
-        page.description,
-        items,
-      ),
+      items: page.legacyId === FONT_SETTINGS_SECTION_ID
+        ? items
+        : this.createDeclarativePageItems(pagePath, page.description, items),
     };
   }
 
@@ -1274,10 +1268,9 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
     if (headingLevel !== 1) {
       parent.createEl("hr", { cls: "excalidraw-setting-hr" });
     }
-    parent.createDiv({
-      text: page.description,
-      cls: "setting-item-description",
-    });
+    if (page.description) {
+      parent.createDiv({text: page.description, cls: "setting-item-description"});
+    }
     const details = parent.createEl("details");
     if (page.legacyId) {
       details.setAttribute("id", page.legacyId);
@@ -4780,85 +4773,28 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
     this.buildSetting(container, specs[1]);
   }
 
-  private renderAdditionalFontSlots(container: HTMLElement): () => void {
-    const cleanups: (() => void)[] = [];
-    let renderedSlots = 0;
-    const addSlot = (index: number): void => {
-      renderedSlots++;
-      const name = t("ADDITIONAL_FONT_SLOT").replace("{number}", String(index + 1));
-      const setting = new Setting(container).setName(name);
-      const getOptions = () => {
-        const path = this.plugin.settings.additionalFonts[index];
-        const options = getSelectableFontOptions(this.app, this.plugin.settings.fontAssetsPath, []);
-        if (path && !options.some((option) => option.value === path)) {
-          options.unshift({
-            value: path,
-            label: this.app.vault.getFileByPath(path)?.basename ??
-              t("ADDITIONAL_FONT_MISSING").replace("{path}", path),
-          });
-        }
-        return [{ value: "", label: t("ADDITIONAL_FONT_EMPTY") }, ...options];
-      };
-      cleanups.push(this.trackFontPicker(
-        new FontPickerComponent(setting.controlEl, this.app, getOptions)
-          .setAriaLabel(name)
-          .setValue(this.plugin.settings.additionalFonts[index] ?? "")
-          .onChange((path) => {
-            const paths = this.plugin.settings.additionalFonts.slice();
-            paths[index] = path;
-            while (paths.length && !paths.at(-1)) {
-              paths.pop();
-            }
-            this.plugin.settings.additionalFonts = paths;
-            this.applySettingsUpdate(true);
-            if (path && index === renderedSlots - 1) {
-              addSlot(renderedSlots);
-            }
-          }),
-      ));
-    };
-    for (let index = 0; index <= this.plugin.settings.additionalFonts.length; index++) {
-      addSlot(index);
-    }
-    return () => cleanups.forEach((cleanup) => cleanup());
-  }
-
   private getLocalFontDefinitions(): SettingDefinitionItem<SettingBindingKey>[] {
     return [
-      this.createYouTubeDefinition(t("CUSTOM_FONT_HEAD"), "eKFmrSQhFA4"),
       this.createRenderedDefinition({
         name: t("ADDITIONAL_FONTS_NAME"),
-        desc: t("ADDITIONAL_FONTS_DESC"),
-        aliases: ["font slots", "vault fonts", "custom fonts", "fourth font"],
+        aliases: ["font slots", "vault fonts", "custom fonts", "fourth font", "CJK fonts folder", "CJK startup"],
         controlType: "font pickers",
-        render: (container) => this.renderConfiguredFontSlots(container),
+        render: (container) => this.mountFontSettings(container),
       }),
     ];
   }
 
   private renderLocalFontSettings(container: HTMLElement): void {
-    addYouTubeThumbnail(container, "eKFmrSQhFA4");
-    this.renderConfiguredFontSlots(container);
+    this.disposeLegacyFontSettings = this.mountFontSettings(container);
   }
 
-  private renderConfiguredFontSlots(container: HTMLElement): () => void {
-    new Setting(container).setName(t("ADDITIONAL_FONTS_NAME")).setDesc(t("ADDITIONAL_FONTS_DESC"));
-    return this.renderAdditionalFontSlots(container.createDiv());
+  private mountFontSettings(container: HTMLElement): () => void {
+    return renderUnifiedFontSettings(container, this.plugin,
+      (startup) => this.renderSettingSpecs(startup, this.getCjkStartupSpecs()));
   }
 
-  private getOfflineCjkSpecs(): SettingSpec[] {
+  private getCjkStartupSpecs(): SettingSpec[] {
     return [
-      {
-        name: t("CJK_ASSETS_FOLDER_NAME"),
-        desc: fragWithHTML(t("CJK_ASSETS_FOLDER_DESC")),
-        aliases: ["CJK fonts folder", "offline fonts", "font assets"],
-        control: {
-          type: "text",
-          key: "fontAssetsPath",
-          placeholder: t("CJK_ASSETS_FOLDER_PLACEHOLDER"),
-          vaultPath: { kind: "folder", options: { optional: true } },
-        },
-      },
       {
         name: t("LOAD_CHINESE_FONTS_NAME"),
         aliases: ["Chinese font", "CJK startup"],
@@ -4875,35 +4811,6 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
         control: { type: "toggle", key: "loadKoreanFonts" },
       },
     ];
-  }
-
-  private createOfflineCjkInformationDefinition(): SettingDefinition<SettingBindingKey> {
-    return this.createRenderedDefinition({
-      name: `${t("OFFLINE_CJK_NAME")} · instructions`,
-      searchable: false,
-      omitFromMarkdown: true,
-      render: (container) => {
-        const description = container.createDiv({
-          cls: "setting-item-description",
-        });
-        setSanitizedHtml(description, t("OFFLINE_CJK_DESC"));
-      },
-    });
-  }
-
-  private getOfflineCjkDefinitions(): SettingDefinitionItem<SettingBindingKey>[] {
-    return [
-      this.createOfflineCjkInformationDefinition(),
-      ...this.toDeclarativeDefinitions(this.getOfflineCjkSpecs()),
-    ];
-  }
-
-  private renderOfflineCjkSettings(container: HTMLElement): void {
-    const description = container.createDiv({
-      cls: "setting-item-description",
-    });
-    setSanitizedHtml(description, t("OFFLINE_CJK_DESC"));
-    this.renderSettingSpecs(container, this.getOfflineCjkSpecs());
   }
 
   private getExperimentalSpecs(): SettingSpec[] {
