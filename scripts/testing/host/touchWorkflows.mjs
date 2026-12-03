@@ -176,7 +176,7 @@ export async function exerciseTouchWorkflows(c, env) {
     Object.assign(p.settings, { longPressMobile: 600, longPressDesktop: 600 });
     c.defer(() => Object.assign(p.settings, previous));
     const paragraph = "Scroll fixture paragraph.\n\n";
-    const note = await ownFile(base + "-touch-embed.md", paragraph.repeat(20) + `![[${view.file.path}|160]]\n\n` + paragraph.repeat(80));
+    const note = await ownFile(base + "-touch-embed.md", paragraph.repeat(4) + `![[${view.file.path}|160]]\n\n` + paragraph.repeat(80));
     const tab = ownTab();
     await tab.setViewState({ type: "markdown", state: { file: note.path, mode: "preview" }, active: true });
     app.workspace.setActiveLeaf(tab, { focus: true });
