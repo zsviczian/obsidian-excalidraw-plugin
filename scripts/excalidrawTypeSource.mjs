@@ -35,6 +35,11 @@ export function localExcalidrawTypePaths(
     })
   )
     return undefined;
+  const converterName = "@excalidraw/mermaid-to-excalidraw";
+  const packageConverter = resolve(pkg, "node_modules", converterName);
+  const converter = existsSync(resolve(packageConverter, "package.json"))
+    ? packageConverter
+    : resolve(forkRoot, "node_modules", converterName);
   const paths = {
     react: [resolve(pluginRoot, "node_modules/@types/react/index.d.ts")],
     "react/*": [resolve(pluginRoot, "node_modules/@types/react/*")],
@@ -46,17 +51,10 @@ export function localExcalidrawTypePaths(
     "@zsviczian/excalidraw/*": [resolve(pkg, "*")],
     "@excalidraw/excalidraw/*": [resolve(types, "excalidraw/*")],
     "@excalidraw/excalidraw/element/*": [resolve(types, "element/src/*")],
-    "@excalidraw/mermaid-to-excalidraw": [
-      resolve(
-        forkRoot,
-        "node_modules/@excalidraw/mermaid-to-excalidraw/dist/index.d.ts",
-      ),
-    ],
-    "@excalidraw/mermaid-to-excalidraw/*": [
-      resolve(forkRoot, "node_modules/@excalidraw/mermaid-to-excalidraw/*"),
-    ],
+    [converterName]: [resolve(converter, "dist/index.d.ts")],
+    [`${converterName}/*`]: [resolve(converter, "*")],
   };
-  for (const name of ["common", "element", "math", "utils"]) {
+  for (const name of ["common", "element", "history", "math", "utils"]) {
     paths[`@excalidraw/${name}`] = [resolve(types, `${name}/src/index.d.ts`)];
     paths[`@excalidraw/${name}/*`] = [resolve(types, `${name}/src/*`)];
   }

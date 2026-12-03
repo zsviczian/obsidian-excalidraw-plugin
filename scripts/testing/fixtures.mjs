@@ -199,6 +199,7 @@ export function coreFixtures() {
     "Assets/Layers.svg":
       '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 120 80"><g id="red" opacity="0.5"><rect x="10" y="10" width="70" height="50" fill="red"/><circle cx="75" cy="40" r="25" fill="blue"/></g><path d="M0 0L120 80" stroke="black"/></svg>\n',
     "Assets/Small.pdf": smallPDF(),
+    "Scripts/Toolbar Probe.md": 'ea.targetView.containerEl.dataset.toolbarProbe = "ran";\n',
     "Sources/Equations.json":
       JSON.stringify(
         [

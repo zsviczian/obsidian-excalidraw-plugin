@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { aggregateReports, sourceIdentity } from "./contracts.mjs";
 import { writeReportFiles } from "./reportFiles.mjs";
-import { packageManagerInvocation } from "./host/processTools.mjs";
+import { forkPackageManager, packageManagerInvocation } from "./host/processTools.mjs";
 import { runPackageConsumer } from "./packageConsumers.mjs";
 import { deviceProfiles, breakpointProfiles } from "./host/deviceProfiles.mjs";
 import { behavioralCases } from "./behaviorPlan.mjs";
@@ -253,18 +253,19 @@ async function main() {
       "report.json",
       true,
     );
-    run("fork-types", "fork", "yarn", ["test:obsidian:types"]);
+    const forkManager = forkPackageManager(roots.fork);
+    run("fork-types", "fork", forkManager, ["test:obsidian:types"]);
     run(
       "fork-owned",
       "fork",
-      "yarn",
+      forkManager,
       ["test:obsidian:coverage"],
       "report.json",
     );
     run(
       "fork-browser",
       "fork",
-      "yarn",
+      forkManager,
       ["test:obsidian:browser"],
       "report.json",
     );

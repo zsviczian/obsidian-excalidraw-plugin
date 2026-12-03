@@ -9,11 +9,11 @@
     "paths": {
       "src/*": ["./src/*"],
       // @zsviczian/excalidraw's bundled .d.ts files import bare-specifier
-      // @excalidraw/common|element|math|utils (an upstream monorepo-split
+      // @excalidraw/common|element|history|math|utils (an upstream monorepo-split
       // artifact present in @excalidraw/excalidraw's own published types too)
       // that this plugin never depends on, collapsing everything downstream
       // to `any`. The package already vendors its own exact-match copies of
-      // all four under node_modules/@zsviczian/excalidraw/types/ (it has to,
+      // these declarations under node_modules/@zsviczian/excalidraw/types/ (it has to,
       // to be self-contained), so redirecting there guarantees zero version
       // drift -- no external devDependency needed. Type-checking only; never
       // reaches the runtime bundle. (An external @excalidraw/element devDependency
@@ -24,6 +24,8 @@
       "@excalidraw/common/*": ["./node_modules/@zsviczian/excalidraw/types/common/src/*"],
       "@excalidraw/element": ["./node_modules/@zsviczian/excalidraw/types/element/src/index"],
       "@excalidraw/element/*": ["./node_modules/@zsviczian/excalidraw/types/element/src/*"],
+      "@excalidraw/history": ["./node_modules/@zsviczian/excalidraw/types/history/src/index"],
+      "@excalidraw/history/*": ["./node_modules/@zsviczian/excalidraw/types/history/src/*"],
       "@excalidraw/math": ["./node_modules/@zsviczian/excalidraw/types/math/src/index"],
       "@excalidraw/math/*": ["./node_modules/@zsviczian/excalidraw/types/math/src/*"],
       "@excalidraw/utils": ["./node_modules/@zsviczian/excalidraw/types/utils/src/index"],

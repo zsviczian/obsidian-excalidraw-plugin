@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { auditAcceptance } from "./acceptance.mjs";
+import { validateFeatures } from "./features.mjs";
 const registry = () =>
   JSON.parse(
     readFileSync(new URL("../../tests/features.json", import.meta.url)),
@@ -33,9 +34,8 @@ test("coverage and soak gates do not double-count canonical identities or hide f
   r.features.forEach((f) => (f.remaining = []));
   r.requiredSuites = ["canonical"];
   r.requiredGates = ["overlapping-coverage"];
-  const cases = [
-    ...new Set(r.features.flatMap((f) => f.tests.flatMap((t) => t.cases))),
-  ].map((testId) => ({ testId, status: "passed" }));
+  const { caseIdsByFeature } = validateFeatures(r);
+  const cases = [...new Set([...caseIdsByFeature.values()].flat())].map((testId) => ({ testId, status: "passed" }));
   const report = suite(cases),
     gate = {
       ...report,

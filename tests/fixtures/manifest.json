@@ -183,6 +183,15 @@
       "generator": "synthetic-native-v2"
     },
     {
+      "id": "Scripts/Toolbar Probe.md",
+      "path": "Scripts/Toolbar Probe.md",
+      "sha256": "92cf427895c97078375abe3defef7c8a5199d3fe1d2f4a33cd63c1018673f023",
+      "bytes": 56,
+      "provenance": "Generated synthetic fixture; no imported vault or third-party artwork",
+      "license": "CC0-1.0",
+      "generator": "synthetic-native-v2"
+    },
+    {
       "id": "Sources/Equations.json",
       "path": "Sources/Equations.json",
       "sha256": "fb1afefb15c2342741de2bf81a42934448ca89081dee9de34b726bca3ee4b9b1",

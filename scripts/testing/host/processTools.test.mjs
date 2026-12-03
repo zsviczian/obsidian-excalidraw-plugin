@@ -61,7 +61,7 @@ test("short Windows calls and ordinary macOS calls keep their native arguments",
 
 test("package managers launch JavaScript entries through the current Node without .cmd shims", () => {
   const node = "/node install/node";
-  for (const [manager, entry] of [["npm", "npm/bin/npm-cli.js"], ["yarn", "yarn/bin/yarn.js"]]) {
+  for (const [manager, entry] of [["npm", "npm/bin/npm-cli.js"], ["yarn", "yarn/bin/yarn.js"], ["pnpm", "corepack/dist/pnpm.js"]]) {
     const script = join(dirname(node), "node_modules", entry);
     const invocation = packageManagerInvocation(manager, ["run", "build"], {
       env: {}, node, platform: "win32", exists: path => path === script,
