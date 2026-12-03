@@ -40,7 +40,7 @@ export function ownedPath(root, relativePath, { existing = true } = {}) {
 }
 
 function git(root, args) {
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
   if (result.error || result.status !== 0) throw Error(`Git provenance unavailable: ${result.error?.message || result.stderr}`);
   return result.stdout;
 }
@@ -48,10 +48,12 @@ function git(root, args) {
 export function sourceIdentity(root) {
   const status = git(root, ["status", "--porcelain=v1", "-z"]);
   const untracked = git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean).sort();
+  const lockfile = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].find(name => existsSync(join(root, name)));
+  assert.ok(lockfile, `Missing lockfile in ${root}`);
   return {
     commit: git(root, ["rev-parse", "HEAD"]).trim(), dirty: Boolean(status),
     diffHash: sha256(git(root, ["diff", "--binary", "HEAD"]) + JSON.stringify(untracked.map(path => [path, fileHash(ownedPath(root, path))]))),
-    lockfileHash: fileHash(join(root, existsSync(join(root, "package-lock.json")) ? "package-lock.json" : "yarn.lock")),
+    lockfileHash: fileHash(join(root, lockfile)),
   };
 }
 

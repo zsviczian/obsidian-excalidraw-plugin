@@ -7,14 +7,12 @@ import { aggregateReports, adaptSmokeReport } from "./contracts.mjs";
 import { validateFeatures, projectRoot } from "./features.mjs";
 import { writeReportFiles } from "./reportFiles.mjs";
 export function auditAcceptance(registry, reports, gateReports = []) {
-  validateFeatures(registry);
+  const { caseIdsByFeature } = validateFeatures(registry);
   const normalized = reports.map((r) =>
     r.schemaVersion === 1 ? adaptSmokeReport(r) : r,
   );
   const required = [
-    ...new Set(
-      registry.features.flatMap((f) => f.tests.flatMap((test) => test.cases)),
-    ),
+    ...new Set([...caseIdsByFeature.values()].flat()),
   ];
   const aggregate = aggregateReports(normalized, required);
   const all = [...normalized, ...gateReports];
@@ -64,7 +62,7 @@ export function auditAcceptance(registry, reports, gateReports = []) {
       observe(kind, manifest, report.suiteId + " frozen " + kind);
   }
   const features = registry.features.map((feature) => {
-    const cases = [...new Set(feature.tests.flatMap((test) => test.cases))];
+    const cases = caseIdsByFeature.get(feature.id);
     const missing = cases.filter(
       (id) => !aggregate.tests.some((t) => t.testId === id),
     );

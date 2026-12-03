@@ -32,7 +32,7 @@ cost first; see the mandatory [compatibility consent control](CODING_STANDARDS.m
 4. Run `npm run test:native` to prepare and test `.test-work/vaults/excalidraw-auto-test/`; follow [Obsidian runtime testing](docs/OBSIDIAN_RUNTIME_TESTING.md) for the one-time Obsidian opening/trust/CLI prerequisite. The runner builds and installs the current workspace plugin and available Extras files, applies declared settings and enables the plugins automatically. Never use a personal vault or the historical desktop test vault. Generated binaries remain ignored; the immutable seed contains tracked fixtures and configuration.
 
 After changing checkouts, refresh locked producer dependencies too: `npm ci` in
-Extras and `yarn install --frozen-lockfile` in the fork. A freshly rebuilt bundle
+Extras and `pnpm install --frozen-lockfile` in the current fork. Use Yarn for a historical fork pin that still has `yarn.lock`. A freshly rebuilt bundle
 can still contain an old dependency from stale `node_modules`. Native preparation
 checks the installed converter package and live Extras service contract separately.
 Follow [native failure recovery](docs/OBSIDIAN_RUNTIME_TESTING.md#recovering-from-native-test-failures)
@@ -201,9 +201,9 @@ The customized component is maintained in the separate [`zsviczian/excalidraw`](
 The repositories deliberately use different package managers:
 
 - `obsidian-excalidraw-plugin`: npm
-- `zsviczian/excalidraw`: Yarn
+- `zsviczian/excalidraw`: pnpm, with Yarn for historical test pins
 
-From `../excalidraw/packages/excalidraw`, `yarn build:obsidian` produces four consumer-specific files in `dist/obsidian`: development and production JavaScript and CSS. This plugin reads the corresponding four files from `node_modules/@zsviczian/excalidraw/dist/obsidian/`.
+From `../excalidraw/packages/excalidraw`, `pnpm build:obsidian` produces four consumer-specific files in `dist/obsidian`: development and production JavaScript and CSS. This plugin reads the corresponding four files from `node_modules/@zsviczian/excalidraw/dist/obsidian/`.
 
 For an unpublished integration test, you may temporarily copy those four generated files into the installed package under this repository's ignored `node_modules`. Keep the declared npm dependency unchanged. Running `npm install` restores the published package. The durable workflow is to publish a new component version, update the plugin dependency, run `npm install`, and rebuild.
 
