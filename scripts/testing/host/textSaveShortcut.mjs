@@ -33,7 +33,6 @@ export async function runTextSaveShortcutScenario({ cli, drawingPath }) {
 async function exerciseTextSave(c, env, modifier) {
   const { p, doc, win, check, openDrawing, saveReopen, key, input, geometry } = env;
   const autosave = p.autosaveEnabled;
-  p.autosaveEnabled = false;
   c.defer(() => { p.autosaveEnabled = autosave; });
   const exports = [], restorers = [];
   // Exercise the real standalone route without allowing the negative control to
@@ -55,8 +54,9 @@ async function exerciseTextSave(c, env, modifier) {
   c.defer(() => { for (const restore of restorers.reverse()) restore(); });
   await c.case("native:workflow-text-save-2941:" + geometry().requested.id, ["P02", "P03"], async () => {
     const variants = [];
-    for (const mode of ["raw", "parsed"]) for (const bound of [false, true]) {
-      let view = await openDrawing("text-save-" + mode + "-" + bound);
+    for (const mode of ["raw", "parsed"]) for (const bound of [false, true]) for (const autosaveEnabled of [false, true]) {
+      p.autosaveEnabled = autosaveEnabled;
+      let view = await openDrawing("text-save-" + mode + "-" + bound + "-" + autosaveEnabled);
       await view.changeTextMode(mode);
       const api = view.excalidrawAPI;
       api.updateScene({ elements: [], appState: { viewModeEnabled: false }, captureUpdate: "NEVER" });
@@ -82,15 +82,62 @@ async function exerciseTextSave(c, env, modifier) {
       await input("Input.insertText", { text: source });
       await c.waitFor(() => doc.activeElement?.value === source, "pending text source");
       const beforeExports = exports.length;
+      const saveFeedback = { requests: [], completed: 0, writes: 0, notices: [] };
+      const seenNotices = new Set();
+      const monitoredView = view;
+      const monitoredFile = view.file;
+      const forceSave = view.forceSave;
+      monitoredView.forceSave = async function (...args) {
+        saveFeedback.requests.push(args);
+        try { return await forceSave.apply(this, args); }
+        finally { saveFeedback.completed++; }
+      };
+      const adapter = app.vault.adapter;
+      const write = adapter.write;
+      adapter.write = async function (path, ...args) {
+        const result = await write.call(this, path, ...args);
+        if (path === monitoredFile.path) saveFeedback.writes++;
+        return result;
+      };
+      const observers = [...new Set([doc, app.workspace.containerEl.ownerDocument])].map(owner => {
+        const observer = new owner.defaultView.MutationObserver(records => {
+          for (const record of records) for (const node of record.addedNodes) {
+            if (node.nodeType !== 1) continue;
+            const notices = node.matches(".notice") ? [node] : [...node.querySelectorAll(".notice")];
+            for (const notice of notices) if (!seenNotices.has(notice)) {
+              seenNotices.add(notice);
+              saveFeedback.notices.push(notice.textContent);
+            }
+          }
+        });
+        observer.observe(owner.body, { childList: true, subtree: true });
+        return observer;
+      });
+      let monitoring = true;
+      const stopMonitoringSave = () => {
+        if (!monitoring) return;
+        monitoring = false;
+        adapter.write = write;
+        delete monitoredView.forceSave;
+        for (const observer of observers) observer.disconnect();
+      };
+      c.defer(stopMonitoringSave);
       await key("s", "KeyS", 83, modifier);
       await c.waitFor(() => !view.containerEl.querySelector("textarea.excalidraw-wysiwyg"), "save submits text editor");
       // Wait for a physical file read, not merely a clean flag or autosave.
       await c.waitFor(async () => {
-        c.observations = { ...c.observations, textSave: { mode, bound, exports: [...exports], dirty: view.isDirty() } };
+        c.observations = { ...c.observations, textSave: { mode, bound, autosaveEnabled, exports: [...exports], dirty: view.isDirty(), saveFeedback } };
         if (exports.length !== beforeExports) throw Error("Ctrl/Cmd+S invoked standalone Excalidraw save: " + exports.join(","));
         const saved = (await p.ea.getSceneFromFile(view.file)).elements.find(element => element.id === text.id);
-        return saved?.rawText === source && !view.isSaveInProgress() && !view.isDirty();
-      }, "shortcut forces pending source to the current drawing with autosave disabled");
+        return saved?.rawText === source && !view.isSaveInProgress() && !view.isDirty() &&
+          saveFeedback.completed === saveFeedback.requests.length;
+      }, "shortcut forces pending source to the current drawing and releases save ownership");
+      await c.waitFor(() => saveFeedback.notices.some(text => text.includes("Save successful")), "successful save notice");
+      stopMonitoringSave();
+      check(saveFeedback.requests.length === 1 && saveFeedback.writes === 1 &&
+        saveFeedback.notices.filter(text => text.includes("Save successful")).length === 1 &&
+        !saveFeedback.notices.some(text => text.includes("Force Save aborted")),
+      "One text shortcut must request, write and acknowledge exactly one save: " + JSON.stringify(saveFeedback));
       check(api.getSceneElements().find(element => element.id === text.id).rawText === source, "text source differs after save");
       view.containerEl.querySelector(".excalidraw").focus();
       await key("z", "KeyZ", 90, modifier);
@@ -103,7 +150,7 @@ async function exerciseTextSave(c, env, modifier) {
       await c.waitFor(() => api.getSceneElements().find(element => element.id === text.id)?.rawText === source, "text save preserves redo");
       // Test this separate editor session after the Ctrl+S history assertion;
       // entering it can create its own selection/history checkpoint.
-      if (mode === "raw" && !bound) {
+      if (mode === "raw" && !bound && !autosaveEnabled) {
         await enter();
         const beforeShift = exports.length;
         await key("s", "KeyS", 83, modifier | 8);
@@ -116,8 +163,8 @@ async function exerciseTextSave(c, env, modifier) {
       view = await saveReopen(view);
       const restored = view.excalidrawAPI.getSceneElements().find(element => element.id === text.id);
       check(restored?.rawText === source && Boolean(restored.containerId) === bound, "saved text/binding lost on reopen");
-      variants.push({ mode, bound, forcedDiskWrite: true, undoRedo: true, reopened: true });
+      variants.push({ mode, bound, autosaveEnabled, saveFeedback, undoRedo: true, reopened: true });
     }
-    return { assertions: ["trusted Ctrl/Cmd+S submits pending raw/parsed and bound/plain text", "forced physical write with autosave disabled", "no standalone dialog or download", "Shift+S is blocked without ending text editing", "undo/redo and canvas save", "source and binding survive reopen"], variants };
+    return { assertions: ["trusted Ctrl/Cmd+S submits pending raw/parsed and bound/plain text", "one forced request, physical write and success notice with autosave on or off", "no standalone dialog or download", "Shift+S is blocked without ending text editing", "undo/redo and canvas save", "source and binding survive reopen"], variants };
   });
 }

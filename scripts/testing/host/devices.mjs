@@ -20,6 +20,10 @@ import { runFrameSemanticsScenario } from "./frameSemantics.mjs";
 import {acquireBrowserDiagnostics,classifyCLIErrorText,splitWindowErrors} from './browserDiagnostics.mjs';
 import { constrainedViewportMetrics, viewportInput } from "./deviceViewport.mjs";
 import { retryReadOnly } from "./readOnlyTransport.mjs";
+import { exerciseTouchWorkflows } from "./touchWorkflows.mjs";
+import { nativeKeyboardInput } from "./nativeKeyboard.mjs";
+
+export const touchWorkflowProfiles = ["phone-portrait-light", "phone-landscape-light", "tablet-portrait-full-light", "tablet-landscape-full-light"];
 
 /** The caller owns the application-session lock and exact build staging. */
 export async function runDeviceMatrix({
@@ -139,11 +143,14 @@ export async function runDeviceMatrix({
         "method=Emulation.setTouchEmulationEnabled",
         `params=${JSON.stringify({ enabled: profile.input === "touch", maxTouchPoints: profile.input === "touch" ? 5 : 1 })}`,
       );
+      const executeDevice = new Function(`return async function(c,path,fixture,profile){
+        return (${exerciseDevice.toString()})(c,path,fixture,profile,${exerciseTouchWorkflows.toString()});
+      }`)();
       const result = await runInAppTask({
         cli,
-        execute: exerciseDevice,
-        args: [path, fixture, profile],
-        timeoutMs: 60_000,
+        execute: executeDevice,
+        args: [path, fixture, { ...profile, touchWorkflows: touchWorkflowProfiles.includes(profile.id), shortcutModifier: process.platform === "darwin" ? 4 : 2 }],
+        timeoutMs: 240_000,
         onRequest: (request) => {
           if (
             request.method === "resize-editor" &&
@@ -170,15 +177,16 @@ export async function runDeviceMatrix({
           }
           if (
             request.method !== "cdp" ||
-            !["Input.dispatchMouseEvent", "Input.dispatchTouchEvent"].includes(
+            !["Input.dispatchMouseEvent", "Input.dispatchTouchEvent", "Input.dispatchKeyEvent"].includes(
               request.params.method,
             )
           )
             throw Error("Unexpected device input request");
+          const { method, params } = request.params;
           cli(
             "dev:cdp",
-            "method=" + request.params.method,
-            "params=" + JSON.stringify(viewportInput(request.params.method,request.params.params,viewportMetrics?.scale ?? 1)),
+            "method=" + method,
+            "params=" + JSON.stringify(viewportInput(method, method === "Input.dispatchKeyEvent" ? nativeKeyboardInput(params) : params, viewportMetrics?.scale ?? 1)),
           );
           return { dispatched: true };
         },
@@ -239,10 +247,12 @@ export async function runDeviceMatrix({
       if(debuggerSession.transportDiagnostics?.length)report.transportDiagnostics.push(...debuggerSession.transportDiagnostics.map(item=>({profile:profile.id,...item})));
       debuggerSession.dispose();
       debuggerSession = null;
+      const { workflowTests, ...device } = result;
+      report.tests.push(...(workflowTests || []));
       report.tests.push({
         testId: "native:device:" + profile.id,
         featureIds: ["P07", "P08"],
-        ...result,
+        ...device,
         viewportTransport: viewportEmulated ? "CDP viewport fitted to constrained display" : "native window",
         nativeViewport,
         status: errorGatePassed ? "passed" : "failed",
@@ -316,7 +326,7 @@ export async function runDeviceMatrix({
   return report;
 }
 
-async function exerciseDevice(c, path, fixture, profile) {
+async function exerciseDevice(c, path, fixture, profile, exerciseTouchWorkflows) {
   const p = app.plugins.plugins["obsidian-excalidraw-plugin"],
     doc = app.workspace.containerEl.ownerDocument;
   await c.waitFor(
@@ -831,7 +841,9 @@ async function exerciseDevice(c, path, fixture, profile) {
   check((await view.saveWithOutcome()).status === "persisted", "Device code image did not save");
   check((await p.ea.getSceneFromFile(file)).elements.some(element => element.id === codeImage.id), "Device code image missing from disk");
   await c.requestHost("screenshot", { id: profile.id });
+  if (profile.touchWorkflows) await exerciseTouchWorkflows(c, { path, fixture, profile, p, doc, leaf, view, api, tap, obsidianMenu, isToolsPanelVisible, check, codeImage });
   return {
+    workflowTests: c.tests,
     assertions: [
       "actual Obsidian mobile/desktop mode",
       "measured editor classification",

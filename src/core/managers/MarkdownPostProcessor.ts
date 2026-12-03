@@ -58,6 +58,7 @@ import { setStyle } from "src/utils/styleUtils";
 import { getDrawingPaddingMax } from "src/utils/drawingPadding";
 import { readDrawingPreviewElements } from "src/utils/drawingPreviewScene";
 import { getGlobalTaskQueue } from "src/shared/GlobalTaskQueue";
+import { observePointerPress } from "../../utils/pointerPress";
 import { renderMarkdownEmbed } from "./MarkdownEmbedRenderChild";
 import { cloneOwnedPNGImage, discardOwnedPNGImage, hasOwnedPNGImageSource, registerOwnedPNGImageSources, setOwnedPNGImageSource } from "../../utils/ownedPNGImage";
 
@@ -77,6 +78,7 @@ let vault: Vault;
 let metadataCache: MetadataCache;
 let readingControls: Set<DrawingEmbedControls> | null = null;
 let drawingFrames: Map<TFile, { mtime: number; frames: Promise<DrawingFrameChoice[]> }> | null = null;
+const pendingEmbedPresses = new Map<Element, () => void>();
 
 const getDrawingFrames = (file: TFile): Promise<DrawingFrameChoice[]> => {
   const entries = drawingFrames;
@@ -106,6 +108,7 @@ const discardImage = (el: Element | null) => {
   if (!el) {
     return;
   }
+  pendingEmbedPresses.get(el)?.();
   const images = hasOwnedPNGImageSource(el) || isInstanceOfHTMLImageElement(el)
     ? [el]
     : Array.from(el.querySelectorAll("img"));
@@ -131,6 +134,7 @@ export const initializeMarkdownPostProcessor = (p: ExcalidrawPlugin) => {
   const frames = new Map<TFile, { mtime: number; frames: Promise<DrawingFrameChoice[]> }>();
   drawingFrames = frames;
   p.register(() => {
+    for (const cancel of pendingEmbedPresses.values()) cancel();
     for (const controls of [...owners]) controls.unload();
     owners.clear();
     if (readingControls === owners) readingControls = null;
@@ -676,7 +680,6 @@ const createImgElement = async (
   imgOrDiv.setAttribute("draggable", "false");
   imgOrDiv.setAttribute("onCanvas", onCanvas ? "true" : "false");
 
-  let timer: number;
   const clickEvent = (ev: MouseEvent) => {
     if (isRenderActive && !isRenderActive()) return;
     if (
@@ -695,44 +698,26 @@ const createImgElement = async (
     if (src) openDrawingEmbed(plugin, src, ev, imgOrDiv);
   };
   //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/1003
-  let pointerDownEvent: PointerEvent | null = null;
-  const eventElement = imgOrDiv as HTMLElement;
-
-  /*plugin.settings.previewImageType === PreviewImageType.SVG
-    ? imgOrDiv.firstElementChild as HTMLElement
-    : imgOrDiv;*/
-
-  eventElement.addEventListener("pointermove", (ev) => {
-    if (!timer) {
-      return;
-    }
-    if (
-      Math.abs(ev.screenX - pointerDownEvent.screenX) > 10 ||
-      Math.abs(ev.screenY - pointerDownEvent.screenY) > 10
-    ) {
-      window.clearTimeout(timer);
-      timer = null;
-    }
-  });
+  const eventElement: HTMLElement = imgOrDiv;
   eventElement.addEventListener("pointerdown", (ev) => {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    if (!ev.isPrimary || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
     if (imgOrDiv?.parentElement?.hasClass("canvas-node-content")) {
       return;
     }
-    const PLUGIN = app.plugins.plugins[
-      "obsidian-excalidraw-plugin"
-    ] as ExcalidrawPlugin;
     const timeoutValue = DEVICE.isDesktop
-      ? PLUGIN.settings.longPressDesktop
-      : PLUGIN.settings.longPressMobile;
-    timer = window.setTimeout(() => clickEvent(ev), timeoutValue);
-    pointerDownEvent = ev;
-  });
-  eventElement.addEventListener("pointerup", () => {
-    if (timer) {
+      ? plugin.settings.longPressDesktop
+      : plugin.settings.longPressMobile;
+    pendingEmbedPresses.get(eventElement)?.();
+    const ownerDocument = eventElement.ownerDocument;
+    const cancel = observePointerPress(eventElement, ev, () => {
       window.clearTimeout(timer);
-    }
-    timer = null;
+      pendingEmbedPresses.delete(eventElement);
+    });
+    const timer = window.setTimeout(() => {
+      cancel();
+      if (eventElement.isConnected && eventElement.ownerDocument === ownerDocument) clickEvent(ev);
+    }, timeoutValue);
+    pendingEmbedPresses.set(eventElement, cancel);
   });
   eventElement.addEventListener("click", ev => {
     if (!(ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) || onCanvas) return;
@@ -743,6 +728,7 @@ const createImgElement = async (
   });
   eventElement.addEventListener(RERENDER_EVENT, (e) => {
     e.stopPropagation();
+    pendingEmbedPresses.get(eventElement)?.();
     void getGlobalTaskQueue(plugin).addTask(async () => {
       const parent = imgOrDiv.parentElement;
       if (!parent || !parent.isConnected) {

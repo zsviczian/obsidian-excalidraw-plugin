@@ -1,12 +1,14 @@
 /** Exercise the real postprocessor with deferred image generation, without Electron. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve, posix } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 
 const root = resolve(import.meta.dirname, "../..");
+const require = createRequire(import.meta.url);
 const deferred = () => {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -14,7 +16,7 @@ const deferred = () => {
 };
 
 function fixture({ recognizeImages = true } = {}) {
-  const observers = [], timers = new Map(), intervals = new Map(), jobs = [], requests = [], errors = [], released = [], loaders = [], rasters = [], controls = [], controlInstances = [], pluginCleanups = [];
+  const observers = [], timers = new Map(), intervals = new Map(), jobs = [], requests = [], errors = [], released = [], loaders = [], rasters = [], controls = [], controlInstances = [], pluginCleanups = [], opened = [], notices = [];
   let cacheReady = false;
   const actions = new WeakMap();
   let timerId = 0;
@@ -27,6 +29,8 @@ function fixture({ recognizeImages = true } = {}) {
     }
   }
   const ownerWindow = {
+    ...eventTarget(),
+    AbortController,
     MutationObserver: Observer,
     setTimeout: callback => { timers.set(++timerId, callback); return timerId; },
     clearTimeout: id => timers.delete(id),
@@ -38,7 +42,7 @@ function fixture({ recognizeImages = true } = {}) {
       this.classes = new Set(classes.split(" "));
       this.classList = this.classes; this.style = { setProperty() {} }; this.events = new Map();
       this.tag = tag; this.attrs = new Map(); this.children = []; this.isConnected = true;
-      this.ownerDocument = { defaultView: ownerWindow };
+      this.ownerDocument = { ...eventTarget(), defaultView: ownerWindow };
       this.ownerDocument.createElement = tag => {
         const element = new Element("", tag); element.ownerDocument = this.ownerDocument; return element;
       };
@@ -46,7 +50,11 @@ function fixture({ recognizeImages = true } = {}) {
       this.ownerDocument.body = { querySelectorAll: () => [] };
     }
     hasClass(cls) { return this.classes.has(cls); }
-    addEventListener(name, callback) { this.events.set(name, callback); }
+    getClientRects() { return this.isConnected ? [{}] : []; }
+    addEventListener(name, callback, options) {
+      this.events.set(name, callback);
+      options?.signal?.addEventListener("abort", () => this.events.delete(name), { once: true });
+    }
     addClass(cls) { this.classes.add(cls); }
     removeClass(cls) { this.classes.delete(cls); }
     getAttribute(key) { return this.attrs.get(key) ?? null; }
@@ -100,6 +108,8 @@ function fixture({ recognizeImages = true } = {}) {
       metadataCache: { getFirstLinkpathDest: (path, source) => files.get(path.startsWith(".") ? posix.normalize(posix.join(posix.dirname(source), path)) : path), getFileCache: file => ({ frontmatter: frontmatters.get(file.path) }) },
     },
   };
+  plugin.app.plugins = { plugins: { "obsidian-excalidraw-plugin": plugin } };
+  plugin.settings.longPressMobile = 500;
   const queue = { addTask: task => new Promise((resolve, reject) => jobs.push(async () => { try { await task(); resolve(); } catch (e) { reject(e); } })) };
   const image = (name = "result") => {
     const div = new Element(), img = new Element("excalidraw-embedded-img", "img"); img.src = `blob:${name}`; div.appendChild(img); actions.set(img, { target: targetFile.path, isCurrent: () => plugin._loaded }); return div;
@@ -108,7 +118,7 @@ function fixture({ recognizeImages = true } = {}) {
     const result = deferred(); requests.push({ ...result, attr, isRenderActive }); return result.promise;
   };
   const mocks = {
-    obsidian: { TFile, MarkdownRenderChild: RenderChild },
+    obsidian: { TFile, MarkdownRenderChild: RenderChild, Notice: class { constructor(message) { notices.push(message); } } },
     "./drawingEmbedActions": { getDrawingEmbedActions: element => actions.get(element), setDrawingEmbedActions: (element, value) => actions.set(element, value) },
     "./DrawingEmbedControls": { DrawingEmbedControls: class extends RenderChild {
       constructor(...args) { super(args[0]); controls.push(args); controlInstances.push(this); this.unloadCalls = 0; }
@@ -135,17 +145,21 @@ function fixture({ recognizeImages = true } = {}) {
   mocks["../../utils/obsidianUtils"].getFileCSSClasses = () => [];
   mocks["../../utils/excalidrawAutomateUtils"] = { getTemplate: async () => ({ elements: [] }) };
   mocks["src/utils/frameMetadata"] = { getSceneFrames: () => [] };
-  mocks["./openDrawingEmbed"] = { getDrawingEmbedOpenTooltip: () => "Open drawing" };
+  mocks["./openDrawingEmbed"] = { getDrawingEmbedOpenTooltip: () => "Open drawing", openDrawingEmbed: (_plugin, path) => opened.push(path) };
+  mocks["../../constants/constants"] = { DEVICE: { isDesktop: false } };
   mocks["../editor/embedPadding"] = { withAreaPadding: () => null };
-  const context = vm.createContext({ MutationObserver: Observer, window: ownerWindow, createEl: tag => new Element("", tag),
+  const context = vm.createContext({ AbortController, MutationObserver: Observer, window: ownerWindow, createEl: tag => new Element("", tag),
     console: { error: (...args) => errors.push(args) }, __createImage: createImage, __createRaster: async args => { rasters.push(args); return args.img; } });
   const compile = (source, require) => {
-    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exports = {};
     vm.runInContext(`(function(require,exports){${code}\n})`, context)(require, exports);
     return exports;
   };
   const dimensions = compile(readFileSync(resolve(root, "src/core/editor/embedDimensions.ts"), "utf8"), () => ({}));
+  const pointerPress = compile(readFileSync(resolve(root, "src/utils/pointerPress.ts"), "utf8"), () => ({}));
+  mocks["../../utils/pointerPress"] = pointerPress;
+  mocks["../../../utils/pointerPress"] = pointerPress;
   const child = compile(readFileSync(resolve(root, "src/core/managers/MarkdownEmbedRenderChild.ts"), "utf8"), name => mocks[name]);
   Object.assign(mocks["../../utils/utils"], compile(readFileSync(resolve(root, "src/utils/embeddedFilenameParts.ts"), "utf8"), () => ({})));
   const optionDependencies = {
@@ -176,8 +190,9 @@ function fixture({ recognizeImages = true } = {}) {
   const flushTimers = () => { for (const [id, callback] of timers) { timers.delete(id); callback(); } };
   const start = () => { assert.ok(jobs.length); const done = jobs.shift()(); return done; };
   const settle = async (name = "result", request = requests.at(-1)) => { const result = image(name); request.resolve(result); await Promise.resolve(); return result; };
-  return { processor, plugin, container, ctx, el, children, render, jobs, requests, errors, released, observers, timers, intervals, loaders, frontmatters, flushTimers, start, settle, image, Element, rasters, controls, controlInstances, cacheReady: value => cacheReady = value,
-    files, sourceFile, targetFile, actions,
+  return { processor, plugin, container, ctx, el, children, render, jobs, requests, errors, released, observers, timers, intervals, loaders, frontmatters, flushTimers, start, settle, image, Element, rasters, controls, controlInstances, opened, cacheReady: value => cacheReady = value,
+    files, sourceFile, targetFile, actions, notices,
+    createActionButton: props => new (compile(readFileSync(resolve(root, "src/view/components/menu/ActionButton.tsx"), "utf8"), name => mocks[name] ?? require(name)).ActionButton)(props),
     compileDrawingExport: (loader, renderer) => compile(readFileSync(resolve(root, "src/utils/drawingEmbedExport.ts"), "utf8"), name => ({
       ...optionDependencies,
       "src/shared/EmbeddedFileLoader": { EmbeddedFilesLoader: loader },
@@ -188,6 +203,64 @@ function fixture({ recognizeImages = true } = {}) {
     })[name]),
     unloadPlugin: () => { plugin._loaded = false; for (const callback of pluginCleanups.splice(0)) callback(); } };
 }
+
+function eventTarget() {
+  const listeners = new Map();
+  return {
+    addEventListener(name, callback, { signal } = {}) {
+      listeners.set(name, callback);
+      signal?.addEventListener("abort", () => listeners.delete(name), { once: true });
+    },
+    dispatch(name, event) { listeners.get(name)?.(event); },
+  };
+}
+
+test("drawing embed ignores a canceled touch and still opens on a stationary hold", async () => {
+  const f = fixture();
+  f.plugin.settings.previewImageType = "PNG";
+  f.targetFile.stat = { mtime: 1 };
+  const image = await f.processor.createImgElement({ file: f.targetFile, fname: f.targetFile.path, fwidth: "180", fheight: "", imgstyle: ["excalidraw-embedded-img"] });
+  image.addClass("excalidraw-embedded-img");
+  const pointer = { target: image, pointerId: 7, isPrimary: true, pointerType: "touch", button: 0, clientX: 40, clientY: 40 };
+  image.events.get("pointerdown")(pointer);
+  image.ownerDocument.dispatch("pointercancel", pointer);
+  image.events.get("pointercancel")?.(pointer);
+  f.flushTimers();
+  assert.deepEqual(f.opened, [], "browser scroll takeover must cancel embed navigation without pointerup");
+  image.events.get("pointerdown")(pointer);
+  f.flushTimers();
+  assert.deepEqual(f.opened, [f.targetFile.path]);
+});
+
+test("the tools button cancels a moving touch, preserves tap and keyboard activation, and pins once on hold", () => {
+  const f = fixture();
+  let taps = 0, pins = 0;
+  const control = f.createActionButton({ title: "Script", action: () => taps++, longpress: () => pins++ });
+  const { onPointerDown, onClick } = control.render().props;
+  const button = new f.Element();
+  const pointer = { target: button, pointerId: 7, isPrimary: true, pointerType: "touch", button: 0, clientX: 40, clientY: 40 };
+  const press = () => onPointerDown({ ...pointer, nativeEvent: pointer, currentTarget: button });
+  const click = detail => onClick({ detail, currentTarget: button });
+  press();
+  button.ownerDocument.dispatch("pointermove", { ...pointer, clientY: 60 });
+  f.flushTimers();
+  click(1);
+  assert.deepEqual([pins, taps, f.notices.length], [0, 0, 0]);
+  press();
+  button.ownerDocument.dispatch("pointerup", pointer);
+  click(1);
+  click(0);
+  assert.equal(taps, 2);
+  press();
+  f.flushTimers();
+  button.ownerDocument.dispatch("pointerup", pointer);
+  click(1);
+  assert.deepEqual([pins, taps, f.notices.length], [1, 2, 1]);
+  press();
+  control.componentWillUnmount();
+  f.flushTimers();
+  assert.equal(pins, 1);
+});
 
 test("PNG fullscreen routing opens the displayed raster without starting the high-resolution exporter", async () => {
   const f = fixture(); f.plugin.settings.previewImageType = "PNG";

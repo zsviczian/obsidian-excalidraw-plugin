@@ -24,6 +24,8 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 - Excalidraw Automate scripts can render saved Markdown drawing embeds as SVG or PNG with the same thumbnail, frame, and sizing rules as Obsidian.
 
 ## Fixed
+- Scroll through the Tools panel or past a drawing embedded in Markdown without triggering its press-and-hold action.
+- Ctrl/Cmd+S while editing canvas text saves the current drawing once. [#3069](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3069)
 - Drawings that open in Markdown embed as drawings unless \`excalidraw-embed-md\` is enabled, and Page Preview honors the hover setting again.
 - Markdown images fit their rendered content more closely. Existing images can change height when they are rendered again. [#3080](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3080)
 `,
