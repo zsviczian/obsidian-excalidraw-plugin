@@ -336,6 +336,8 @@ async function exerciseDevice(c, path, fixture, profile) {
       "phoneUIMode",
       "penModeSingleFingerPanning",
       "pasteCodeBlockAs",
+      "pinnedScripts",
+      "dynamicStyling",
     ].map((key) => [key, p.settings[key]]),
   );
   const desktopMode = localStorage.getItem("excalidraw.desktopUIMode");
@@ -379,6 +381,8 @@ async function exerciseDevice(c, path, fixture, profile) {
     profile.mode === "mobile" ? "compact" : profile.mode;
   p.settings.phoneUIMode = profile.boundary ? "mobile" : profile.mode;
   p.settings.penModeSingleFingerPanning = false;
+  p.settings.pinnedScripts = ["Scripts/Toolbar Probe.md"];
+  p.settings.dynamicStyling = "colorful";
   const leaf = app.workspace.getLeaf("tab");
   c.defer(async () => {
     await leaf.setViewState({ type: "empty", state: {} });
@@ -665,6 +669,81 @@ async function exerciseDevice(c, path, fixture, profile) {
     (app.isMobile === true) === profile.mobile,
     "Narrow desktop/mobile mode confused",
   );
+  const tap = async (control) => {
+    const bounds = rect(control);
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    check(bounds.width > 0 && bounds.height > 0 && bounds.x >= 0 &&
+      bounds.y >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
+      control.contains(doc.elementFromPoint(x, y)), "Toolbar control clipped or covered");
+    if (profile.input === "mouse") await input("mouseMoved", x, y);
+    await input(profile.input === "touch" ? "touchStart" : "mousePressed", x, y);
+    await input(profile.input === "touch" ? "touchEnd" : "mouseReleased", x, y);
+    return bounds;
+  };
+  const menuSelector = '[role="button"][aria-label="Obsidian Tools Panel"]';
+  await c.waitFor(() => view.containerEl.querySelector(menuSelector), "Obsidian tools button");
+  const obsidianMenu = view.containerEl.querySelector(menuSelector);
+  const hostRail = obsidianMenu.closest(".exc-region-top-right-host-slot, .tray-misc-tools-container, .mobile-misc-tools-container, .excalidraw-ui-top-right");
+  check(hostRail, "Host toolbar mounted outside its layout slot");
+  const isToolsPanelVisible = () => {
+    const panel = view.containerEl.querySelector(".excalidraw-toolsPanel-island");
+    return panel?.getClientRects().length > 0;
+  };
+  const wasOpen = isToolsPanelVisible();
+  const obsidianControl = await tap(obsidianMenu);
+  await c.waitFor(() => isToolsPanelVisible() !== wasOpen, "Obsidian Tools Panel toggles");
+  if (!wasOpen) {
+    await tap(obsidianMenu);
+    await c.waitFor(() => !isToolsPanelVisible(), "Obsidian Tools Panel closes");
+  }
+  const pinnedScript = [...hostRail.querySelectorAll('label.ToolIcon:not([role="button"])')].at(-1);
+  check(pinnedScript, "Pinned script button missing");
+  const pinnedControl = await tap(pinnedScript);
+  await c.waitFor(() => view.containerEl.dataset.toolbarProbe === "ran", "Pinned script runs from the toolbar");
+  const paletteKey = "--island-bg-color";
+  const oldPalette = api.getAppState().dynamicStyle[paletteKey];
+  api.updateScene({ appState: { viewBackgroundColor: "#87aec1" }, captureUpdate: "NEVER" });
+  await c.waitFor(() => {
+    const palette = api.getAppState().dynamicStyle[paletteKey];
+    return palette && palette !== oldPalette &&
+      doc.defaultView.getComputedStyle(hostRail).getPropertyValue(paletteKey).trim() === palette;
+  }, "Host toolbar inherits the new drawing palette");
+  const hostControls = { obsidian: obsidianControl, pinned: pinnedControl, palette: api.getAppState().dynamicStyle[paletteKey] };
+  if (api.getEditorInterface().formFactor === "phone") {
+    const library = view.containerEl.querySelector(".sidebar-trigger__label-element");
+    check(library?.parentElement === hostRail, "Stencil library is outside the wrapping phone toolbar");
+    const crowded = profile.id === "phone-portrait-light" || profile.id === "phone-landscape-light";
+    try {
+      if (crowded) {
+        const pins = Array(24).fill(p.settings.pinnedScripts[0]);
+        api.updateScene({ appState: { pinnedScripts: pins }, captureUpdate: "NEVER" });
+        await c.waitFor(() => {
+          const positions = [...hostRail.querySelectorAll("label.ToolIcon")].map(control => rect(control).y);
+          return positions.length >= pins.length && new Set(positions).size > 1;
+        }, "phone toolbar wraps with a long list of pinned scripts");
+        const bounds = rect(hostRail);
+        const buttons = [...hostRail.children].map(rect).filter(button => button.width > 0);
+        const lastRowTop = Math.max(...buttons.map(button => button.y));
+        const lastRow = buttons.filter(button => Math.abs(button.y - lastRowTop) < 1);
+        const rowLeft = Math.min(...lastRow.map(button => button.x));
+        const rowRight = Math.max(...lastRow.map(button => button.right));
+        check(Math.abs(rowLeft + rowRight - bounds.x - bounds.right) < 2,
+          "The last phone toolbar row is off center");
+        await c.requestHost("screenshot", { id: profile.id });
+      }
+      check(Math.abs(rect(library).y - rect(obsidianMenu).y) < 1, "Stencil library is isolated from the first row of phone controls");
+      hostControls.library = await tap(library);
+      await c.waitFor(() => api.getAppState().openSidebar?.name === "default", "Stencil library opens with touch");
+      const closeSelector = '.default-sidebar [data-testid="sidebar-close"]';
+      await c.waitFor(() => view.containerEl.querySelector(closeSelector), "Stencil library close button");
+      await tap(view.containerEl.querySelector(closeSelector));
+      await c.waitFor(() => !api.getAppState().openSidebar, "Stencil library closes with touch");
+    } finally {
+      api.updateScene({ appState: { pinnedScripts: p.settings.pinnedScripts, openSidebar: null }, captureUpdate: "NEVER" });
+    }
+  }
+
   // #3000: full/compact footer controls also run on applicable tablet layouts.
   // Phone/tray chrome does not render this footer; its existing tool checks above
   // remain required rather than treating it as a physical mobile Zen test.
@@ -758,6 +837,8 @@ async function exerciseDevice(c, path, fixture, profile) {
       "measured editor classification",
       "actual host and drawing theme",
       "visible uncovered tool",
+      "Obsidian tools and pinned script controls are reachable and actionable",
+      "host toolbar inherits the drawing palette after a canvas color change",
       "trusted pointer selects and draws",
       "device edit saves to disk",
       "applicable Zen footer controls do not overlap and accept trusted input",
@@ -779,6 +860,7 @@ async function exerciseDevice(c, path, fixture, profile) {
       maxTouchPoints: navigator.maxTouchPoints,
       coarsePointer: matchMedia("(pointer: coarse)").matches,
       events,
+      hostControls,
       zenControls,
       codeFormat,
     },

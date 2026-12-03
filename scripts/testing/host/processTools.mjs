@@ -41,10 +41,25 @@ export function spawnNativeSync(file, args, options, { platform = process.platfo
   }
 }
 
-/** Run npm/Yarn through this Node binary, avoiding .cmd shims and shell quoting on Windows. */
+/** Select the package manager from the checked-out fork, including historical test pins. */
+export function forkPackageManager(root) {
+  return existsSync(join(root, "pnpm-lock.yaml")) ? "pnpm" : "yarn";
+}
+
+/** Run package managers through this Node binary, avoiding .cmd shims and shell quoting on Windows. */
 export function packageManagerInvocation(manager, args, {
   env = process.env, node = process.execPath, platform = process.platform, exists = existsSync,
 } = {}) {
+  if (manager === "pnpm") {
+    const entry = "corepack/dist/pnpm.js";
+    const script = [env.EXCALIDRAW_PNPM_CLI,
+      join(dirname(node), "node_modules", entry),
+      join(dirname(node), "../lib/node_modules", entry),
+      env.APPDATA && join(env.APPDATA, "npm/node_modules", entry)].filter(Boolean).find(exists);
+    if (script) return { file: node, args: [script, ...args] };
+    if (platform !== "win32") return { file: "pnpm", args };
+    throw new Error("Cannot locate pnpm's JavaScript entry; install Corepack or set EXCALIDRAW_PNPM_CLI to pnpm.js");
+  }
   if (!["npm", "yarn"].includes(manager)) throw new Error(`Unsupported package manager: ${manager}`);
   const entry = manager === "npm" ? "npm/bin/npm-cli.js" : "yarn/bin/yarn.js";
   const candidates = [manager === "npm" ? env.npm_execpath : env.EXCALIDRAW_YARN_CLI,

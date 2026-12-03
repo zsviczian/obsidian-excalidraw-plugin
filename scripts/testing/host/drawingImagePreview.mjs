@@ -82,10 +82,20 @@ export async function exerciseDrawingImagePreview(c, env, template, drawing, con
   check(link(variant).includes("frame=frame-marker,padding=5|100%"),"apply-all lost another copy's anchor or frame");
   for(let i=0;i<3;i++)check(JSON.stringify(center([first,"shared-copy",variant][i]))===JSON.stringify(oldCenters[i]),"apply-all changed a copy's center");
   popup=await open();
-  const toggle = popup.querySelector(".checkbox-container"), touch = toggle.getBoundingClientRect();
+  const toggle = popup.querySelector(".checkbox-container");
   await env.input("Emulation.setTouchEmulationEnabled", {enabled:true,maxTouchPoints:1});
   try {
-    await env.input("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[{x:touch.left+touch.width/2,y:touch.top+touch.height/2,id:1}]});
+    let touchPoint;
+    await c.waitFor(() => {
+      const bounds = toggle.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
+      const hit = doc.elementFromPoint(x, y);
+      c.caseTrace.anchorTouch = { bounds: bounds.toJSON(), viewport: [win.innerWidth, win.innerHeight],
+        hit: hit?.tagName, before: toggle.className };
+      touchPoint = { x, y, id: 1 };
+      return bounds.width > 0 && bounds.height > 0 && toggle.contains(hit);
+    }, "anchoring toggle is available for touch input");
+    await env.input("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[touchPoint]});
     await env.input("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
     await c.waitFor(()=>toggle.classList.contains("is-enabled"),"touch toggles anchoring without starting a drag");
   } finally { await env.input("Emulation.setTouchEmulationEnabled", {enabled:false}); }
@@ -98,9 +108,11 @@ export async function exerciseDrawingImagePreview(c, env, template, drawing, con
   const before=JSON.stringify(view.getViewElements()), beforeLinks=[first,"shared-copy",variant].map(link);
   const savedLinks=beforeLinks.map(value=>value.replace(/^[^#|]*/,app.metadataCache.fileToLinktext(drawing,view.file.path)));
   popup=await open(); await choosePadding(popup,9); await key("Escape","Escape",27);
-  check(!doc.querySelector(".excalidraw-drawing-preview-popover")&&JSON.stringify(view.getViewElements())===before,"Escape wrote draft image settings");
+  await c.waitFor(() => !popup.isConnected, "Escape closes the drawing preview popover");
+  check(JSON.stringify(view.getViewElements())===before,"Escape wrote draft image settings");
   popup=await open(); await choosePadding(popup,11); await click(popup.querySelector(".modal-close-button, .modal-header-button"));
-  check(!popup.isConnected&&JSON.stringify(view.getViewElements())===before,"close button wrote draft settings");
+  await c.waitFor(() => !popup.isConnected, "close button closes the drawing preview popover");
+  check(JSON.stringify(view.getViewElements())===before,"close button wrote draft settings");
   await view.drawingImagePreview.open(first); view.drawingImagePreview.reset();
   await new Promise(resolve=>window.setTimeout(resolve,30));
   check(!doc.querySelector(".excalidraw-drawing-preview-popover"),"quick close left a deferred floating modal behind");
