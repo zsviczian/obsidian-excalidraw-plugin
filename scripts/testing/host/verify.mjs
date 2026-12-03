@@ -92,8 +92,9 @@ if (fullProfile && markdownMigrationControl)
   throw Error("Host-only Markdown migration is a focused diagnostic, not full coverage");
 const extrasServices =
   coreScenarios || process.argv.includes("--extras-services");
+const touchInvestigations = process.argv.includes("--touch-investigations");
 const devices =
-  fullProfile || profile === "devices" || process.argv.includes("--devices");
+  fullProfile || profile === "devices" || process.argv.includes("--devices") || touchInvestigations;
 const textUndo = coreScenarios || process.argv.includes("--text-undo");
 const stability = coreScenarios || profile === "soak" || process.argv.includes("--stability");
 const nativeCLI = coreScenarios || process.argv.includes("--native-cli");
@@ -170,6 +171,7 @@ const flags = [
   "--markdown-migration-control",
   "--extras-services",
   "--devices",
+  "--touch-investigations",
   "--data-integrity",
   "--workflow-fixes",
   "--workflow-bundle",
@@ -454,6 +456,7 @@ try {
         kplexOntology,
         embedControls,
         frameSemantics,
+        touchInvestigations,
       });
       deviceReport.source = combination?.manifests.plugin || source;
       deviceReport.artifacts = report.artifacts.installedHashes;

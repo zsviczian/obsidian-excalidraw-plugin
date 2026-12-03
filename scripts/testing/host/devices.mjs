@@ -9,7 +9,7 @@ import {
   acquireDebuggerSession,
   unexpectedConsoleErrors,
 } from "./debuggerSession.mjs";
-import { deviceProfiles } from "./deviceProfiles.mjs";
+import { deviceProfiles, touchWorkflowProfiles } from "./deviceProfiles.mjs";
 import { writeReportFiles } from "../reportFiles.mjs";
 import { waitForNativeReady } from "./hostReadiness.mjs";
 import { mainWindowExpression, restoreDeviceState } from "./deviceRecovery.mjs";
@@ -22,8 +22,6 @@ import { constrainedViewportMetrics, viewportInput } from "./deviceViewport.mjs"
 import { retryReadOnly } from "./readOnlyTransport.mjs";
 import { exerciseTouchWorkflows } from "./touchWorkflows.mjs";
 import { nativeKeyboardInput } from "./nativeKeyboard.mjs";
-
-export const touchWorkflowProfiles = ["phone-portrait-light", "phone-landscape-light", "tablet-portrait-full-light", "tablet-landscape-full-light"];
 
 /** The caller owns the application-session lock and exact build staging. */
 export async function runDeviceMatrix({
@@ -39,6 +37,7 @@ export async function runDeviceMatrix({
   kplexOntology = false,
   embedControls = false,
   frameSemantics = false,
+  touchInvestigations = false,
 }) {
   reportDir = resolve(reportDir);
   const target = validateTarget({
@@ -149,7 +148,7 @@ export async function runDeviceMatrix({
       const result = await runInAppTask({
         cli,
         execute: executeDevice,
-        args: [path, fixture, { ...profile, touchWorkflows: touchWorkflowProfiles.includes(profile.id), shortcutModifier: process.platform === "darwin" ? 4 : 2 }],
+        args: [path, fixture, { ...profile, touchWorkflows: touchWorkflowProfiles.includes(profile.id), touchInvestigations, shortcutModifier: process.platform === "darwin" ? 4 : 2 }],
         timeoutMs: 240_000,
         onRequest: (request) => {
           if (
@@ -707,8 +706,13 @@ async function exerciseDevice(c, path, fixture, profile, exerciseTouchWorkflows)
     await tap(obsidianMenu);
     await c.waitFor(() => !isToolsPanelVisible(), "Obsidian Tools Panel closes");
   }
-  const pinnedScript = [...hostRail.querySelectorAll('label.ToolIcon:not([role="button"])')].at(-1);
-  check(pinnedScript, "Pinned script button missing");
+  p.settings.pinnedScripts = ["Scripts/Toolbar Probe.md"];
+  view.updatePinnedScripts();
+  let pinnedScript;
+  await c.waitFor(() => {
+    pinnedScript = hostRail.querySelector('label.ToolIcon_size_medium:not([role]) svg.lucide-settings')?.closest("label");
+    return pinnedScript?.getBoundingClientRect().width > 0;
+  }, "Owned pinned script button is rendered and measurable");
   const pinnedControl = await tap(pinnedScript);
   await c.waitFor(() => view.containerEl.dataset.toolbarProbe === "ran", "Pinned script runs from the toolbar");
   const paletteKey = "--island-bg-color";

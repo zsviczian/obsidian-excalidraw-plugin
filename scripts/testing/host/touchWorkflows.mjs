@@ -92,7 +92,7 @@ export async function exerciseTouchWorkflows(c, env) {
   view.exitFullscreen();
   // This is a first-shortcut probe for a mounted local image. Keep the results
   // visible even if the historical intermittent defect cannot be reproduced.
-  await run("native:markdown-image-first-hotkey-3081:", async () => {
+  if (profile.touchInvestigations) await run("native:markdown-image-first-hotkey-3081:", async () => {
     const key = async (label, code, windowsVirtualKeyCode) => {
       for (const type of ["keyDown", "keyUp"]) await c.requestHost("cdp", {
         method: "Input.dispatchKeyEvent",
@@ -195,7 +195,7 @@ export async function exerciseTouchWorkflows(c, env) {
     return { assertions: ["fast and slow swipes scroll the Reading note without navigation", "stationary hold opens the linked drawing"] };
   });
 
-  if (!profile.id.startsWith("tablet-")) return;
+  if (!profile.touchInvestigations || !profile.id.startsWith("tablet-")) return;
   await run("native:pinch-between-drawings-3025:", async () => {
     const secondFile = await ownFile(base + "-second.excalidraw.md", fixture);
     const second = ownTab();
