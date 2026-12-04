@@ -53,15 +53,21 @@ export async function runIssueRegressionsScenario({
     result.tests.push(...reload.tests);
   }
   const errors = [...result.consoleErrors, ...splitWindowErrors(result.windowErrors).unexpected];
-  assert.ok(result.browserIdle.every(item => item.status === "passed"), "Issue regression cleanup did not settle");
+  const unsettled = result.browserIdle.filter(item => item.status !== "passed");
   const failures = result.tests.filter(test => test.status !== "passed");
-  if (id === "main" && (errors.length || failures.length)) {
-    const error = Error("Issue regressions failed: " + failures.map(test => test.testId).join(", "));
+  const failed = errors.length || failures.length || unsettled.length;
+  if (id === "main" && failed) {
+    const reasons = [
+      ...failures.map(test => test.testId),
+      ...unsettled.map(item => item.label + " cleanup did not settle"),
+      ...(errors.length ? ["unexpected browser errors"] : []),
+    ];
+    const error = Error("Issue regressions failed: " + reasons.join(", "));
     error.evidence = result.tests;
-    error.observations = { errors };
+    error.observations = { errors, unsettled };
     throw error;
   }
-  return { id: "issue-regressions", status: errors.length || failures.length ? "failed" : "passed", ...result };
+  return { id: "issue-regressions", status: failed ? "failed" : "passed", ...result };
 }
 
 /** Exercise startup restoration by reloading the owned mobile renderer. */
@@ -482,6 +488,7 @@ async function exerciseTray(c, env, template) {
 
 async function exerciseLatex(c, env, template, modifier) {
   const { p, leaf, doc, win, check, create, openDrawing, input, click, key } = env;
+  let target;
   await c.case("native:latex-cross-drawing-paste", ["P02", "P05"], async () => {
     check(await p.extrasGateway.getMathJax(), "The owned Extras MathJax renderer is unavailable");
     const clip = win.require("@electron/remote").clipboard;
@@ -494,7 +501,7 @@ async function exerciseLatex(c, env, template, modifier) {
     const fileA = a.file;
     const fileB = await create("Formula B.excalidraw.md", template);
     await c.waitFor(() => p.isExcalidrawFile(fileB), "second drawing metadata");
-    const target = app.workspace.getLeaf("tab");
+    target = app.workspace.getLeaf("tab");
     env.owned.add(target);
     await target.openFile(fileB);
     await env.ready(target);
@@ -645,6 +652,17 @@ async function exerciseLatex(c, env, template, modifier) {
     check(snapshot(b).filter(el => !expectedB.some(known => known.id === el.id)).every(el => el.latex === formula2 && el.dataURL), "Repeated paste or duplicate lost modified formula");
     check(a.file === fileA && b.file === fileB && leaf === a.leaf, "Fixture identities changed");
     return { assertions: ["trusted cross-drawing copy and paste before and after editing with real MathJax", "independent formula data and decoded render", "resized formula and both drawings survive save/reopen", "repeated paste, duplicate, Alt-drag and undo/redo retain equation data"] };
+  }).finally(async () => {
+    const view = target?.view;
+    if (!view?.containerEl.isConnected) return;
+    if (view.excalidrawAPI && view.isDirty()) {
+      await c.waitForCleanup(() => !view.isSaveInProgress() && !view.isSynchronizing, "LaTeX destination save readiness");
+      const saved = await view.saveWithOutcome();
+      check(saved.status === "persisted", "LaTeX destination cleanup failed to persist");
+    }
+    await target.setViewState({ type: "empty", state: {} });
+    target.detach();
+    env.owned.delete(target);
   });
 }
 
