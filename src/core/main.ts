@@ -100,6 +100,7 @@ import { PackageManager } from "./managers/PackageManager";
 import { MonkeyPatchManager } from "./managers/MonkeyPatchManager";
 import ExcalidrawView from "../view/ExcalidrawView";
 import { isCanvasFlowchartNavigationShortcut } from "../view/managers/flowchartNavigationShortcut";
+import { handleTextSaveShortcut } from "../view/managers/textSaveShortcut";
 import { ExcalidrawSidepanelView } from "../view/sidepanel/Sidepanel";
 import { CommandManager } from "./managers/CommandManager";
 import { LucideIconPicker } from "src/view/sidepanel/LucideIconPicker";
@@ -766,12 +767,14 @@ export default class ExcalidrawPlugin extends Plugin {
     }
   }
 
-  public forceSaveActiveView(checking: boolean): boolean {
+  public forceSaveActiveView(checking: boolean, event?: KeyboardEvent): boolean {
     if (checking) {
       return Boolean(this.app.workspace.getActiveViewOfType(ExcalidrawView));
     }
     const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
     if (view) {
+      // Obsidian's root scope can receive Ctrl+S before the view's capture handler.
+      if (event && handleTextSaveShortcut(view, event)) return true;
       void view.forceSave();
       return true;
     }
@@ -989,7 +992,7 @@ export default class ExcalidrawPlugin extends Plugin {
       forceSaveCommand.hotkeys[0].key === "s" &&
       forceSaveCommand.hotkeys[0].modifiers.includes("Ctrl");
     const saveHandler = overridSaveShortcut
-      ? scope.register(["Ctrl"], "s", () => this.forceSaveActiveView(false))
+      ? scope.register(["Ctrl"], "s", (event) => this.forceSaveActiveView(false, event))
       : undefined;
     if (saveHandler) {
       scope.keys.unshift(scope.keys.pop()); // Force our handler to the front of the list

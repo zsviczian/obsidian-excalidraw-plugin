@@ -96,6 +96,7 @@ attempt; retain the exact failed evidence and make no unapproved product changes
 | `npm run verify:obsidian -- --extras-services` | Same preparation; real MathJax/Mermaid gateways and a single native PDF export |
 | `npm run verify:obsidian -- --behavior-matrix` | Same preparation; expanded desktop/main/split/nested/popout behavioral workflows |
 | `npm run verify:obsidian -- --stability` | Same preparation; unchanged six large-scene save/reopen cycles with passive first-commit state snapshots |
+| `npm run verify:obsidian -- --touch-investigations --device-profiles=phone-portrait-light,phone-landscape-light,tablet-portrait-full-light,tablet-landscape-full-light` | Actual Obsidian mobile emulation with trusted touch, the Markdown image first-shortcut probe, and two-drawing pinch tests on tablet profiles |
 | `npm run verify:obsidian:diagnostics` | Same fresh-build preparation, then the real unhandled-error negative control |
 
 The historical `verify:obsidian:plugin` name is retained as a command alias; it

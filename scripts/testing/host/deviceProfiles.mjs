@@ -1,4 +1,15 @@
 /** Transport-independent device obligations. Desktop emulation is not physical-device evidence. */
+export const touchWorkflowProfiles = [
+  "phone-portrait-light",
+  "phone-landscape-light",
+  "tablet-portrait-full-light",
+  "tablet-landscape-full-light",
+];
+export const touchWorkflowDeviceCaseIds = touchWorkflowProfiles.flatMap(id => [
+  "native:touch-tools-scroll:" + id,
+  "native:touch-embed-scroll:" + id,
+]);
+
 export function deviceProfiles() {
   const profiles = [];
   for (const theme of ["light", "dark"]) {

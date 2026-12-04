@@ -15,7 +15,7 @@ import { aggregateReports, sourceIdentity } from "./contracts.mjs";
 import { writeReportFiles } from "./reportFiles.mjs";
 import { forkPackageManager, packageManagerInvocation } from "./host/processTools.mjs";
 import { runPackageConsumer } from "./packageConsumers.mjs";
-import { deviceProfiles, breakpointProfiles } from "./host/deviceProfiles.mjs";
+import { deviceProfiles, breakpointProfiles, touchWorkflowDeviceCaseIds } from "./host/deviceProfiles.mjs";
 import { behavioralCases } from "./behaviorPlan.mjs";
 import { coverageChanges } from "./coverageChanges.mjs";
 import { workflowBundleCaseIds } from "./host/workflowBundle.mjs";
@@ -35,7 +35,7 @@ import { visualResourceCaseIds } from "./host/visualResources.mjs";
 export const requiredDeviceCases = [
   ...deviceProfiles(),
   ...breakpointProfiles(),
-].map((profile) => "native:device:" + profile.id).concat(kplexOntologyDeviceCaseIds, embedControlDeviceCaseIds, frameSemanticsDeviceCaseIds);
+].map((profile) => "native:device:" + profile.id).concat(kplexOntologyDeviceCaseIds, embedControlDeviceCaseIds, frameSemanticsDeviceCaseIds, touchWorkflowDeviceCaseIds);
 
 export const requiredNativeCases = [
   ...sidepanelPopoutCaseIds,

@@ -623,7 +623,7 @@
         }
       ],
       "fixtures": [
-        "Links/\u00c1rv\u00edzt\u0171r\u0151 \u6d4b\u8bd5.md"
+        "Links/Árvíztűrő 测试.md"
       ],
       "platforms": [
         "Windows desktop",
@@ -890,6 +890,7 @@
           "layer": "source",
           "path": "scripts/testing/markdownEmbeds.test.mjs",
           "cases": [
+            "node:scripts/testing/markdownEmbeds.test.mjs::drawing embed ignores a canceled touch and still opens on a stationary hold",
             "node:scripts/testing/markdownEmbeds.test.mjs::PDF postprocessing claims drawing images before native embed discovery",
             "node:scripts/testing/markdownEmbeds.test.mjs::synchronous embed ownership preserves native text and hybrid Markdown",
             "node:scripts/testing/markdownEmbeds.test.mjs::plugin unload releases Reading controls and context cleanup removes owners from its registry",
@@ -1714,6 +1715,10 @@
         {
           "path": "src/view/sidepanel/VisualResourcePanel.ts",
           "symbol": "export class VisualResourcePanel"
+        },
+        {
+          "path": "src/view/components/menu/ActionButton.tsx",
+          "symbol": "export class ActionButton"
         }
       ],
       "tests": [
@@ -1828,6 +1833,33 @@
           "cases": [
             "fork-browser:production:youtube-fullscreen",
             "fork-browser:development:youtube-fullscreen"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/markdownEmbeds.test.mjs",
+          "cases": [
+            "node:scripts/testing/markdownEmbeds.test.mjs::the tools button cancels a moving touch, preserves tap and keyboard activation, and pins once on hold"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/touchWorkflows.mjs",
+          "cases": [
+            "native:touch-tools-scroll:phone-portrait-light",
+            "native:touch-embed-scroll:phone-portrait-light",
+            "native:markdown-image-first-hotkey-3081:phone-portrait-light",
+            "native:touch-tools-scroll:phone-landscape-light",
+            "native:touch-embed-scroll:phone-landscape-light",
+            "native:markdown-image-first-hotkey-3081:phone-landscape-light",
+            "native:touch-tools-scroll:tablet-portrait-full-light",
+            "native:touch-embed-scroll:tablet-portrait-full-light",
+            "native:markdown-image-first-hotkey-3081:tablet-portrait-full-light",
+            "native:touch-tools-scroll:tablet-landscape-full-light",
+            "native:touch-embed-scroll:tablet-landscape-full-light",
+            "native:markdown-image-first-hotkey-3081:tablet-landscape-full-light",
+            "native:pinch-between-drawings-3025:tablet-portrait-full-light",
+            "native:pinch-between-drawings-3025:tablet-landscape-full-light"
           ]
         }
       ],

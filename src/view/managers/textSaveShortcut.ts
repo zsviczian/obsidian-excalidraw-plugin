@@ -30,12 +30,12 @@ export function handleSaveAsShortcut(
 export function handleTextSaveShortcut(
   view: ExcalidrawView,
   event: KeyboardEvent,
-): void {
+): boolean {
   if (
     !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey ||
     event.key.toLowerCase() !== "s"
   ) {
-    return;
+    return false;
   }
   const editable = event.target as HTMLTextAreaElement | null;
   const api = view.excalidrawAPI;
@@ -48,7 +48,7 @@ export function handleTextSaveShortcut(
     editable !== view.ownerDocument.activeElement ||
     !view.containerEl.contains(editable)
   ) {
-    return;
+    return false;
   }
   event.preventDefault();
   event.stopPropagation();
@@ -60,4 +60,5 @@ export function handleTextSaveShortcut(
   ) {
     void view.forceSave(false, true);
   }
+  return true;
 }
