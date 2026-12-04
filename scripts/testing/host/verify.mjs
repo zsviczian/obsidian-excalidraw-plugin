@@ -14,6 +14,7 @@ import { runEmbedControlsScenario } from "./embedControls.mjs";
 import { runEmbedRegressionsScenario } from "./embedRegressions.mjs";
 import { runEmbedReliabilityScenario } from "./embedReliability.mjs";
 import { runFrameSemanticsScenario } from "./frameSemantics.mjs";
+import { runIssueRegressionsScenario } from "./issueRegressions.mjs";
 import { runGroupedLinkClickScenario } from "./groupedLinkClick.mjs";
 import { runLatexInputScenario } from "./latexInput.mjs";
 import { runImageGeometryScenario } from "./imageGeometry.mjs";
@@ -103,6 +104,8 @@ const embedControls = coreScenarios || process.argv.includes("--embed-controls")
 const embedRegressions = coreScenarios || process.argv.includes("--embed-regressions");
 const embedReliability = coreScenarios || process.argv.includes("--embed-reliability");
 const frameSemantics = coreScenarios || process.argv.includes("--frame-semantics");
+const issueInvestigations = process.argv.includes("--issue-investigations");
+const issueRegressions = coreScenarios || issueInvestigations || process.argv.includes("--issue-regressions");
 const groupedLinkClick =
   coreScenarios || process.argv.includes("--grouped-link-click");
 const latexInput = coreScenarios || process.argv.includes("--latex-input");
@@ -191,6 +194,8 @@ const flags = [
   "--embed-regressions",
   "--embed-reliability",
   "--frame-semantics",
+  "--issue-regressions",
+  "--issue-investigations",
   "--grouped-link-click",
   "--latex-input",
   "--latex-preview",
@@ -388,6 +393,7 @@ try {
         ...(embedRegressions ? [runEmbedRegressionsScenario] : []),
         ...(embedReliability ? [runEmbedReliabilityScenario] : []),
         ...(frameSemantics ? [runFrameSemanticsScenario] : []),
+        ...(issueRegressions ? [context => runIssueRegressionsScenario({ ...context, investigateTray: issueInvestigations })] : []),
         ...(groupedLinkClick ? [runGroupedLinkClickScenario] : []),
         ...(latexInput ? [runLatexInputScenario] : []),
         ...(latexPreview
@@ -456,6 +462,7 @@ try {
         kplexOntology,
         embedControls,
         frameSemantics,
+        issueRegressions,
         touchInvestigations,
       });
       deviceReport.source = combination?.manifests.plugin || source;

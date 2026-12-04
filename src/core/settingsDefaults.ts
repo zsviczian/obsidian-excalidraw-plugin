@@ -89,6 +89,7 @@ export interface ExcalidrawSettings {
   annotatePreserveSize: boolean;
   displaySVGInPreview: boolean; //No longer used since 1.9.13
   previewImageType: PreviewImageType; //Introduced with 1.9.13
+  showDrawingEmbedToolbar: boolean;
   renderingConcurrency: number;
   imageCacheRetentionDays: number;
   allowImageCache: boolean;
@@ -445,6 +446,7 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   annotatePreserveSize: false,
   displaySVGInPreview: false,
   previewImageType: PreviewImageType.SVG,
+  showDrawingEmbedToolbar: true,
   renderingConcurrency: 3,
   imageCacheRetentionDays: 30,
   allowImageCache: true,

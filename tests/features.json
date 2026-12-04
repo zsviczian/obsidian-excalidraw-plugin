@@ -326,6 +326,14 @@
             "node:scripts/testing/drawingPadding.source.test.mjs::area range covers off-center scene edges beyond 2000 and ignores deleted elements",
             "node:scripts/testing/drawingPadding.source.test.mjs::padding geometry reads plain, compressed and legacy saved scenes without resolving embeds"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:embed-toolbar:main",
+            "native:latex-cross-drawing-paste"
+          ]
         }
       ],
       "fixtures": [
@@ -436,6 +444,20 @@
           "cases": [
             "table embeds with internal-embed wrappers: invalid render generations cannot remount controls or starve the renderer debounce",
             "table embeds with internal-embed wrappers: drawing Markdown self-embeds retain controls and the same lifecycle guards"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/legacyConversion.test.mjs",
+          "cases": [
+            "node:scripts/testing/legacyConversion.test.mjs::legacy export shortens long text IDs without changing literal text, links, or attachment data"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:legacy-drawing-conversion:embedded"
           ]
         }
       ],
@@ -619,6 +641,13 @@
             "node:scripts/testing/svgVaultLinks.test.mjs::vault SVG honors internal links=false without changing the source scene",
             "node:scripts/testing/svgVaultLinks.test.mjs::clipboard SVG honors internal links=true without changing the source scene",
             "node:scripts/testing/svgVaultLinks.test.mjs::clipboard SVG honors internal links=false without changing the source scene"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:drawing-svg-autolink-escaping"
           ]
         }
       ],
@@ -998,7 +1027,8 @@
           "cases": [
             "node:scripts/testing/embedControls.source.test.mjs::resize previews proportionally without writing, then commits once on the owned pointer release",
             "node:scripts/testing/embedControls.source.test.mjs::toolbar compatibility events cannot activate the surrounding native table cell",
-            "node:scripts/testing/embedControls.source.test.mjs::Escape, lost capture, stale source and visual replacement cancel without stale writes"
+            "node:scripts/testing/embedControls.source.test.mjs::Escape, lost capture, stale source and visual replacement cancel without stale writes",
+            "node:scripts/testing/embedControls.source.test.mjs::hiding embed actions closes toolbar sessions and leaves the existing resize control writable"
           ]
         },
         {
@@ -1209,6 +1239,24 @@
           "cases": [
             "native:markdown-embed-scroll-3055:main",
             "native:markdown-embed-scroll-3055:popout"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:embed-toolbar:main",
+            "native:embed-toolbar:phone",
+            "native:embed-toolbar:tablet",
+            "native:embed-live-preview-double-click",
+            "native:latex-cross-drawing-paste"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/latexPaste.source.test.mjs",
+          "cases": [
+            "node:scripts/testing/latexPaste.source.test.mjs::pasting an edited LaTeX equation isolates the conflicting file without changing unaffected IDs"
           ]
         }
       ],
@@ -1506,6 +1554,13 @@
             "native:ai-settings-preservation:main",
             "native:ai-settings-preservation:popout"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:embed-toolbar-settings-reload"
+          ]
         }
       ],
       "fixtures": [
@@ -1687,6 +1742,20 @@
             "node:scripts/testing/flowchartNavigationShortcut.test.mjs::flowchart scope leaves text fields, property popups and other modifier shortcuts alone",
             "node:scripts/testing/flowchartNavigationShortcut.test.mjs::flowchart scope requires one live selection and a ready editable canvas"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:secondary-context-menu:main",
+            "native:secondary-context-menu:phone",
+            "native:secondary-context-menu:tablet",
+            "native:mobile-active-leaf-open-as-drawing",
+            "native:mobile-active-leaf-restore:drawing",
+            "native:mobile-active-leaf-restore:markdown",
+            "native:mobile-active-leaf-reload:drawing",
+            "native:mobile-active-leaf-reload:markdown"
+          ]
         }
       ],
       "fixtures": [],
@@ -1860,6 +1929,13 @@
             "native:markdown-image-first-hotkey-3081:tablet-landscape-full-light",
             "native:pinch-between-drawings-3025:tablet-portrait-full-light",
             "native:pinch-between-drawings-3025:tablet-landscape-full-light"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:tray-vertical-panes"
           ]
         }
       ],

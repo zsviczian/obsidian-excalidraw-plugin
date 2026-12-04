@@ -194,6 +194,8 @@ export default {
   // Drawing embed controls (#3036)
   EMBED_OPEN_MODIFIER: "{keys}+щелчок: {action}",
   EMBED_ACTIONS: "Действия со встроенным рисунком",
+  EMBED_TOOLBAR_NAME: "Показывать панель инструментов встроенных рисунков",
+  EMBED_TOOLBAR_DESC: "Показывает действия для рисунков, встроенных в заметки Markdown, в режиме чтения и при живом предпросмотре.",
   EMBED_ADJUST_PADDING: "Изменить отступ",
   EMBED_RESET_PADDING: "Использовать отступ по умолчанию",
   EMBED_OPEN_DRAWING: "Открыть рисунок",

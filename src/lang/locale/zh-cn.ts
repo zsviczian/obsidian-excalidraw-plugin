@@ -191,6 +191,8 @@ export default {
   // Drawing embed controls (#3036)
   EMBED_OPEN_MODIFIER: "{keys}+单击：{action}",
   EMBED_ACTIONS: "嵌入绘图操作",
+  EMBED_TOOLBAR_NAME: "显示嵌入绘图工具栏",
+  EMBED_TOOLBAR_DESC: "在阅读视图和实时预览中显示 Markdown 笔记内嵌绘图的操作。",
   EMBED_ADJUST_PADDING: "调整边距",
   EMBED_RESET_PADDING: "使用默认边距",
   EMBED_OPEN_DRAWING: "打开绘图",

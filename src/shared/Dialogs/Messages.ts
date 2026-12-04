@@ -22,12 +22,15 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 - Browse visuals, named frames, stencils, and Lucide icons in **Visual Resources**. Organize favorites and playlists, and insert vault visuals into Excalidraw, Markdown, or Obsidian Canvas.
 - Start a new drawing with an editable **Thinking Framework**, or choose **Blank drawing** to start from scratch.
 - Excalidraw Automate scripts can render saved Markdown drawing embeds as SVG or PNG with the same thumbnail, frame, and sizing rules as Obsidian.
+- Hide the drawing embed toolbar in Markdown Reading view and Live Preview from the embed settings. [#3070](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3070)
 
 ## Fixed
 - Scroll through the Tools panel or past a drawing embedded in Markdown without triggering its press-and-hold action.
 - Ctrl/Cmd+S while editing canvas text saves the current drawing once. [#3069](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3069)
 - Drawings that open in Markdown embed as drawings unless \`excalidraw-embed-md\` is enabled, and Page Preview honors the hover setting again.
 - Markdown images fit their rendered content more closely. Existing images can change height when they are rendered again. [#3080](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3080)
+- Converting legacy drawings to Markdown preserves text, links, and embedded attachments that contain long element IDs. [#2724](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/2724)
+- Pasting an edited LaTeX equation into a drawing that already contains the earlier formula keeps both versions independent. [#2642](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/2642)
 `,
 "2.29.4": `
 ## New and improved

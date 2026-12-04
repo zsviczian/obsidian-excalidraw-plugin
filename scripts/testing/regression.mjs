@@ -27,6 +27,7 @@ import { embedControlCaseIds, embedControlDeviceCaseIds } from "./host/embedCont
 import { embedRegressionCaseIds } from "./host/embedRegressions.mjs";
 import { embedReliabilityCaseIds } from "./host/embedReliability.mjs";
 import { frameSemanticsCaseIds, frameSemanticsDeviceCaseIds } from "./host/frameSemantics.mjs";
+import { issueRegressionCaseIds, issueRegressionDeviceCaseIds } from "./host/issueRegressions.mjs";
 import { kplexOntologyCaseIds, kplexOntologyDeviceCaseIds } from "./host/kplexOntology.mjs";
 import { runtimeCompactionCaseIds } from "./host/runtimeCompaction.mjs";
 import { sidepanelPopoutCaseIds } from "./host/sidepanelPopout.mjs";
@@ -35,7 +36,7 @@ import { visualResourceCaseIds } from "./host/visualResources.mjs";
 export const requiredDeviceCases = [
   ...deviceProfiles(),
   ...breakpointProfiles(),
-].map((profile) => "native:device:" + profile.id).concat(kplexOntologyDeviceCaseIds, embedControlDeviceCaseIds, frameSemanticsDeviceCaseIds, touchWorkflowDeviceCaseIds);
+].map((profile) => "native:device:" + profile.id).concat(kplexOntologyDeviceCaseIds, embedControlDeviceCaseIds, frameSemanticsDeviceCaseIds, touchWorkflowDeviceCaseIds, issueRegressionDeviceCaseIds);
 
 export const requiredNativeCases = [
   ...sidepanelPopoutCaseIds,
@@ -49,6 +50,7 @@ export const requiredNativeCases = [
   ...embedControlCaseIds,
   ...embedRegressionCaseIds,
   ...embedReliabilityCaseIds,
+  ...issueRegressionCaseIds,
   ...frameSemanticsCaseIds,
   ...kplexOntologyCaseIds,
   ...behavioralCases().map((row) => row.testId),

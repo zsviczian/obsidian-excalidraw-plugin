@@ -17,6 +17,7 @@ import { runBehaviorMatrix } from "./behaviorMatrix.mjs";
 import { runKplexOntologyScenario } from "./kplexOntology.mjs";
 import { runEmbedControlsScenario } from "./embedControls.mjs";
 import { runFrameSemanticsScenario } from "./frameSemantics.mjs";
+import { runIssueRegressionsScenario, runMobileWorkspaceReload } from "./issueRegressions.mjs";
 import {acquireBrowserDiagnostics,classifyCLIErrorText,splitWindowErrors} from './browserDiagnostics.mjs';
 import { constrainedViewportMetrics, viewportInput } from "./deviceViewport.mjs";
 import { retryReadOnly } from "./readOnlyTransport.mjs";
@@ -37,6 +38,7 @@ export async function runDeviceMatrix({
   kplexOntology = false,
   embedControls = false,
   frameSemantics = false,
+  issueRegressions = false,
   touchInvestigations = false,
 }) {
   reportDir = resolve(reportDir);
@@ -125,6 +127,9 @@ export async function runDeviceMatrix({
         cli("dev:mobile", profile.mobile ? "on" : "off");
         currentMobile = profile.mobile;
         await ready();
+      }
+      if (issueRegressions && profile.id === "phone-portrait-light") {
+        report.tests.push(...await runMobileWorkspaceReload({ cli, drawingPath: path }));
       }
       evaluate(
         `(()=>{const theme=${JSON.stringify(profile.theme === "dark" ? "obsidian" : "moonstone")};if(app.vault.getConfig('theme')!==theme)app.changeTheme(theme);return JSON.stringify(true);})()`,
@@ -225,6 +230,13 @@ export async function runDeviceMatrix({
         frames = await runFrameSemanticsScenario({ cli, drawingPath: path, contexts: [profile.id.startsWith("phone-") ? "phone" : "tablet"], inputMode: "touch", viewportScale: viewportMetrics?.scale ?? 1 });
         report.tests.push(...frames.tests);
       }
+      let issues;
+      if (issueRegressions && ["phone-portrait-light", "tablet-portrait-full-light"].includes(profile.id)) {
+        issues = await runIssueRegressionsScenario({
+          cli, drawingPath: path, id: profile.id.startsWith("phone-") ? "phone" : "tablet", viewportScale: viewportMetrics?.scale ?? 1,
+        });
+        report.tests.push(...issues.tests);
+      }
       // Clearing viewport emulation resizes the real host again. Include that
       // teardown in the quiet/error gate before starting the next profile.
       if (viewportMetrics) {cli("dev:cdp", "method=Emulation.clearDeviceMetricsOverride", "params={}");viewportMetrics=null;}
@@ -235,13 +247,14 @@ export async function runDeviceMatrix({
         ...(ontology?.consoleErrors || []),
         ...(embeds?.consoleErrors || []),
         ...(frames?.consoleErrors || []),
+        ...(issues?.consoleErrors || []),
       ];
       const unexpected = unexpectedConsoleErrors(errors, expectedConsoleErrors),
         windowErrorText = cli("dev:errors").trim();
       const windowEvents=browserSession.read(),classified=splitWindowErrors(windowEvents),cliErrors=classifyCLIErrorText(windowErrorText);
       const errorGatePassed =
         unexpected.length === 0 &&
-        classified.unexpected.length===0 && cliErrors.unexpected.length===0 && browserIdle.status==='passed' && (!workflows||workflows.status==='passed') && (!ontology||ontology.status==='passed') && (!embeds||embeds.status==='passed') && (!frames||frames.status==='passed');
+        classified.unexpected.length===0 && cliErrors.unexpected.length===0 && browserIdle.status==='passed' && (!workflows||workflows.status==='passed') && (!ontology||ontology.status==='passed') && (!embeds||embeds.status==='passed') && (!frames||frames.status==='passed') && (!issues||issues.status==='passed');
       browserSession.dispose();browserSession=null;
       if(debuggerSession.transportDiagnostics?.length)report.transportDiagnostics.push(...debuggerSession.transportDiagnostics.map(item=>({profile:profile.id,...item})));
       debuggerSession.dispose();

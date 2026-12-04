@@ -196,6 +196,8 @@ export default {
   // Drawing embed controls (#3036)
   EMBED_OPEN_MODIFIER: "{keys}+clic: {action}",
   EMBED_ACTIONS: "Acciones del dibujo incrustado",
+  EMBED_TOOLBAR_NAME: "Mostrar la barra de herramientas de los dibujos incrustados",
+  EMBED_TOOLBAR_DESC: "Muestra las acciones de los dibujos incrustados en notas Markdown en la vista de lectura y la vista previa en vivo.",
   EMBED_ADJUST_PADDING: "Ajustar el margen",
   EMBED_RESET_PADDING: "Usar el margen predeterminado",
   EMBED_OPEN_DRAWING: "Abrir dibujo",
