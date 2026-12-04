@@ -567,15 +567,23 @@ async function exerciseLatex(c, env, template, modifier) {
     const altDrag = async point => {
       check(doc.elementFromPoint(point.x, point.y)?.matches("canvas.interactive"), "Formula drag target is outside the visible canvas");
       const to = { x: point.x + 42, y: point.y + 25 };
-      const modifiers = 1;
-      await input("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
-      await input("Input.dispatchKeyEvent", { type: "keyDown", key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 18, modifiers });
+      const events = [];
+      const observe = event => events.push({ type: event.type, alt: event.altKey, trusted: event.isTrusted, x: event.clientX, y: event.clientY, buttons: event.buttons });
+      for (const type of ["pointerdown", "pointermove", "pointerup"]) doc.addEventListener(type, observe, true);
       try {
-        await input("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", buttons: 1, modifiers, clickCount: 1 });
-        await input("Input.dispatchMouseEvent", { type: "mouseMoved", ...to, button: "left", buttons: 1, modifiers });
+        await input("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+        await input("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", buttons: 1, clickCount: 1 });
+        await input("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x + 12, y: point.y + 6, buttons: 1 });
+        await c.waitFor(() => b.excalidrawAPI.getAppState().selectedElementsAreBeingDragged, "trusted drag engages the selected LaTeX image");
+        await input("Input.dispatchMouseEvent", { type: "mouseMoved", ...to, buttons: 1, modifiers: 1 });
+        await c.waitFor(() => pictures(b).length === 5, "holding Alt during the drag creates a LaTeX duplicate");
       } finally {
-        await input("Input.dispatchMouseEvent", { type: "mouseReleased", ...to, button: "left", buttons: 0, modifiers, clickCount: 1 });
-        await input("Input.dispatchKeyEvent", { type: "keyUp", key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 18 });
+        try {
+          await input("Input.dispatchMouseEvent", { type: "mouseReleased", ...to, button: "left", buttons: 0, modifiers: 1, clickCount: 1 });
+        } finally {
+          for (const type of ["pointerdown", "pointermove", "pointerup"]) doc.removeEventListener(type, observe, true);
+          c.caseTrace = { ...c.caseTrace, altDrag: { point, to, events, pictureCount: pictures(b).length } };
+        }
       }
     };
     api.selectElements([current]);
@@ -619,11 +627,19 @@ async function exerciseLatex(c, env, template, modifier) {
     await c.waitFor(() => pictures(b).length === 3, "undo removes the duplicate");
     await click(() => b.contentEl.querySelector('[data-testid="button-redo"]'));
     await c.waitFor(() => pictures(b).length === 4, "redo restores the duplicate");
-    const restored = pictures(b).find(el => el.id === selected.id);
+    const restored = pictures(b).at(-1);
+    focus(b);
     b.excalidrawAPI.selectElements([restored]);
     b.excalidrawAPI.setViewport({ target: [restored], animation: false });
-    await c.waitFor(() => b.excalidrawAPI.getAppState().selectedElementIds[restored.id], "ready to Alt-drag the existing equation");
-    await altDrag(position(restored, 0.5));
+    let point, stable, stableSince;
+    await c.waitFor(() => {
+      point = position(restored, 0.5);
+      const signature = JSON.stringify(point);
+      if (stable !== signature) { stable = signature; stableSince = Date.now(); }
+      return b.excalidrawAPI.getAppState().selectedElementIds[restored.id] &&
+        doc.elementFromPoint(point.x, point.y)?.matches("canvas.interactive") && Date.now() - stableSince >= 120;
+    }, "ready to Alt-drag the existing equation");
+    await altDrag(point);
     await c.waitFor(() => pictures(b).length === 5, "Alt-drag duplicates instead of replacing the formula");
     verify(b, [...expectedB, ...snapshot(b).filter(el => !expectedB.some(known => known.id === el.id))]);
     check(snapshot(b).filter(el => !expectedB.some(known => known.id === el.id)).every(el => el.latex === formula2 && el.dataURL), "Repeated paste or duplicate lost modified formula");
