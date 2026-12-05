@@ -313,6 +313,11 @@ test("Google resolves once per concurrent family and obeys offline, on-demand an
   assert.equal(request.mock.callCount(), 4);
   assert.equal(settings.registry[0].id, "google:Fixture Sans");
   assert.equal(settings.registry[0].assets[0].unicodeRange, "U+0-FF");
+  const familyFolder = "Excalidraw/Fonts/Google Fonts/Fixture Sans";
+  const asset = settings.registry[0].assets[0];
+  assert.equal(asset.path, `${familyFolder}/${asset.fingerprint}.woff2`);
+  assert.ok(disk.has(asset.path));
+  assert.equal(JSON.parse(disk.get(`${familyFolder}/manifest.json`)).assets[0].path, asset.path);
   settings.registry.length = 0;
   settings.network = "offline";
   assert.deepEqual(picker(), []);

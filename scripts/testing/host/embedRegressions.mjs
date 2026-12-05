@@ -1016,6 +1016,9 @@ async function exercise(c, env, template, modifier, context, font) {
         check(storeOffline(lastFamily).checked, "saved family is not checked");
         const installed = manager.registry.find("google:" + lastFamily);
         const path = installed.assets[0].path;
+        const familyFolder = `${manager.registry.folder}/Google Fonts/${lastFamily}`;
+        check(app.vault.getFolderByPath(familyFolder) && path === `${familyFolder}/${installed.assets[0].fingerprint}.woff2`,
+          "the downloaded family is saved in a vault folder with spaces in its name");
         storeOffline(lastFamily).click();
         check(app.vault.getFileByPath(path), "unchecking removed a download before Apply");
         await pressSettings("Apply changes", dialog());

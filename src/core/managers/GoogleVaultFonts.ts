@@ -175,7 +175,7 @@ export class GoogleVaultFonts {
 
   private familyFolder(family: string): string {
     if (!GOOGLE_FAMILY_PATTERN.test(family)) throw this.unavailable();
-    return this.root + "/" + encodeURIComponent(family);
+    return this.root + "/" + family;
   }
 
   cancel(): void {
@@ -319,7 +319,7 @@ export class GoogleVaultFonts {
       if (entry.id !== "google:" + family || entry.source !== "google" || entry.metadataVersion !== 1 ||
           !entry.metadata || !Array.isArray(entry.assets) || !entry.assets.length || entry.assets.length > 200 ||
           entry.assets.some((asset) => typeof asset.path !== "string" ||
-            !asset.path.endsWith("/Google Fonts/" + encodeURIComponent(family) + "/" + asset.fingerprint + ".woff2") ||
+            !asset.path.endsWith("/Google Fonts/" + family + "/" + asset.fingerprint + ".woff2") ||
             !/^[a-f0-9]{64}$/.test(asset.fingerprint) || !Number.isInteger(asset.size) || asset.size <= 0 ||
             asset.size > MAX_FONT_BYTES || (asset.unicodeRange && !SUBSET_PATTERN.test(asset.unicodeRange)))) return;
       if (this.closed || this.moving || folder !== this.familyFolder(family)) return;
