@@ -18,6 +18,9 @@ export const insertLaTeXToView = (
 ) => {
   const app = view.plugin.app;
   const ea = getEA(view);
+  const api = view.excalidrawAPI;
+  const file = view.file;
+  const current = () => view.excalidrawAPI === api && view.file === file && !view.isClosingOrMigrating();
 
   void import("src/shared/Dialogs/Prompt").then(({ LaTexPrompt }) => {
     LaTexPrompt.Prompt(
@@ -27,32 +30,35 @@ export const insertLaTeXToView = (
       view.plugin.settings.latexBoilerplate,
     ).then(
       async (formula: string) => {
-        const lastLatexEl = ea
-          .getViewElements()
-          .filter(
-            (el) =>
-              el.type === "image" && view.excalidrawData.hasEquation(el.fileId),
-          )
-          .reduce(
-            (maxel, curr) =>
-              !maxel || curr.updated > maxel.updated ? curr : maxel,
-            undefined,
-          ) as ExcalidrawImageElement;
+        try {
+          if (!formula || !current()) return;
+          ea.setStyle({ strokeColor: api.getAppState().currentItemStrokeColor });
+          const lastLatexEl = ea
+            .getViewElements()
+            .filter(
+              (el) =>
+                el.type === "image" && view.excalidrawData.hasEquation(el.fileId),
+            )
+            .reduce(
+              (maxel, curr) =>
+                !maxel || curr.updated > maxel.updated ? curr : maxel,
+              undefined,
+            ) as ExcalidrawImageElement;
 
-        let scaleX = 1;
-        let scaleY = 1;
+          let scaleX = 1;
+          let scaleY = 1;
 
-        if (lastLatexEl) {
-          const equation = view.excalidrawData.getEquation(lastLatexEl.fileId);
-          const dataurl = await ea.tex2dataURL(equation.latex);
-          if (dataurl && dataurl.size.width > 0 && dataurl.size.height > 0) {
-            scaleX = lastLatexEl.width / dataurl.size.width;
-            scaleY = lastLatexEl.height / dataurl.size.height;
+          if (lastLatexEl) {
+            const equation = view.excalidrawData.getEquation(lastLatexEl.fileId);
+            const dataurl = await ea.tex2dataURL(equation.latex);
+            if (dataurl && dataurl.size.width > 0 && dataurl.size.height > 0) {
+              scaleX = lastLatexEl.width / dataurl.size.width;
+              scaleY = lastLatexEl.height / dataurl.size.height;
+            }
           }
-        }
 
-        if (formula) {
           const id = await ea.addLaTex(0, 0, formula, scaleX, scaleY);
+          if (!id || !current()) return;
           if (center) {
             const el = ea.getElement(id);
             if (el) {
@@ -63,11 +69,13 @@ export const insertLaTeXToView = (
             }
           }
           await ea.addElementsToView(!center, false, true);
-          ea.selectElementsInView([id]);
+          if (current()) ea.selectElementsInView([id]);
+        } finally {
+          ea.destroy();
         }
-        ea.destroy();
       },
       (e: unknown) => {
+        ea.destroy();
         // Promise rejection handler (e.g. user cancelled prompt or Extras plugin is missing)
         if (e && e instanceof Error) {
           errorlog({ message: "LaTeX Insertion aborted", error: e });

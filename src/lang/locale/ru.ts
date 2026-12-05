@@ -14,6 +14,7 @@ import {
 
 // русский
 export default {
+  UIFM_FRAME_DESC: "Выберите именованную рамку для вставки изображения. Выберите вариант по умолчанию, чтобы вставить рисунок как встраиваемый элемент.",
   // Visual Resources and Thinking Frameworks
   VR_INSERT_SELECTED: "Вставить выбранное в рисунок",
   VR_HAS_NAMED_FRAMES: "Есть именованные рамки",

@@ -4,7 +4,13 @@ import { sourceHarness } from "./sourceHarness.mjs";
 
 test("pasting an edited LaTeX equation isolates the conflicting file without changing unaffected IDs", async () => {
   let nextId = 0;
-  const graph = sourceHarness({ obsidian: { TFile: class {} }, "src/constants/constants": { fileid: () => "new-" + ++nextId } });
+  const unrelatedRender = () => { throw Error("Pasting must not decode or render an SVG"); };
+  const graph = sourceHarness({
+    obsidian: { TFile: class {} },
+    "src/constants/constants": { CaptureUpdateAction: { NEVER: "NEVER" }, fileid: () => "new-" + ++nextId },
+    "src/utils/embeddedAssetUtils": { svgToBase64: unrelatedRender },
+    "src/utils/svgImageUtils": { decodeSVGDataURL: unrelatedRender },
+  });
   try {
     const { preparePastedEquations } = await graph.importModule("src/shared/LaTeX.ts");
     const original = { latex: "V", isLoaded: true };

@@ -131,6 +131,13 @@ export function createExcalidrawRootElement(
           action: () => { void view.drawingImagePreview.open(element.id); } }] : [],
     });
     view.selectedElementActionsMenu.registerProvider({
+      id: "latex-image",
+      getActions: element => element.type === "image" && !view.excalidrawAPI?.getAppState().viewModeEnabled &&
+        view.excalidrawData?.hasEquation(element.fileId)
+        ? [{ id: "edit-latex-formula", title: t("EDIT_LATEX"), icon: "pencil",
+          action: () => { void view.openLaTeXEditor(element.id); } }] : [],
+    });
+    view.selectedElementActionsMenu.registerProvider({
       id: "markdown-image",
       getActions: (element) =>
         element.type === "image" && isMarkdownImageElement(view, element)

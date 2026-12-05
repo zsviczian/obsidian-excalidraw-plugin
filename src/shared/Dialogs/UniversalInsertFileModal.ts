@@ -1,48 +1,70 @@
-import { ButtonComponent, DropdownComponent, TFile } from "obsidian";
-import ExcalidrawView from "../../view/ExcalidrawView";
+import { FuzzySuggestModal, Modal, Notice, Setting, type ButtonComponent, type DropdownComponent, type FuzzyMatch, type TFile } from "obsidian";
+import type ExcalidrawView from "../../view/ExcalidrawView";
 import type ExcalidrawPlugin from "../../core/main";
-import { Modal, Setting, TextComponent } from "obsidian";
-import { FileSuggestionModal } from "../Suggesters/FileSuggestionModal";
 import {
+  ANIMATED_IMAGE_TYPES,
   IMAGE_TYPES,
+  MAX_IMAGE_SIZE,
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
-  MAX_IMAGE_SIZE,
-  ANIMATED_IMAGE_TYPES,
 } from "src/constants/constants";
-import {
-  insertEmbeddableToView,
-  insertImageToView,
-} from "src/utils/excalidrawViewUtils";
 import { getEA } from "src/core";
-import { InsertPDFModal } from "./InsertPDFModal";
 import { t } from "src/lang/helpers";
-import { hideElement, setStyle, showElement } from "src/utils/styleUtils";
-import {
-  getMarkdownHeadingSubpaths,
-  type MarkdownHeadingSubpath,
-} from "src/shared/Suggesters/markdownSubpathSuggester";
-import { insertMarkdownImage } from "src/shared/MarkdownImage";
 import { EmbeddedFile } from "src/shared/EmbeddedFileLoader";
+import { insertMarkdownImage } from "src/shared/MarkdownImage";
+import { getVaultFileSuggestions } from "src/shared/Suggesters/FileSuggestionModal";
+import { getSortedLinkMatches, renderLinkSuggestion } from "src/shared/Suggesters/LinkSuggesterUtils";
+import { getMarkdownHeadingSubpaths } from "src/shared/Suggesters/markdownSubpathSuggester";
+import type { LinkSuggestion } from "src/types/types";
+import { errorlog } from "src/utils/coreUtils";
+import { rewriteDrawingPreviewLink } from "src/utils/drawingPreviewLink";
+import { readDrawingPreviewElements } from "src/utils/drawingPreviewScene";
+import { insertEmbeddableToView, insertImageToView } from "src/utils/excalidrawViewUtils";
+import { getSceneFrames } from "src/utils/frameMetadata";
+import { InsertPDFModal } from "./InsertPDFModal";
 
 export type UniversalInsertFileAction = "image" | "embeddable";
+type InsertAction = UniversalInsertFileAction | "pdf";
+
+class VaultFilePicker extends FuzzySuggestModal<LinkSuggestion> {
+  constructor(
+    private readonly plugin: ExcalidrawPlugin,
+    private readonly files: LinkSuggestion[],
+    private readonly select: (file: TFile) => void,
+  ) {
+    super(plugin.app);
+    this.limit = 20;
+    this.setPlaceholder(t("SELECT_FILE_TO_INSERT"));
+    this.emptyStateText = t("NO_MATCH");
+  }
+
+  getItems(): LinkSuggestion[] { return this.files; }
+  getItemText(item: LinkSuggestion): string { return item.path + (item.alias ? `|${item.alias}` : ""); }
+  getSuggestions(query: string): FuzzyMatch<LinkSuggestion>[] { return getSortedLinkMatches(query, this.files); }
+  renderSuggestion(result: FuzzyMatch<LinkSuggestion>, itemEl: HTMLElement): void {
+    renderLinkSuggestion(this.plugin, result, itemEl, this.emptyStateText);
+  }
+  onChooseItem(item: LinkSuggestion): void { this.select(item.file); }
+}
 
 export class UniversalInsertFileModal extends Modal {
   private center: { x: number; y: number } = { x: 0, y: 0 };
-  private file: TFile;
-  private preferredAction: UniversalInsertFileAction | null = null;
+  private readonly api: ExcalidrawView["excalidrawAPI"];
+  private readonly drawing: TFile;
 
   constructor(
     private plugin: ExcalidrawPlugin,
     private view: ExcalidrawView,
   ) {
     super(plugin.app);
-    const appState = view.excalidrawAPI.getAppState();
+    this.api = view.excalidrawAPI;
+    this.drawing = view.file;
+    const appState = this.api.getAppState();
     const containerRect = view.containerEl.getBoundingClientRect();
     const viewportWidth =
-      window.innerWidth || activeDocument.documentElement.clientWidth;
+      view.ownerWindow.innerWidth || view.containerEl.ownerDocument.documentElement.clientWidth;
     const viewportHeight =
-      window.innerHeight || activeDocument.documentElement.clientHeight;
+      view.ownerWindow.innerHeight || view.containerEl.ownerDocument.documentElement.clientHeight;
 
     const curViewport = sceneCoordsToViewportCoords(
       {
@@ -54,7 +76,7 @@ export class UniversalInsertFileModal extends Modal {
 
     if (
       curViewport.x >= containerRect.left + 150 &&
-      curViewport.y <= containerRect.right - 150 &&
+      curViewport.x <= containerRect.right - 150 &&
       curViewport.y >= containerRect.top + 150 &&
       curViewport.y <= containerRect.bottom - 150
     ) {
@@ -76,273 +98,136 @@ export class UniversalInsertFileModal extends Modal {
     }
   }
 
-  private onKeyDown: (evt: KeyboardEvent) => void;
+  private isCurrent(): boolean {
+    return this.plugin._loaded && this.view.file === this.drawing &&
+      this.view.excalidrawAPI === this.api && !this.view.isClosingOrMigrating() &&
+      !this.api.getAppState().viewModeEnabled;
+  }
 
-  open(
-    file?: TFile,
-    center?: { x: number; y: number },
-    preferredAction?: UniversalInsertFileAction,
-  ) {
-    this.file = file;
+  open(file?: TFile, center?: { x: number; y: number }, preferredAction?: UniversalInsertFileAction): void {
     this.center = center ?? this.center;
-    this.preferredAction = preferredAction ?? null;
-    super.open();
-  }
-
-  onOpen(): void {
-    const modalEl = this.modalEl;
-    modalEl.classList.add("excalidraw-modal");
-    this.containerEl.classList.add("excalidraw-release");
-    this.containerEl.classList.add("excalidraw-modal");
-    this.titleEl.setText(t("UIFM_TITLE"));
-    void this.createForm();
-  }
-
-  async createForm() {
-    const ce = this.contentEl;
-    let sectionPicker: DropdownComponent;
-    let actionIFrame: ButtonComponent;
-    let actionImage: ButtonComponent;
-    let actionPDF: ButtonComponent;
-    let anchorTo100: boolean = false;
-    let file = this.file;
-    let fileSections: MarkdownHeadingSubpath[] = [];
-
-    const updateForm = async () => {
-      const ea = this.plugin.ea;
-      const isSelf = file === this.view.file;
-      const isMarkdown =
-        file && file.extension === "md" && !ea.isExcalidrawFile(file);
-      const isImage =
-        file &&
-        (IMAGE_TYPES.contains(file.extension) || ea.isExcalidrawFile(file));
-      const isAnimatedImage =
-        file && ANIMATED_IMAGE_TYPES.contains(file.extension);
-      const isIFrame = file && !isImage;
-      const isPDF = file && file.extension === "pdf";
-      const isExcalidraw = file && ea.isExcalidrawFile(file);
-
-      fileSections =
-        file?.extension === "md"
-          ? await getMarkdownHeadingSubpaths(
-              this.app,
-              file,
-              Boolean(isExcalidraw),
-            )
-          : [];
-
-      while (sectionPicker.selectEl.options.length > 0) {
-        sectionPicker.selectEl.remove(0);
-      }
-      if (isMarkdown || (isExcalidraw && fileSections.length > 0)) {
-        showElement(sectionPickerSetting.settingEl);
-        showElement(sectionPicker.selectEl);
-        if (!isSelf) {
-          sectionPicker.addOption("", t("SHOW_ENTIRE_FILE"));
-        }
-        fileSections.forEach((section) => {
-          sectionPicker.addOption(section.subpath, section.display);
-        });
-      } else {
-        hideElement(sectionPickerSetting.settingEl);
-        hideElement(sectionPicker.selectEl);
-      }
-
-      if (isExcalidraw && !isSelf) {
-        showElement(sizeToggleSetting.settingEl);
-      } else {
-        hideElement(sizeToggleSetting.settingEl);
-      }
-
-      if (
-        (!isSelf && (isImage || file?.extension === "md")) ||
-        (isSelf && isExcalidraw && fileSections.length > 0)
-      ) {
-        showElement(actionImage.buttonEl);
-      } else {
-        hideElement(actionImage.buttonEl);
-      }
-
-      if (
-        isIFrame ||
-        isAnimatedImage ||
-        (isExcalidraw && (!isSelf || fileSections.length > 0))
-      ) {
-        showElement(actionIFrame.buttonEl);
-      } else {
-        hideElement(actionIFrame.buttonEl);
-      }
-
-      if (isPDF) {
-        showElement(actionPDF.buttonEl);
-      } else {
-        hideElement(actionPDF.buttonEl);
-      }
-    };
-
-    const currentFileSections = await getMarkdownHeadingSubpaths(
-      this.app,
-      this.view.file,
-      true,
-    );
-
-    const search = new TextComponent(ce);
-    setStyle(search.inputEl, { width: "100%" });
-    const suggester = new FileSuggestionModal(
-      this.app,
-      search,
-      this.app.vault
-        .getFiles()
-        .filter(
-          (f: TFile) => currentFileSections.length > 0 || f !== this.view.file,
-        ),
-      this.plugin,
-    );
-    search.onChange(() => {
-      file = suggester.getSelectedItem();
-      void updateForm();
+    void this.chooseFile(file, preferredAction).catch((error: unknown) => {
+      if (!this.isCurrent()) return;
+      errorlog({ where: "UniversalInsertFileModal.open", error });
+      new Notice(t("ERROR_TRY_AGAIN"));
     });
+  }
 
-    const sectionPickerSetting = new Setting(ce)
-      .setName(t("UIFM_SECTION_HEAD"))
-      .addDropdown((dropdown) => {
-        sectionPicker = dropdown;
-        setStyle(sectionPicker.selectEl, { width: "100%" });
-      });
-
-    const sizeToggleSetting = new Setting(ce)
-      .setName(t("UIFM_ANCHOR"))
-      .setDesc(t("UIFM_ANCHOR_DESC"))
-      .addToggle((toggle) => {
-        toggle.setValue(anchorTo100).onChange((value) => {
-          anchorTo100 = value;
-        });
-      });
-
-    new Setting(ce)
-      .addButton((button) => {
-        if (this.preferredAction === "embeddable") {
-          button.setCta();
-        }
-        button.setButtonText(t("UIFM_BTN_EMBEDDABLE")).onClick(async () => {
-          const path = this.app.metadataCache.fileToLinktext(
-            file,
-            this.view.file.path,
-            file.extension === "md",
-          );
-          const ea = getEA(this.view);
-          ea.selectElementsInView([
-            await insertEmbeddableToView(
-              ea,
-              this.center,
-              //this.view.currentPosition,
-              undefined,
-              `[[${path}${sectionPicker.selectEl.value}]]`,
-            ),
-          ]);
-          ea.destroy();
-          this.close();
-        });
-        actionIFrame = button;
-      })
-      .addButton((button) => {
-        button.setButtonText(t("UIFM_BTN_PDF")).onClick(() => {
-          const insertPDFModal = new InsertPDFModal(this.plugin, this.view);
-          insertPDFModal.open(file);
-          this.close();
-        });
-        actionPDF = button;
-      })
-      .addButton((button) => {
-        if (this.preferredAction === "image") {
-          button.setCta();
-        }
-        button.setButtonText(t("UIFM_BTN_IMAGE")).onClick(async () => {
-          const isMarkdown =
-            file &&
-            file.extension === "md" &&
-            !this.plugin.isExcalidrawFile(file);
-          const section = sectionPicker.selectEl.value;
-          if (isMarkdown || (file?.extension === "md" && section)) {
-            await insertMarkdownImage(
-              this.view,
-              section
-                ? new EmbeddedFile(
-                    this.plugin,
-                    this.view.file.path,
-                    `${file.path}${section}`,
-                  )
-                : file,
-              this.center,
-            );
-          } else {
-            const ea = getEA(this.view);
-            ea.selectElementsInView([
-              await insertImageToView(
-                ea,
-                this.center,
-                file,
-                ea.isExcalidrawFile(file) ? !anchorTo100 : undefined,
-              ),
-            ]);
-            ea.destroy();
-          }
-          this.close();
-        });
-        actionImage = button;
-      });
-
-    this.view.ownerWindow.addEventListener(
-      "keydown",
-      (this.onKeyDown = (evt: KeyboardEvent) => {
-        const isVisible = (b: ButtonComponent) =>
-          b.buttonEl.style.display !== "none";
-        switch (evt.key) {
-          case "Escape":
-            this.close();
-            return;
-          case "Enter":
-            if (
-              isVisible(actionIFrame) &&
-              !isVisible(actionImage) &&
-              !isVisible(actionPDF)
-            ) {
-              actionIFrame.buttonEl.click();
-              return;
-            }
-            if (
-              isVisible(actionImage) &&
-              !isVisible(actionIFrame) &&
-              !isVisible(actionPDF)
-            ) {
-              actionImage.buttonEl.click();
-              return;
-            }
-            if (
-              isVisible(actionPDF) &&
-              !isVisible(actionIFrame) &&
-              !isVisible(actionImage)
-            ) {
-              actionPDF.buttonEl.click();
-              return;
-            }
-            return;
-        }
-      }),
-    );
-
-    search.inputEl.focus();
-    if (file) {
-      search.setValue(file.path);
-      suggester.close();
+  private async chooseFile(file: TFile | undefined, preferredAction: UniversalInsertFileAction | undefined): Promise<void> {
+    if (!this.isCurrent()) return;
+    if (!file) {
+      const sections = await getMarkdownHeadingSubpaths(this.app, this.drawing, true);
+      if (!this.isCurrent()) return;
+      const files = this.app.vault.getFiles().filter(candidate => candidate !== this.drawing || sections.length);
+      new VaultFilePicker(this.plugin, getVaultFileSuggestions(this.app, files), selected => {
+        this.view.ownerWindow.queueMicrotask(() => this.open(selected, undefined, preferredAction));
+      }).open();
+      return;
     }
-    void updateForm();
+
+    const extension = file.extension.toLowerCase();
+    const drawing = this.plugin.isExcalidrawFile(file);
+    const markdown = extension === "md";
+    const self = file === this.drawing;
+    const animated = ANIMATED_IMAGE_TYPES.includes(extension);
+    const image = IMAGE_TYPES.includes(extension);
+    const actions: InsertAction[] = drawing || markdown ? ["embeddable", "image"]
+      : extension === "pdf" ? ["embeddable", "pdf"]
+      : animated && image ? ["embeddable", "image"]
+      : image ? ["image"] : ["embeddable"];
+    if (actions.length === 1) {
+      await this.insert(file, actions[0]);
+      return;
+    }
+
+    const headings = markdown ? await getMarkdownHeadingSubpaths(this.app, file, drawing) : [];
+    if (!this.isCurrent() || (self && !headings.length)) return;
+    const frames = drawing && !self
+      ? getSceneFrames(await readDrawingPreviewElements(this.app.vault, file)).filter(frame => typeof frame.name === "string" && frame.name.trim() && /^[A-Za-z0-9_-]+$/.test(frame.id))
+      : [];
+    if (!this.isCurrent()) return;
+
+    super.open();
+    this.containerEl.addClass("excalidraw-release", "excalidraw-modal");
+    this.modalEl.addClass("excalidraw-modal");
+    this.titleEl.setText(t("UIFM_TITLE"));
+    this.contentEl.createEl("p", { text: file.name, attr: { title: file.path } });
+    let targetPicker: DropdownComponent;
+    let embeddableButton: ButtonComponent;
+    let anchor = false;
+    if (headings.length || frames.length) {
+      new Setting(this.contentEl)
+        .setName(t(frames.length ? "FRAME_PICK" : "UIFM_SECTION_HEAD"))
+        .setDesc(frames.length ? t("UIFM_FRAME_DESC") : "")
+        .addDropdown(dropdown => {
+          if (!self) dropdown.addOption("", t(drawing ? "FRAME_DEFAULT" : "SHOW_ENTIRE_FILE"));
+          for (const heading of headings) dropdown.addOption(heading.subpath, heading.display);
+          const counts = new Map<string, number>();
+          for (const frame of frames) counts.set(frame.name, (counts.get(frame.name) ?? 0) + 1);
+          for (const frame of frames) {
+            const reference = rewriteDrawingPreviewLink(file.path, { frame: frame.id })?.slice(file.path.length);
+            if (!reference) continue;
+            const label = counts.get(frame.name) > 1 ? `${frame.name} (${frame.id})` : frame.name;
+            dropdown.addOption(reference, label);
+          }
+          targetPicker = dropdown;
+          dropdown.onChange(target => embeddableButton?.setDisabled(target.startsWith("#^frame=")));
+        });
+    }
+    if (drawing && !self) {
+      new Setting(this.contentEl).setName(t("UIFM_ANCHOR")).setDesc(t("UIFM_ANCHOR_DESC"))
+        .addToggle(toggle => toggle.onChange(value => { anchor = value; }));
+    }
+    const buttons = new Setting(this.contentEl);
+    const labels = { image: "UIFM_BTN_IMAGE", embeddable: "UIFM_BTN_EMBEDDABLE", pdf: "UIFM_BTN_PDF" } as const;
+    for (const action of actions) {
+      buttons.addButton(button => {
+        if (action === "embeddable") embeddableButton = button;
+        if (preferredAction === action) button.setCta();
+        button.setButtonText(t(labels[action])).onClick(async () => {
+          const target = targetPicker?.getValue() ?? "";
+          if (action === "embeddable" && target.startsWith("#^frame=")) return;
+          this.close();
+          try {
+            await this.insert(file, action, target, anchor);
+          } catch (error: unknown) {
+            if (!this.isCurrent()) return;
+            errorlog({ where: "UniversalInsertFileModal.insert", error });
+            new Notice(t("ERROR_TRY_AGAIN"));
+          }
+        });
+      });
+    }
+  }
+
+  private async insert(file: TFile, action: InsertAction, target = "", anchor = false): Promise<void> {
+    if (!this.isCurrent()) return;
+    if (action === "pdf") {
+      new InsertPDFModal(this.plugin, this.view).open(file);
+      return;
+    }
+    const markdown = file.extension.toLowerCase() === "md";
+    const drawing = this.plugin.isExcalidrawFile(file);
+    const frame = target.startsWith("#^frame=");
+    if (action === "image" && markdown && (!drawing || (target && !frame))) {
+      await insertMarkdownImage(this.view, target
+        ? new EmbeddedFile(this.plugin, this.drawing.path, `${file.path}${target}`)
+        : file, this.center);
+      return;
+    }
+    const ea = getEA(this.view);
+    try {
+      const path = this.app.metadataCache.fileToLinktext(file, this.drawing.path, markdown);
+      const id = action === "embeddable"
+        ? await insertEmbeddableToView(ea, this.center, undefined, `[[${path}${target}]]`)
+        : await insertImageToView(ea, this.center, target ? `${file.path}${target}` : file, drawing ? !anchor : undefined);
+      if (id && this.isCurrent()) ea.selectElementsInView([id]);
+    } finally {
+      ea.destroy();
+    }
   }
 
   onClose(): void {
-    this.view.ownerWindow.removeEventListener("keydown", this.onKeyDown);
-    this.view = null;
-    this.file = null;
-    this.plugin = null;
+    this.contentEl.empty();
   }
 }

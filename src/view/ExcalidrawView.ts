@@ -152,7 +152,7 @@ import {
   ClipboardData,
   ParsedDataTransferFile,
 } from "@zsviczian/excalidraw/types/excalidraw/clipboard";
-import { preparePastedEquations, updateEquation } from "../shared/LaTeX";
+import { preparePastedEquations, refreshEquationColors, updateEquation } from "../shared/LaTeX";
 import {
   EmbeddedFile,
   EmbeddedFilesLoader,
@@ -1505,60 +1505,60 @@ export default class ExcalidrawView
   }
 
   async openLaTeXEditor(eqId: string) {
-    if (await this.excalidrawData.syncElements(this.getScene())) {
-      //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/1994
+    const api = this.excalidrawAPI;
+    const file = this.file;
+    const drawing = this.excalidrawData;
+    const current = () => this.excalidrawAPI === api && this.file === file &&
+      this.excalidrawData === drawing && !this.isClosingOrMigrating();
+    if (!api || !current() || api.getAppState().viewModeEnabled) return;
+    if (await drawing.syncElements(this.getScene())) {
+      // https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/1994
+      if (!current()) return;
       await this.forceSave(true, false);
     }
-    const el = this.getViewElements().find(
-      (el: ExcalidrawElement) => el.id === eqId && el.type === "image",
-    ) as ExcalidrawImageElement;
-    if (!el) {
-      return;
-    }
-
-    const fileId = el.fileId;
-
-    let equation = this.excalidrawData.getEquation(fileId)?.latex;
+    if (!current()) return;
+    const getImage = () => this.getViewElements().find(
+      (element): element is ExcalidrawImageElement => element.id === eqId && element.type === "image",
+    );
+    const fileId = getImage()?.fileId;
+    if (!fileId) return;
+    let equation = drawing.getEquation(fileId)?.latex;
     if (!equation) {
       await this.save(false);
-      equation = this.excalidrawData.getEquation(fileId)?.latex;
-      if (!equation) {
-        return;
-      }
+      if (!current()) return;
+      equation = drawing.getEquation(fileId)?.latex;
+      if (!equation) return;
     }
-
-    LaTexPrompt.Prompt(this.plugin, this.app, t("ENTER_LATEX"), equation).then(
-      (formula: string) => {
-        void (async () => {
-          if (!formula || formula === equation) {
-            return;
-          }
-          this.excalidrawData.setEquation(fileId, {
-            latex: formula,
-            isLoaded: false,
-          });
-          const ea = getEA(this);
-          ea.copyViewElementsToEAforEditing([el]);
-          ea.addAppendUpdateCustomData(el.id, { latex: formula });
-          const dataurl = await ea.tex2dataURL(equation);
-          if (dataurl && dataurl.size.height > 0 && dataurl.size.width > 0) {
-            ea.addAppendUpdateCustomData(el.id, {
-              latexscale: {
-                scaleX: el.width / dataurl.size.width,
-                scaleY: el.height / dataurl.size.height,
-              },
-            });
-          }
-          await ea.addElementsToView(false, false, false, false);
-          await this.save(false);
-          await updateEquation(formula, fileId, this, (files, view) => {
-            void addFiles(files, view);
-          });
-          this.setDirty();
-        })();
-      },
-      () => {},
-    );
+    const formula = await LaTexPrompt.Prompt(this.plugin, this.app, t("ENTER_LATEX"), equation).catch((): null => null);
+    if (!current() || !formula || formula === equation) return;
+    const ea = getEA(this);
+    try {
+      const image = await ea.tex2dataURL(equation);
+      if (!current() || drawing.getEquation(fileId)?.latex !== equation) return;
+      const element = getImage();
+      if (!element || element.fileId !== fileId) return;
+      drawing.setEquation(fileId, { latex: formula, isLoaded: false });
+      ea.copyViewElementsToEAforEditing([element]);
+      ea.addAppendUpdateCustomData(element.id, { latex: formula });
+      if (image && image.size.height > 0 && image.size.width > 0) {
+        ea.addAppendUpdateCustomData(element.id, {
+          latexscale: {
+            scaleX: element.width / image.size.width,
+            scaleY: element.height / image.size.height,
+          },
+        });
+      }
+      await ea.addElementsToView(false, false, false, false);
+      if (!current()) return;
+      await this.save(false);
+      if (!current()) return;
+      await updateEquation(formula, fileId, this, (files, view) => {
+        void addFiles(files, view);
+      });
+      if (current()) this.setDirty();
+    } finally {
+      ea.destroy();
+    }
   }
 
   async openEmbeddedLinkEditor(imgId: string) {
@@ -6061,7 +6061,25 @@ export default class ExcalidrawView
     });
   }
 
+  private equationRefreshPending = false;
+  private lastEquationElements: readonly ExcalidrawElement[];
+  private lastEquationFiles: BinaryFiles;
+
   public onChange(et: ExcalidrawElement[], st: AppState, files: BinaryFiles) {
+    if (this.excalidrawAPI && this.excalidrawData?.getEquationEntries()?.next().value &&
+      (this.lastEquationElements !== et || this.lastEquationFiles !== files) && !this.equationRefreshPending) {
+      this.equationRefreshPending = true;
+      const api = this.excalidrawAPI;
+      const drawing = this.excalidrawData;
+      const file = this.file;
+      this.ownerWindow.queueMicrotask(() => {
+        this.equationRefreshPending = false;
+        if (this.excalidrawAPI !== api || this.excalidrawData !== drawing || this.file !== file || this.isClosingOrMigrating()) return;
+        this.lastEquationElements = api.getSceneElements();
+        this.lastEquationFiles = api.getFiles();
+        refreshEquationColors(this);
+      });
+    }
     this.selectedElementActionsMenu?.update(et, st);
     if (st.activeTool?.type) {
       if (st.activeTool.type === "image") {
@@ -7260,20 +7278,21 @@ export default class ExcalidrawView
       }
     }
 
-    if (this.isLinkSelected()) {
-      const isFormula =
-        !this.getSelectedTextElement()?.id &&
-        this.excalidrawData.hasEquation(this.getSelectedImageElement()?.fileId);
+    const selectedText = this.getSelectedTextElement();
+    const selectedImage = selectedText.id ? null : this.getSelectedImageElement();
+    if (selectedText.id || (selectedImage.id
+      ? !this.excalidrawData.hasEquation(selectedImage.fileId)
+      : this.getSelectedElementWithLink().id)) {
       contextMenuActions.push([
         renderContextMenuAction(
           React,
-          isFormula ? t("EDIT_LATEX") : t("OPEN_LINK_CLICK"),
+          t("OPEN_LINK_CLICK"),
           () => {
             const event = emulateKeysForLinkClick("new-tab");
             void this.handleLinkClick(event, true);
           },
           onClose,
-          isFormula ? "editFormula" : "openLink",
+          "openLink",
         ),
       ]);
     }

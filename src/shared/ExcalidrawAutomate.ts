@@ -101,7 +101,7 @@ import {
   SceneData,
 } from "@zsviczian/excalidraw/types/excalidraw/types";
 import { EmbeddedFile, EmbeddedFilesLoader } from "./EmbeddedFileLoader";
-import { tex2dataURL } from "./LaTeX";
+import { colorEquationSVG, tex2dataURL } from "./LaTeX";
 import type { MathJaxRenderOptions } from "src/types/mathJaxTypes";
 import {
   LatexSuitePlugin,
@@ -3231,6 +3231,7 @@ export class ExcalidrawAutomate {
       return null;
     }
     const id = nanoid();
+    const stroke = this.style.strokeColor;
     const image = await tex2dataURL(tex, 4, this.plugin, options);
     if (!image) {
       return null;
@@ -3238,7 +3239,7 @@ export class ExcalidrawAutomate {
     this.imagesDict[image.fileId] = {
       mimeType: image.mimeType,
       id: image.fileId,
-      dataURL: image.dataURL,
+      dataURL: colorEquationSVG(image.dataURL, stroke, this.targetView?.ownerDocument ?? document),
       created: image.created,
       file: null,
       hasSVGwithBitmap: false,
@@ -3256,6 +3257,7 @@ export class ExcalidrawAutomate {
       id
     ] as Mutable<ExcalidrawImageElement>;
     imageElement.fileId = image.fileId;
+    imageElement.strokeColor = stroke;
     this.addAppendUpdateCustomData(id, { latex: tex });
     imageElement.scale = [Math.sign(scaleX), Math.sign(scaleY)];
     return id;

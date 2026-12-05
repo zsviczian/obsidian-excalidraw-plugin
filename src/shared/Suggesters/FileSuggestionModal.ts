@@ -19,6 +19,28 @@ import {
 } from "src/constants/constants";
 import { setStyle } from "src/utils/styleUtils";
 
+/** Resolve file and alias rows from the same vault files in both picker layouts. */
+export function getVaultFileSuggestions(app: App, items: TFile[]): LinkSuggestion[] {
+  const filesAndAliases = [];
+  for (const file of items) {
+    const path = file.path;
+    filesAndAliases.push({ file, path, alias: "" });
+    const metadata = app.metadataCache.getFileCache(file); // Get metadata for the file
+    const frontmatterAliases: unknown = metadata?.frontmatter?.aliases;
+    const aliases: readonly unknown[] = typeof frontmatterAliases === "string"
+      ? [frontmatterAliases]
+      : Array.isArray(frontmatterAliases) ? frontmatterAliases : [];
+
+    for (const alias of aliases) {
+      if (typeof alias !== "string" || !alias) {
+        continue;
+      }
+      filesAndAliases.push({ file, path, alias });
+    }
+  }
+  return filesAndAliases;
+}
+
 export class FileSuggestionModal extends SuggestionModal<LinkSuggestion> {
   text: TextComponent;
   cache: CachedMetadata;
@@ -32,23 +54,7 @@ export class FileSuggestionModal extends SuggestionModal<LinkSuggestion> {
     items: TFile[],
     private plugin: ExcalidrawPlugin,
   ) {
-    const filesAndAliases = [];
-    for (const file of items) {
-      const path = file.path;
-      filesAndAliases.push({ file, path, alias: "" });
-      const metadata = app.metadataCache.getFileCache(file); // Get metadata for the file
-      const frontmatterAliases: unknown = metadata?.frontmatter?.aliases;
-      const aliases: readonly unknown[] = typeof frontmatterAliases === "string"
-        ? [frontmatterAliases]
-        : Array.isArray(frontmatterAliases) ? frontmatterAliases : [];
-
-      for (const alias of aliases) {
-        if (typeof alias !== "string" || !alias) {
-          continue;
-        }
-        filesAndAliases.push({ file, path, alias });
-      }
-    }
+    const filesAndAliases = getVaultFileSuggestions(app, items);
     super(app, input.inputEl, filesAndAliases);
     this.limit = 20;
     this.filesAndAliases = filesAndAliases;
