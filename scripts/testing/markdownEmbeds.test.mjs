@@ -357,6 +357,31 @@ test("Reading callbacks deduplicate deferred renders and retire controls when th
   assert.equal(f.controlInstances[1]._loaded, false);
 });
 
+test("a native Live Preview placeholder uses the drawing renderer and follows a padding reference change", async () => {
+  const f = fixture();
+  const embed = new f.Element("internal-embed is-loaded markdown-embed");
+  embed.setAttribute("src", f.targetFile.path);
+  assert.equal(f.processor.renderLivePreviewDrawingEmbed(embed, f.ctx.sourcePath, f.ctx), true);
+  assert.equal(f.processor.renderLivePreviewDrawingEmbed(embed, f.ctx.sourcePath, f.ctx), true);
+  assert.equal(f.jobs.length, 1, "the native widget keeps one render owner");
+  const initial = f.start();
+  await f.settle();
+  await initial;
+  assert.equal(embed.hasAttribute("ready"), true);
+  f.observers.find(observer => observer.el === embed).fire("src");
+  assert.equal(embed.hasAttribute("ready"), true);
+  assert.equal(f.timers.size, 0);
+  const withPadding = f.targetFile.path + "#^as-image,padding=68";
+  embed.setAttribute("src", withPadding);
+  f.observers.find(observer => observer.el === embed).fire("src");
+  f.flushTimers();
+  const update = f.start();
+  assert.equal(f.requests.at(-1).attr.fname, withPadding);
+  const image = await f.settle("updated-padding");
+  await update;
+  assert.equal(embed.firstElementChild, image);
+});
+
 test("Reading context retirement cancels queued and in-flight detached images", async () => {
   for (const duringExport of [false, true]) {
     const f = fixture(), embed = new f.Element("internal-embed"); embed.setAttribute("src", "target.excalidraw.md"); embed.isConnected = false;

@@ -20,7 +20,6 @@ export interface VisualResource {
   source: string;
   keywords: string[];
   groups?: string[];
-  other?: boolean;
   drawing?: boolean;
   frames?: VisualResource[];
   inspectFrames?: boolean;
@@ -49,6 +48,7 @@ export interface VisualResourcePreferences {
   thumbnailSize?: number;
   lightBackground?: string;
   darkBackground?: string;
+  darkBackgroundCustomized?: boolean;
   excludeFolders?: string;
   linkSvgSource?: boolean;
   svgSourceProperty?: string;

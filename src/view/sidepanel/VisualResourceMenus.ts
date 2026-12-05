@@ -1,32 +1,27 @@
 import { Menu, Modal, Notice, Setting, SuggestModal, type TFile, type View } from "obsidian";
-import { nanoid } from "src/constants/constants";
 import type ExcalidrawPlugin from "src/core/main";
 import { t } from "src/lang/helpers";
 import { KIND_NAMES } from "src/shared/visualResources/VisualResourceGallery";
 import { resourceInput } from "src/shared/visualResources/resourceDialogs";
 import { SvgStrokeOptions } from "src/shared/visualResources/SvgStrokeOptions";
 import { drawingTarget } from "src/shared/visualResources/VisualResourceTargets";
+import { VisualResourceCollectionMenus } from "src/shared/visualResources/VisualResourceCollectionMenus";
 import type { VisualResource } from "src/types/visualResourceTypes";
 
 type LibrarySnapshot = Awaited<ReturnType<ExcalidrawPlugin["stencilLibraryManager"]["getResourceLibraries"]>>;
 
 /** Native action menus shared by cards, list rows, frames, and multi-selection. */
 export class VisualResourceMenus {
+  public readonly collections: VisualResourceCollectionMenus;
   constructor(private readonly plugin: ExcalidrawPlugin, private readonly refresh: () => void,
-    private readonly target: () => View | null) {}
+    private readonly target: () => View | null) {
+    this.collections = new VisualResourceCollectionMenus(plugin.app, plugin.visualResources.collections);
+  }
 
   private get service() { return this.plugin.visualResources; }
 
-  /** Include ancestry so identically named playlists remain distinguishable. */
-  public playlistName(id: string): string {
-    const lists = new Map(this.service.collections.playlists);
-    const names: string[] = [];
-    for (let list = lists.get(id); list; list = list.parent ? lists.get(list.parent) : undefined) names.unshift(list.name);
-    return names.join(" / ");
-  }
-
   /** Construct a resource's applicable actions using its live capability checks. */
-  public resource(resource: VisualResource, collection: string, panelOpen: () => boolean,
+  public resource(resource: VisualResource, panelOpen: () => boolean,
     rename: (name: string) => void): Menu {
     const menu = new Menu();
     const view = this.target();
@@ -59,11 +54,6 @@ export class VisualResourceMenus {
     if (resource.locator.provider === "vault" && source) menu.addItem(item =>
       item.setTitle(t("VR_OPEN_SOURCE")).setIcon("file-up").onClick(() => this.run(this.service.openSource(resource))));
     if (source) this.addReveal(menu, resource, source);
-    menu.addSeparator();
-    const record = this.service.collections.state(resource.locator);
-    menu.addItem(item => item.setTitle(t(record.favorite ? "VR_UNFAVORITE" : "VR_FAVORITE")).setIcon("bookmark").onClick(() =>
-      this.run(this.service.collections.curate([resource.locator], { favorite: !record.favorite }))));
-    this.addMembershipActions(menu, [resource], collection);
     if (resource.locator.provider === "stencil") {
       menu.addSeparator();
       menu.addItem(item => item.setTitle(t("VR_RENAME")).setIcon("pencil").onClick(() => {
@@ -78,7 +68,7 @@ export class VisualResourceMenus {
   }
 
   /** Bulk memberships support mixed resources. Library moves use selected stencils only. */
-  public selection(selection: VisualResource[], collection: string, panelOpen: () => boolean, scriptName?: string): Menu {
+  public selection(selection: VisualResource[], panelOpen: () => boolean, scriptName?: string): Menu {
     const menu = new Menu();
     const view = this.target();
     const file = view?.file;
@@ -88,41 +78,13 @@ export class VisualResourceMenus {
         this.run(this.service.insertMany(selection, drawing, () => panelOpen() && this.target() === view && view.file === file, undefined, scriptName))));
       menu.addSeparator();
     }
-    const store = this.service.collections;
-    const locators = selection.map(resource => resource.locator);
-    if (locators.some(locator => !store.state(locator).favorite)) menu.addItem(item =>
-      item.setTitle(t("VR_FAVORITE")).setIcon("bookmark").onClick(() => this.run(store.curate(locators, { favorite: true }))));
-    if (locators.some(locator => store.state(locator).favorite)) menu.addItem(item =>
-      item.setTitle(t("VR_UNFAVORITE")).setIcon("bookmark-minus").onClick(() => this.run(store.curate(locators, { favorite: false }))));
-    menu.addSeparator();
-    menu.addItem(item => item.setTitle(t("VR_NEW_PLAYLIST")).setIcon("list-plus").onClick(() => {
-      this.run(resourceInput(this.plugin.app, t("VR_NEW_PLAYLIST"), { value: "" }).then(async name => {
-        if (!name) return;
-        const playlist = nanoid();
-        await store.savePlaylist(name, playlist);
-        await store.curate(locators, { playlist, member: true });
-      }));
-    }));
-    this.addMembershipActions(menu, selection, collection);
+    this.collections.memberships(selection, menu);
     const stencils = selection.filter(resource => resource.locator.provider === "stencil");
     if (stencils.some(resource => resource.locator.provider === "stencil" && resource.locator.path)) {
       menu.addSeparator();
       menu.addItem(item => item.setTitle(t("VR_MOVE_LIBRARY")).onClick(() => this.run(this.move(stencils))));
     }
     return menu;
-  }
-
-  private addMembershipActions(menu: Menu, resources: VisualResource[], collection: string): void {
-    const store = this.service.collections;
-    const lists = store.playlists;
-    const locators = resources.map(resource => resource.locator);
-    if (lists.some(([id]) => id === collection)) menu.addItem(item => item.setTitle(t("VR_REMOVE_CURRENT"))
-      .onClick(() => this.run(store.curate(locators, { playlist: collection, member: false }))));
-    for (const [id] of lists) {
-      const member = locators.every(locator => store.state(locator).memberships.includes(id));
-      menu.addItem(item => item.setTitle(this.playlistName(id)).setChecked(member)
-        .onClick(() => this.run(store.curate(locators, { playlist: id, member: !member }))));
-    }
   }
 
   private addReveal(menu: Menu, resource: VisualResource, file: TFile): void {

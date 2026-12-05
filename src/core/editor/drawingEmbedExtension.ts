@@ -1,6 +1,6 @@
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { editorInfoField, editorLivePreviewField, MarkdownView } from "obsidian";
+import { Component, editorInfoField, editorLivePreviewField, MarkdownView, type TFile } from "obsidian";
 import type ExcalidrawPlugin from "../main";
 import { DrawingEmbedControls } from "../managers/DrawingEmbedControls";
 import { getDrawingEmbedActions } from "../managers/drawingEmbedActions";
@@ -14,6 +14,9 @@ interface OwnedEmbed {
   source: DrawingEmbedSource;
   controls: DrawingEmbedControls;
 }
+
+type LivePreviewDrawingRenderer = (embed: HTMLElement, sourcePath: string, owner: Component) => boolean;
+const NATIVE_EMBED_SETTLE_MS = 750;
 
 function isSourceMode(view: EditorView): boolean {
   const info = view.state.field(editorInfoField, false);
@@ -65,12 +68,14 @@ function readTableWidgetToken(view: EditorView, root: HTMLElement, table: HTMLTa
  * source file/editor and the renderer's canonical drawing reference must agree.
  * A filename match, active file, or document-wide occurrence index is never used.
  */
-export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin): { extension: Extension; dispose: () => void } {
+export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin, renderLivePreviewDrawingEmbed: LivePreviewDrawingRenderer):
+  { extension: Extension; dispose: () => void } {
   let disposed = false;
   const instances = new Set<EmbedEditor>();
 
   class EmbedEditor {
     private entries = new Map<HTMLElement, OwnedEmbed>();
+    private readonly renderOwners = new Map<HTMLElement, { owner: Component; sourcePath: string }>();
     private observer: MutationObserver;
     private scheduled = false;
     private active = true;
@@ -79,7 +84,7 @@ export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin): { extensi
       instances.add(this);
       const win = view.dom.ownerDocument.defaultView;
       this.observer = new win.MutationObserver(() => this.schedule());
-      this.observer.observe(view.contentDOM, { childList: true, subtree: true });
+      this.observer.observe(view.contentDOM, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
       const source = view.dom.closest<HTMLElement>(".markdown-source-view");
       if (source) this.observer.observe(source, { attributes: true, attributeFilter: ["class", "style"] });
       this.schedule();
@@ -100,6 +105,42 @@ export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin): { extensi
     private clear(): void {
       for (const entry of this.entries.values()) { entry.source.invalidate(); entry.controls.unload(); }
       this.entries.clear();
+      for (const { owner } of this.renderOwners.values()) owner.unload();
+      this.renderOwners.clear();
+    }
+
+    private renderBackOfDrawingEmbeds(source: TFile): void {
+      const content = this.view.contentDOM;
+      for (const [embed, { owner, sourcePath }] of this.renderOwners) {
+        if (sourcePath === source.path && content.contains(embed)) continue;
+        owner.unload();
+        this.renderOwners.delete(embed);
+      }
+      if (!plugin.isExcalidrawFile(source)) return;
+      const placeholder = ".internal-embed.markdown-embed.is-loaded";
+      for (const embed of content.querySelectorAll<HTMLElement>(placeholder)) {
+        if (this.renderOwners.has(embed) ||
+            !embed.querySelector(":scope > .markdown-embed-content") ||
+            embed.parentElement?.closest(".internal-embed, .cm-table-widget, .cm-preview-code-block")) continue;
+        const token = readWidgetToken(this.view, embed);
+        const src = embed.getAttribute("src");
+        if (!token || !src || decodeTarget(src) !== decodeTarget(token.target)) continue;
+        const owner = new Component();
+        const sourcePath = source.path;
+        const win = embed.ownerDocument.defaultView;
+        owner.load();
+        this.renderOwners.set(embed, { owner, sourcePath });
+        // Native Markdown gets its initial render before we take over a stranded widget.
+        const timer = win.setTimeout(() => {
+          const stillPlaceholder = embed.matches(placeholder) && embed.isConnected && content.contains(embed);
+          const sourceChanged = embed.getAttribute("src") !== src;
+          if (stillPlaceholder && !sourceChanged && renderLivePreviewDrawingEmbed(embed, sourcePath, owner)) return;
+          this.renderOwners.delete(embed);
+          owner.unload();
+          if (stillPlaceholder && sourceChanged) this.schedule();
+        }, NATIVE_EMBED_SETTLE_MS);
+        owner.register(() => win.clearTimeout(timer));
+      }
     }
 
     private sync(): void {
@@ -108,6 +149,7 @@ export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin): { extensi
           view.state.facet(EditorState.readOnly) || !view.state.facet(EditorView.editable)) {
         this.clear(); return;
       }
+      this.renderBackOfDrawingEmbeds(sourceFile);
       const seen = new Set<HTMLElement>();
       for (const image of view.contentDOM.querySelectorAll<HTMLElement>(".excalidraw-embedded-img")) {
         const nativeEmbed = image.closest<HTMLElement>(".internal-embed"), frame = image.parentElement;

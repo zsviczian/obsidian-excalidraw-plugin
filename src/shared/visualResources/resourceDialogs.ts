@@ -5,7 +5,7 @@ import { t } from "src/lang/helpers";
 export function showResourceMenu(menu: Menu, target: HTMLElement, event?: MouseEvent): void {
   if (event?.type === "contextmenu") { menu.showAtMouseEvent(event); return; }
   const rect = target.getBoundingClientRect();
-  menu.showAtPosition({ x: rect.left, y: rect.bottom });
+  menu.showAtPosition({ x: rect.left, y: rect.bottom }, target.ownerDocument);
 }
 
 /** Show a cancellable native action dialog. */
@@ -22,7 +22,9 @@ export function resourceInput(app: App, title: string, options: { value?: string
     };
     if (options.message) modal.contentEl.createEl("p", { text: options.message });
     if (options.value !== undefined) {
-      const input = modal.contentEl.createEl("input", { type: "text", value, attr: { "aria-label": t("VR_NAME") } });
+      const input = modal.contentEl.createEl("input", {
+        type: "text", value, cls: "excalidraw-resource-dialog-input", attr: { "aria-label": t("VR_NAME") },
+      });
       input.oninput = () => { value = input.value; };
       input.onkeydown = event => { if (event.key === "Enter") { event.preventDefault(); accept(); } };
     }
