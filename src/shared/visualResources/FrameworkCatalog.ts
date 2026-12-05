@@ -17,7 +17,7 @@ export function parseFrameworkLibrary(raw: string): LibraryItem[] {
   if (data?.type !== "excalidrawlib" || data.version !== 2 || !Array.isArray(data.libraryItems) ||
       !data.libraryItems.length || data.libraryItems.length > 300 || data.libraryItems.some(item => {
         if (!item || typeof item.id !== "string" || !item.id || ids.has(item.id) ||
-            typeof item.name !== "string" || !item.name.trim() || !Array.isArray(item.elements) ||
+            !Array.isArray(item.elements) ||
             !item.elements.length || item.elements.length > 3000 || item.elements.some((element: ExcalidrawElement) =>
               !element || typeof element.id !== "string" || typeof element.type !== "string" ||
               ![element.x, element.y, element.width, element.height].every(Number.isFinite) ||
@@ -25,7 +25,9 @@ export function parseFrameworkLibrary(raw: string): LibraryItem[] {
         ids.add(item.id);
         return false;
       })) throw Error("Invalid framework library");
-  return [...restoreLibraryItems(data.libraryItems, "published")];
+  return [...restoreLibraryItems(data.libraryItems.map(item => ({
+    ...item, name: typeof item.name === "string" ? item.name.trim() : "",
+  })), "published")];
 }
 
 function parseCatalog(raw: string): FrameworkRemote[] {

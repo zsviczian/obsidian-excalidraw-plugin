@@ -10,7 +10,7 @@ const model = await sourceHarness().importModule(base + "visualResourceModel.ts"
 const candidate = { path: "Media/icon - Star.svg", folder: "Media", basename: "icon - Star",
   extension: "svg", size: 2300, image: true, drawing: false };
 
-test("visual discovery combines AND rules, OR groups and independent catch-all", () => {
+test("visual discovery combines AND rules, OR groups and the independent Images filter", () => {
   const strict = { name: "Tiny", pattern: "^icon - (.*)", folderPattern: "^Media$", extensions: ".SVG", maxKb: "1" };
   const match = model.compileVisualRules("icon", [strict, { ...strict, name: "Assets", maxKb: "4" }]);
   assert.deepEqual(match(candidate), [{ group: "icon:Assets", keyword: "Star" }]);
@@ -23,12 +23,13 @@ test("visual discovery combines AND rules, OR groups and independent catch-all",
     [{ group: "frame:Marked", keyword: "Phase 1" }]);
   const vault = { locator: { provider: "vault", path: candidate.path }, kind: "icon", title: "Star", source: candidate.path, keywords: [], groups: ["icon:Assets"] };
   const lucide = { ...vault, locator: { provider: "lucide", icon: "lucide-star" }, groups: [] };
-  const other = { ...vault, locator: { provider: "vault", path: "Media/unmatched.svg" }, kind: "image", other: true, groups: [] };
+  const other = { ...vault, locator: { provider: "vault", path: "Media/unmatched.svg" }, kind: "image", groups: [] };
   const resources = [vault, lucide, other];
-  assert.deepEqual(model.filterVisualResources(resources, "", ["image"]), []);
+  assert.deepEqual(model.filterVisualResources(resources, "", ["image"]), [other]);
   assert.deepEqual(model.filterVisualResources(resources, "", ["other"], []), [other]);
   assert.deepEqual(model.filterVisualResources(resources, "star", ["lucide"]), [lucide]);
-  assert.deepEqual(model.filterVisualResources(resources, "", ["icon", "other"], []), [other]);
+  assert.deepEqual(model.filterVisualResources(resources, "", ["icon"], []), []);
+  assert.deepEqual(model.filterVisualResources(resources, "", ["icon", "image"], []), [other]);
   assert.deepEqual(model.filterVisualResources(resources, "", ["icon", "other"], ["icon:Assets"]), [vault, other]);
   assert.equal(model.compileVisualExclusions("Media, Templates\nSome Folder")(candidate.path), true);
   const old = model.readIconLibrarySettings({ filters: [strict], activeFilterNames: [], defaultIconWidth: 123 });
@@ -282,6 +283,12 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
   try {
     const { FrameworkCatalog, parseFrameworkLibrary } = await harness.importModule(base + "FrameworkCatalog.ts");
     assert.equal(parseFrameworkLibrary(asset).length, 21);
+    const custom = JSON.parse(asset);
+    const { name, ...first } = custom.libraryItems[0];
+    custom.libraryItems = [first, { ...first, id: "two", name }, { ...first, id: "three", name }];
+    const items = parseFrameworkLibrary(JSON.stringify(custom));
+    assert.deepEqual(items.map(item => item.name), ["", name, name]);
+    assert.equal(model.frameworkResource("Frameworks/custom.excalidrawlib", items[0]).title, "");
     assert.throws(() => parseFrameworkLibrary('{"type":"excalidrawlib","version":2,"libraryItems":[null]}'));
     const vault = vaultSetup(), plugin = makePlugin(vault), catalog = new FrameworkCatalog(plugin);
     assert.deepEqual(await catalog.list(), []);

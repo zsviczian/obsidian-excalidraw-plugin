@@ -67,6 +67,21 @@ async function fixture(t, options = {}) {
   return { manager, host, state, original };
 }
 
+test("the obsolete thumbnail default is migrated without overwriting explicit colors or other preferences", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  state.disk.visualResources.darkBackground = "#ffffff60";
+  assert.equal(await manager.loadSettings(), true);
+  assert.equal(host.settings.visualResources.darkBackground, undefined);
+  assert.equal(state.disk.visualResources.darkBackground, undefined);
+  assert.equal(state.disk.visualResources.futureBrowserKey, true);
+
+  host.settings.visualResources.darkBackground = "#FFFFFF60";
+  host.settings.visualResources.darkBackgroundCustomized = true;
+  await manager.saveSettings();
+  assert.equal(await manager.loadSettings(), true);
+  assert.equal(host.settings.visualResources.darkBackground, "#FFFFFF60");
+});
+
 test("late save after settings teardown cannot replace a custom configuration with an empty record", async (t) => {
   const { manager, host, state, original } = await fixture(t);
   manager.destroy(); host.settings = null;

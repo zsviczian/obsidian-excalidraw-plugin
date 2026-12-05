@@ -1,5 +1,6 @@
 import type { ExactDrawingCreationOptions, PreparedDrawing } from "src/types/drawingCreationTypes";
 import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
+import type { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types";
 import { ThinkingFrameworksPicker } from "src/shared/Dialogs/ThinkingFrameworksPicker";
 import {
   App,
@@ -21,6 +22,7 @@ import {
   FRONTMATTER_KEYS,
   JSON_parse,
   nanoid,
+  syncInvalidIndices,
   VIEW_TYPE_EXCALIDRAW,
 } from "src/constants/constants";
 import { selectDrawingTemplate } from "src/shared/Dialogs/TemplatePrompt";
@@ -30,6 +32,8 @@ import {
   ExcalidrawData,
   getMarkdownDrawingSection,
 } from "../../shared/ExcalidrawData";
+import { getJSON, replaceMarkdownDrawingScene } from "src/shared/excalidrawMarkdownParsing";
+import { estimateBounds, repositionElementsToCursor } from "src/utils/excalidrawElementUtils";
 import ExcalidrawView from "src/view/ExcalidrawView";
 import { getTextMode } from "src/shared/TextMode";
 import type ExcalidrawPlugin from "src/core/main";
@@ -202,23 +206,26 @@ export class PluginFileManager {
 
   /** Resolve all prompts before the interactive creation path touches the vault or workspace. */
   public async prepareInteractiveDrawing(forceFramework = false): Promise<PreparedDrawing> {
-    if (this.disposed) return { kind: "cancel" };
-    if (!forceFramework) {
-      const selection = await this.selectTemplate();
-      if (selection.kind === "cancel") return selection;
-      if (selection.kind === "template") return { kind: "ready", data: await this.getDrawingContent(selection.file) };
-      if (!this.settings.frameworksOnBlank || this.settings.frameworksSnoozedUntil > Date.now() || !this.plugin.visualResources) {
-        return { kind: "ready", data: await this.getDrawingContent() };
-      }
+    const selection = await this.selectTemplate();
+    if (selection.kind === "cancel") return selection;
+    const template = selection.kind === "template" ? selection.file : undefined;
+    if (!this.plugin.visualResources ||
+        (!forceFramework && (!this.settings.frameworksOnBlank || this.settings.frameworksSnoozedUntil > Date.now()))) {
+      return this.finishInteractiveDrawing(template);
     }
-    const picker = new ThinkingFrameworksPicker(this.plugin);
+    const picker = new ThinkingFrameworksPicker(this.plugin, !forceFramework);
     this.frameworkPickers.add(picker);
     try {
       picker.open();
       const choice = await picker.result;
       if (this.disposed || choice.kind === "cancel") return { kind: "cancel" };
-      return { kind: "ready", data: await this.getDrawingContent(undefined, choice.kind === "framework" ? choice.item : undefined) };
+      return await this.finishInteractiveDrawing(template, choice.kind === "framework" ? choice.item : undefined);
     } finally { this.frameworkPickers.delete(picker); }
+  }
+
+  private async finishInteractiveDrawing(template?: TFile, framework?: LibraryItem): Promise<PreparedDrawing> {
+    const data = await this.getDrawingContent(template, framework);
+    return this.disposed ? { kind: "cancel" } : { kind: "ready", data };
   }
 
   private async selectTemplate() {
@@ -228,30 +235,36 @@ export class PluginFileManager {
   }
 
   private async getDrawingContent(template?: TFile, framework?: LibraryItem): Promise<string> {
-    if (template) {
-      if (
-        (template.extension == "md" && !this.settings.compatibilityMode) ||
-        (template.extension == "excalidraw" &&
-          this.settings.compatibilityMode)
-      ) {
-        const data = await this.app.vault.read(template);
-        if (data) {
-          return this.settings.matchTheme
-            ? changeThemeOfExcalidrawMD(data)
-            : data;
-        }
-      }
+    let templateData: string | undefined;
+    if (template?.extension === (this.settings.compatibilityMode ? "excalidraw" : "md")) {
+      const data = await this.app.vault.read(template);
+      if (data) templateData = this.settings.matchTheme ? changeThemeOfExcalidrawMD(data) : data;
     }
+    if (templateData && !framework) return templateData;
     const blank =
       this.settings.matchTheme && isObsidianThemeDark()
         ? DARK_BLANK_DRAWING
         : BLANK_DRAWING;
     if (framework) {
-      const scene = { ...JSON_parse<object>(blank), elements: framework.elements };
+      if (templateData && !this.settings.compatibilityMode) templateData = templateData.replace(/\r\n/g, "\n");
+      const markdown = templateData && !this.settings.compatibilityMode ? getJSON(templateData) : null;
+      const scene = JSON_parse<{ elements: ExcalidrawElement[] }>(markdown?.scene ?? templateData ?? blank);
+      // Reassign framework IDs without changing template anchors, groups, or bindings.
+      const ea = this.plugin.ea.getAPI();
+      let elements: ExcalidrawElement[];
+      try { elements = ea.cloneElements([...framework.elements]); }
+      finally { ea.destroy(); }
+      const existing = scene.elements.filter(element => !element.isDeleted);
+      if (existing.length) {
+        const [, top, right] = estimateBounds(existing);
+        elements = repositionElementsToCursor(elements, { x: right + 32, y: top });
+      }
+      scene.elements = syncInvalidIndices([...scene.elements, ...elements]);
       const json = JSON.stringify(scene);
       if (this.settings.compatibilityMode) return json;
-      const text = framework.elements.filter(element => element.type === "text")
-        .map(element => (element.rawText ?? element.originalText ?? element.text) + " ^" + element.id + "\n\n").join("");
+      const text = elements.flatMap(element => element.type === "text" && !element.isDeleted
+        ? [(element.rawText || element.originalText || element.text) + " ^" + element.id + "\n\n"] : []).join("");
+      if (markdown) return replaceMarkdownDrawingScene(templateData, markdown, json, text);
       return FRONTMATTER + "\n# Excalidraw Data\n\n## Text Elements\n" + text + "\n" + getMarkdownDrawingSection(json, this.settings.compress);
     }
     if (this.settings.compatibilityMode) return blank;

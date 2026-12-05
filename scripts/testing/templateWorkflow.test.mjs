@@ -4,6 +4,8 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import LZString from 'lz-string';
+import { sourceHarness } from './sourceHarness.mjs';
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function methods(file,names){const tree=ts.createSourceFile(file,readFileSync(new URL('../../'+file,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true),result=[];const visit=node=>{if(ts.isMethodDeclaration(node)&&names.includes(node.name.getText(tree)))result.push(node.getText(tree));ts.forEachChild(node,visit);};visit(tree);return result.join('\n');}
 function chooser(){let opened;class Modal {constructor(){opened=this;}setPlaceholder(){}open(){}onClose(){}selectSuggestion(value){this.onClose();this.onChooseItem(value.item);}}
@@ -53,4 +55,87 @@ test('public blank data keeps template/theme/compatibility/compression behavior 
     assert.equal((await m.prepareDrawing()).data,matchTheme?'dark:template-data':'template-data');
     selection={kind:'blank'};assert.equal((await m.prepareDrawing()).data,blank);
   }
+});
+
+test('both interactive entry points run the framework picker after regular template selection', async () => {
+  const module = { exports: {} };
+  const template = { extension: 'md' };
+  const item = { id: 'framework' };
+  let selection = { kind: 'template', file: template };
+  let choice = { kind: 'framework', item };
+  const calls = [];
+  let automatic;
+  class ThinkingFrameworksPicker {
+    constructor(plugin, automaticPrompt) {
+      automatic = automaticPrompt;
+      this.result = Promise.resolve(choice);
+    }
+    open() { calls.push('framework'); }
+  }
+  vm.runInNewContext(compile(`export class Manager {${methods('src/core/managers/FileManager.ts', [
+    'prepareInteractiveDrawing', 'finishInteractiveDrawing',
+  ])}}`), { module, exports: module.exports, ThinkingFrameworksPicker });
+  const manager = new module.exports.Manager();
+  manager.plugin = { visualResources: {} };
+  manager.frameworkPickers = new Set();
+  manager.settings = { frameworksOnBlank: true, frameworksSnoozedUntil: 0 };
+  manager.selectTemplate = async () => { calls.push('template'); return selection; };
+  manager.getDrawingContent = async (...args) => { calls.push(args); return 'prepared'; };
+  for (const force of [false, true]) {
+    calls.length = 0;
+    assert.equal((await manager.prepareInteractiveDrawing(force)).data, 'prepared');
+    assert.deepEqual(calls, ['template', 'framework', [template, item]]);
+    assert.equal(automatic, !force);
+  }
+
+  manager.settings.frameworksSnoozedUntil = Date.now() + 100_000;
+  calls.length = 0;
+  await manager.prepareInteractiveDrawing();
+  assert.deepEqual(calls, ['template', [template, undefined]]);
+  choice = { kind: 'blank' };
+  calls.length = 0;
+  await manager.prepareInteractiveDrawing(true);
+  assert.deepEqual(calls, ['template', 'framework', [template, undefined]]);
+  choice = { kind: 'cancel' };
+  calls.length = 0;
+  assert.equal((await manager.prepareInteractiveDrawing(true)).kind, 'cancel');
+  assert.deepEqual(calls, ['template', 'framework']);
+  selection = { kind: 'cancel' };
+  calls.length = 0;
+  assert.equal((await manager.prepareInteractiveDrawing(true)).kind, 'cancel');
+  assert.deepEqual(calls, ['template']);
+});
+
+test('rewriting a template scene retains its Markdown, text anchors, links, and compression', async () => {
+  const graph = sourceHarness({
+    '../constants/constants': { MD_MARKDOWN_IMAGES: 'Markdown Images' },
+    '../utils/obsidianUtils': { isObsidianThemeDark: () => false },
+    '../utils/sceneDataUtils': {
+      compress: LZString.compressToBase64, decompress: LZString.decompressFromBase64,
+      compressAsync: async value => LZString.compressToBase64(value), updateFrontmatterInString() {},
+    },
+  });
+  try {
+    const { getJSON, replaceMarkdownDrawingScene, getMarkdownDrawingSection } =
+      await graph.importModule('src/shared/excalidrawMarkdownParsing.ts');
+    const original = JSON.stringify({ elements: [{ id: 'template' }] });
+    const combined = JSON.stringify({ elements: [{ id: 'template' }, { id: 'newentry' }] });
+    const textIndex = 'Template label ^template\n\n';
+    const notes = '---\nexcalidraw-plugin: parsed\nproject: retained\n---\n\n# Notes\nKeep this.\n\n# Excalidraw Data\n\n';
+    const links = '## Element Links\ntemplate: [[Note]]\n\n## Embedded Files\nimage-id: [[Asset.png]]\n\n%%';
+    for (const compressed of [false, true]) {
+      for (const hasTextHeading of [true, false]) {
+        const source = notes + (hasTextHeading ? '## Text Elements\n\n' + textIndex : '') + links + '\n' +
+          getMarkdownDrawingSection(original, compressed) + '\n\nTrailing markdown.\n';
+        const result = replaceMarkdownDrawingScene(source, getJSON(source), combined, 'Framework label ^newentry\n\n');
+        assert.ok(result.startsWith(notes));
+        assert.ok(result.includes(links));
+        assert.ok(result.includes('## Text Elements\n') && result.includes('Framework label ^newentry\n'));
+        if (hasTextHeading) assert.ok(result.includes(textIndex));
+        assert.ok(result.endsWith('\n%%\n\nTrailing markdown.\n'));
+        assert.equal(result.includes('compressed-json'), compressed);
+        assert.equal(getJSON(result).scene, combined);
+      }
+    }
+  } finally { graph.close(); }
 });

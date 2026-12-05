@@ -54,7 +54,6 @@ export class VisualResources {
   private readonly thumbnailCache: DrawingThumbnailCache;
   private drawingPreviewQueue: Promise<unknown> = Promise.resolve();
   private previewScene: { file: TFile; path: string; mtime: number; scene: Awaited<ReturnType<typeof readDrawingPreviewScene>> } | null = null;
-  private readonly lucideAttachments = new Map<string, TFile>();
 
   constructor(private readonly plugin: ExcalidrawPlugin) {
     this.collections = plugin.addChild(new ResourceCollections(plugin));
@@ -71,7 +70,6 @@ export class VisualResources {
       this.previews.clear();
       this.framePreviews.clear();
       this.previewScene = null;
-      this.lucideAttachments.clear();
     });
   }
 
@@ -80,6 +78,18 @@ export class VisualResources {
     const settings = this.plugin.settings.scriptEngineSettings;
     const stock = Object.keys(settings).find(name => name.startsWith("Downloaded/") && name.endsWith("/Icon Library"));
     return readIconLibrarySettings(settings[scriptName] ?? (stock ? settings[stock] : undefined));
+  }
+
+  /** Resolve the shared layout and theme-specific preview background. */
+  public galleryOptions(owner: Document, scriptName?: string) {
+    const defaults = this.iconSettings(scriptName);
+    const preferences = this.plugin.settings.visualResources;
+    const dark = owner.body.hasClass("theme-dark");
+    return {
+      list: preferences.list,
+      size: preferences.thumbnailSize ?? defaults.thumbnailSize,
+      background: dark ? preferences.darkBackground ?? defaults.darkBackground : preferences.lightBackground ?? defaults.lightBackground,
+    };
   }
 
   /** The browser's new rules override imported defaults once explicitly configured. */
@@ -120,7 +130,6 @@ export class VisualResources {
       const keywords = matches.map(match => match.keyword);
       result.push({ locator, kind, title: keywords[0] || file.basename, source: file.path, keywords,
         groups: [...new Set([...matches.map(match => match.group), ...children.flatMap(child => child.groups ?? [])])],
-        other: !matches.length && !children.length && !explicit && (!candidate.drawing || rules.drawing.length > 0),
         frames: children, drawing: candidate.drawing,
         inspectFrames: children.length > 0 || candidate.drawing && candidate.extension === "excalidraw",
       });
@@ -270,10 +279,10 @@ export class VisualResources {
     validate();
   }
 
+  /** Document targets can link only to existing vault resources. */
   public canInsertInto(resource: VisualResource, view: View | null): boolean {
     if (this.writable(drawingTarget(view))) return true;
     if (!writableDocument(view)) return false;
-    if (resource.locator.provider === "lucide") return true;
     const source = this.sourceFile(resource);
     return resource.locator.provider === "vault" && !!source && source !== view.file;
   }
@@ -290,7 +299,7 @@ export class VisualResources {
       vault.getFileByPath(path) === target && writableDocument(view);
     const subpath = resource.locator.provider === "vault" && resource.locator.frame ? "#^frame=" + resource.locator.frame : undefined;
     try {
-      const source = resource.locator.provider === "lucide" ? await this.lucideAttachment(resource.locator.icon, path, valid) : this.sourceFile(resource);
+      const source = this.sourceFile(resource);
       if (!source || !valid()) return;
       if (view instanceof MarkdownView) {
         view.editor.replaceSelection(this.markdownLink(source, target, subpath));
@@ -298,21 +307,6 @@ export class VisualResources {
         addCanvasResource(view, source, subpath);
       }
     } catch { if (active()) new Notice(t("VR_INSERT_FAILED")); }
-  }
-
-  private async lucideAttachment(icon: string, targetPath: string, active: () => boolean): Promise<TFile | null> {
-    if (!/^[a-z0-9-]+$/.test(icon)) return null;
-    const svg = getIcon(icon);
-    if (!svg) return null;
-    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    const { vault, fileManager } = this.plugin.app;
-    const cached = this.lucideAttachments.get(icon);
-    if (cached && vault.getFileByPath(cached.path) === cached && await vault.cachedRead(cached) === svg.outerHTML) return cached;
-    const path = await fileManager.getAvailablePathForAttachment(icon + ".svg", targetPath);
-    if (!active()) return null;
-    const file = await vault.create(path, svg.outerHTML);
-    this.lucideAttachments.set(icon, file);
-    return file;
   }
 
   /** Insert through the corresponding native engine, revalidating after each asynchronous preparation. */
@@ -529,7 +523,9 @@ export class VisualResources {
     const thumbnail: unknown = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[FRAME_THUMBNAIL_PROPERTY];
     if (typeof thumbnail === "string" && thumbnail.trim()) return null;
     const theme = dark ? "dark" : "light";
-    for (const extension of [theme + ".png", theme + ".svg", "png", "svg"]) {
+    const extensions = [theme + ".png", theme + ".svg"];
+    if (!dark) extensions.push("png", "svg");
+    for (const extension of extensions) {
       const candidate = vault.getFileByPath(getIMGFilename(file.path, extension));
       if (candidate && candidate.stat.mtime >= file.stat.mtime && candidate.stat.size <= DRAWING_PREVIEW_BYTES) return candidate;
     }
@@ -560,11 +556,12 @@ export class VisualResources {
         const current = () => !this.disposed && active() && this.sourceFile(resource) === file && file.path === path && file.stat.mtime === mtime;
         const persistent = () => epoch === this.previewEpoch && this.plugin.settings.allowImageCache;
         const cacheId = JSON.stringify([path, frame ?? null, dark]);
-        const stamp = THUMBNAIL_VERSION + key;
+        const stamp = (dark ? "png-v3" : THUMBNAIL_VERSION) + key;
         const png = persistent() ? await this.thumbnailCache.get(cacheId, stamp) : null;
         if (!current()) return null;
         let image = png && persistent() ? await blobToDataURL(png) : null;
-        if (!image && !frame) {
+        // The shared embed cache can contain a light export under a dark-canvas key.
+        if (!image && !frame && !dark) {
           const loader = new EmbeddedFilesLoader(this.plugin, dark);
           const result = await loader.getObsidianImage(file, 0, {
             cachedExcalidrawMaxBytes: DRAWING_PREVIEW_BYTES,
@@ -596,7 +593,7 @@ export class VisualResources {
     }
     const ea = this.plugin.ea.getAPI();
     try {
-      const options = { ...ea.getExportSettings(false, false), drawingThumbnail: true };
+      const options = { ...ea.getExportSettings(false, true), drawingThumbnail: true };
       const source = resource.previewElements ?? (await this.libraryItem(resource.locator))?.elements;
       if (!source) return null;
       const elements = structuredClone(Array.from(source));

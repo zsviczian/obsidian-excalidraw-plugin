@@ -26,6 +26,7 @@ import {
 } from "src/core/settings/settingsDataValidation";
 import { t } from "src/lang/helpers";
 import { normalizeUserFontSettings } from "src/core/settings/userFontSettings";
+import { LEGACY_THUMBNAIL_BACKGROUND } from "src/shared/visualResources/visualResourceModel";
 
 type PersistedExcalidrawSettings = Partial<ExcalidrawSettings> &
   Record<string, unknown>;
@@ -212,6 +213,13 @@ export class PluginSettingsManager {
     // UI filters and the catalog's installed revisions are mutated through the
     // normal settings writer. Give each loaded instance its own records.
     this.host.settings.visualResources = { ...this.host.settings.visualResources };
+    const visualResources = this.host.settings.visualResources;
+    if (!visualResources.darkBackgroundCustomized &&
+        typeof visualResources.darkBackground === "string" &&
+        visualResources.darkBackground.toUpperCase() === LEGACY_THUMBNAIL_BACKGROUND) {
+      delete visualResources.darkBackground;
+      didSettingsMigration = true;
+    }
     this.host.settings.frameworkInstalls = { ...this.host.settings.frameworkInstalls };
     if (!Array.isArray(this.host.settings.frameworkCatalog)) this.host.settings.frameworkCatalog = [];
     this.host.settings.additionalFonts = Array.isArray(this.host.settings.additionalFonts)

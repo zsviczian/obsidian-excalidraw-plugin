@@ -1,11 +1,12 @@
-import { Component, getIcon, Menu, Notice, Platform, setTooltip, TFile, View, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
+import { Component, Menu, Notice, Platform, setTooltip, TFile, View, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
 import { IMAGE_TYPES } from "src/constants/constants";
 import type ExcalidrawPlugin from "src/core/main";
 import { t } from "src/lang/helpers";
 import { KIND_NAMES, VisualResourceGallery, visualResourceButton } from "src/shared/visualResources/VisualResourceGallery";
 import { VisualResourceSettings } from "src/shared/visualResources/VisualResourceSettings";
 import { drawingTarget, isDocumentTarget, writableDocument } from "src/shared/visualResources/VisualResourceTargets";
-import { resourceInput, showResourceMenu, VisualResourceFilePrompt } from "src/shared/visualResources/resourceDialogs";
+import { showResourceMenu, VisualResourceFilePrompt } from "src/shared/visualResources/resourceDialogs";
+import { collectionIcon } from "src/shared/visualResources/VisualResourceCollectionMenus";
 import { filterVisualResources, visualResourceKey, VISUAL_RESOURCE_FILTERS } from "src/shared/visualResources/visualResourceModel";
 import type { VisualResource, VisualResourceFilter } from "src/types/visualResourceTypes";
 import { setElementHidden } from "src/utils/htmlUtils";
@@ -16,7 +17,6 @@ import { VisualResourceMenus } from "./VisualResourceMenus";
 import { VisualResourceSplit } from "./VisualResourceSplit";
 
 type BrowserMode = { kind: "general" } | { kind: "icon"; scriptName: string };
-const DEFAULT_FILTERS = VISUAL_RESOURCE_FILTERS.filter(key => key !== "other");
 
 /** One resident native tab serves both Visual Resources and the Icon Library preset. */
 export class VisualResourcePanel {
@@ -27,7 +27,7 @@ export class VisualResourcePanel {
   private selection: Map<string, VisualResource> | null = null;
   private collection = "";
   private readonly collectionsByMode = new Map<string, string>();
-  private library = "";
+  private iconFilters: VisualResourceFilter[] = ["icon"];
   private disposed = false;
   private revealing = 0;
   private refresh = () => {};
@@ -45,10 +45,11 @@ export class VisualResourcePanel {
   private get preferences() { return this.plugin.settings.visualResources; }
   private get script() { return this.mode.kind === "icon" ? this.mode.scriptName : undefined; }
   private get availableFilters(): readonly VisualResourceFilter[] {
-    return isDocumentTarget(this.target) ? VISUAL_RESOURCE_FILTERS.filter(key => key !== "stencil" && key !== "framework") : VISUAL_RESOURCE_FILTERS;
+    return isDocumentTarget(this.target) ? ["icon", "image", "drawing"] : VISUAL_RESOURCE_FILTERS;
   }
   private get filters(): readonly VisualResourceFilter[] {
-    return this.script ? ["icon"] : (this.preferences.filters ?? DEFAULT_FILTERS).filter(key => this.availableFilters.includes(key));
+    const saved = this.script ? this.iconFilters : this.preferences.filters ?? VISUAL_RESOURCE_FILTERS;
+    return this.availableFilters.filter(key => saved.includes(key) || key === "image" && saved.includes("other"));
   }
   private get groups(): string[] | undefined {
     return this.script ? this.preferences.iconGroups?.[this.script] ?? this.service.iconSettings(this.script).groups : this.preferences.groups;
@@ -70,6 +71,10 @@ export class VisualResourcePanel {
       this.collection = this.collectionsByMode.get(scriptName ?? "") ?? "";
       this.selection = null;
       this.mode = scriptName ? { kind: "icon", scriptName } : { kind: "general" };
+    }
+    if (scriptName) {
+      this.iconFilters = ["icon"];
+      this.collection = "";
     }
     this.refresh();
     this.revealing++;
@@ -136,8 +141,8 @@ export class VisualResourcePanel {
     lifetime.registerDomEvent(filtersEl, "keydown", event => {
       if (event.key === "Escape") { event.stopPropagation(); closeFilters(true); }
     });
-    const collectionsIcon = ["square-library", "library-big"].find(icon => getIcon(icon)) ?? "library";
-    const collections = visualResourceButton(tools, collectionsIcon, t("VR_COLLECTIONS"));
+    const collections = visualResourceButton(tools, collectionIcon(), t("VR_COLLECTIONS"));
+    collections.setAttribute("aria-haspopup", "menu");
     const select = visualResourceButton(tools, "list-checks", t("VR_SELECT"), false);
     const layout = visualResourceButton(tools, "list", t("VR_LAYOUT"), this.preferences.list);
     const settings = visualResourceButton(tools, "settings", t("VR_SETTINGS"));
@@ -219,10 +224,8 @@ export class VisualResourcePanel {
         };
       },
       canActivate: (resource: VisualResource) => !!this.selection || this.service.canInsertInto(resource, this.target),
-      favorite: (resource: VisualResource) => this.run(this.service.collections.curate([resource.locator], {
-        favorite: !this.service.collections.state(resource.locator).favorite,
-      })),
-      menu: (resource: VisualResource, el: HTMLElement, event: MouseEvent) => this.show(this.menus.resource(resource, this.collection,
+      collections: (resource: VisualResource, el: HTMLElement) => this.show(this.menus.collections.memberships([resource]), el),
+      menu: (resource: VisualResource, el: HTMLElement, event: MouseEvent) => this.show(this.menus.resource(resource,
         () => this.tab === tab, name => {
           el.focus({ preventScroll: true });
           void rename(resource, name);
@@ -258,29 +261,23 @@ export class VisualResourcePanel {
     const childGallery = lifetime.addChild(new VisualResourceGallery(details, this.service, actions));
     const refresh = (reset = true) => {
       const scroll = main.scrollTop;
+      if (isDocumentTarget(this.target) && this.collection.startsWith("library:")) this.collection = "";
       const group = this.collection;
-      const context = JSON.stringify([this.script, group, this.library, search.value, this.filters, this.groups, this.preferences.hasNamedFrames]);
+      collections.toggleClass("is-active", !!group);
+      const context = JSON.stringify([this.script, group, search.value, this.filters, this.groups, this.preferences.hasNamedFrames]);
       if (context !== queryContext) {
         renamePositions.clear();
         queryContext = context;
       }
-      const candidates = group ? [...data, ...curatedFrames].filter(resource => {
-        const record = this.service.collections.state(resource.locator);
-        return group === "favorites" ? record.favorite : record.memberships.includes(group);
-      }) : data;
-      const libraryMatches = candidates.filter(resource =>
-        !this.library || resource.locator.provider !== "stencil" || resource.locator.path === this.library);
-      results = filterVisualResources(libraryMatches, search.value, this.filters, this.groups, this.preferences.hasNamedFrames);
+      const candidates = group ? [...data, ...curatedFrames].filter(resource => this.menus.collections.includes(resource, group)) : data;
+      results = filterVisualResources(candidates, search.value, this.filters, this.groups, this.preferences.hasNamedFrames);
       if (renamePositions.size) {
-        const retained = filterVisualResources(libraryMatches.filter(item => renamePositions.has(visualResourceKey(item.locator))),
+        const retained = filterVisualResources(candidates.filter(item => renamePositions.has(visualResourceKey(item.locator))),
           "", this.filters, this.groups, this.preferences.hasNamedFrames).map(item => ({ item, index: renamePositions.get(visualResourceKey(item.locator)) }));
         results = results.filter(item => !renamePositions.has(visualResourceKey(item.locator)));
         for (const { item, index } of retained.sort((left, right) => left.index - right.index)) results.splice(index, 0, item);
       }
-      const old = this.service.iconSettings(this.script);
-      const dark = root.ownerDocument.body.hasClass("theme-dark");
-      const background = dark ? this.preferences.darkBackground ?? old.darkBackground : this.preferences.lightBackground ?? old.lightBackground;
-      const options = { list: this.preferences.list, size: this.preferences.thumbnailSize ?? old.thumbnailSize, background };
+      const options = this.service.galleryOptions(root.ownerDocument, this.script);
       const drawing = this.service.writable(drawingTarget(this.target));
       status.setText(loading ? t("VR_LOADING") : drawing ? "" : writableDocument(this.target)
         ? t("VR_INSERT_TARGET").replace("{TITLE}", this.target.file.basename) : t("VR_NO_DRAWING"));
@@ -356,6 +353,7 @@ export class VisualResourcePanel {
     lifetime.registerEvent(vault.on("rename", (file, oldPath) => { this.service.invalidatePreview(oldPath); changed(file); }));
     lifetime.registerEvent(this.plugin.app.metadataCache.on("changed", changed));
     lifetime.registerEvent(this.plugin.app.workspace.on("active-leaf-change", followLeaf));
+    lifetime.registerEvent(this.plugin.app.workspace.on("css-change", () => refresh(false)));
     lifetime.registerEvent(this.plugin.app.workspace.on("file-open", () => {
       const recent = this.plugin.app.workspace.getMostRecentLeaf();
       if (recent === this.target?.leaf) followLeaf(recent);
@@ -382,9 +380,9 @@ export class VisualResourcePanel {
       filterDocument.addEventListener("pointerdown", outsideFilters, true);
       filter.setAttribute("aria-expanded", "true");
       setElementHidden(filtersEl, false);
-      void this.filterMenu(filtersEl, () => refresh(), () => closeFilters(true)).catch(() => this.failed());
+      this.filterMenu(filtersEl, () => refresh(), () => closeFilters(true));
     };
-    collections.onclick = () => this.show(this.collectionsMenu(), collections);
+    collections.onclick = () => this.show(this.collectionsMenu(data), collections);
     if (popout) popout.onclick = () => {
       const docked = root.ownerDocument === this.plugin.app.workspace.containerEl.ownerDocument;
       ExcalidrawSidepanelView.applyLocationPreference(this.plugin, docked);
@@ -399,18 +397,16 @@ export class VisualResourcePanel {
     };
     select.onclick = toggleSelection;
     selectionActions.onclick = () => {
-      if (this.selection?.size) this.show(this.menus.selection([...this.selection.values()], this.collection, () => this.tab === tab, this.script), selectionActions);
+      if (this.selection?.size) this.show(this.menus.selection([...this.selection.values()], () => this.tab === tab, this.script), selectionActions);
     };
     refresh();
     void this.service.collections.refresh().catch(() => this.failed());
     reload();
   }
 
-  private async filterMenu(popover: HTMLElement, refresh: () => void, close: () => void): Promise<void> {
+  private filterMenu(popover: HTMLElement, refresh: () => void, close: () => void): void {
     const script = this.script;
     const rules = this.service.rules(script);
-    const paths = !script && this.availableFilters.includes("stencil")
-      ? (await this.plugin.stencilLibraryManager.getResourceLibraries()).paths : [];
     if (!popover.isConnected || this.script !== script || popover.hasClass("excalidraw-display-none")) return;
     const allGroups = [...rules.icon.map(rule => "icon:" + rule.name), ...rules.drawing.map(rule => "drawing:" + rule.name)];
     const setGroups = (next: string[]) => {
@@ -419,9 +415,10 @@ export class VisualResourcePanel {
     };
     const save = () => { this.run(this.plugin.saveSettings()); refresh(); draw(); };
     const setTypes = (visible: readonly VisualResourceFilter[]) => {
-      const hidden = (this.preferences.filters ?? DEFAULT_FILTERS).filter(key => !this.availableFilters.includes(key));
-      this.preferences.filters = [...hidden, ...visible];
-      save();
+      const saved = script ? this.iconFilters : this.preferences.filters ?? VISUAL_RESOURCE_FILTERS;
+      const hidden = saved.filter(key => key !== "other" && !this.availableFilters.includes(key));
+      if (script) { this.iconFilters = [...hidden, ...visible]; refresh(); draw(); }
+      else { this.preferences.filters = [...hidden, ...visible]; save(); }
     };
     const draw = () => {
       const focus = popover.ownerDocument.activeElement?.getAttribute("data-filter");
@@ -439,13 +436,11 @@ export class VisualResourcePanel {
         label.createSpan({ text: name });
         return label;
       };
-      if (!script) {
-        button(actions, t("VR_SELECT_ALL_FILTERS"), "all", () => setTypes(this.availableFilters));
-        button(actions, t("VR_SELECT_NO_FILTERS"), "none", () => setTypes([]));
-      }
+      button(actions, t("VR_SELECT_ALL_FILTERS"), "all", () => setTypes(this.availableFilters));
+      button(actions, t("VR_SELECT_NO_FILTERS"), "none", () => setTypes([]));
       button(actions, t("VR_FILTER_DONE"), "done", close);
       const types = popover.createDiv();
-      if (!script) for (const key of this.availableFilters) {
+      for (const key of this.availableFilters) {
         check(types, t(KIND_NAMES[key]), key, this.filters.includes(key), checked =>
           setTypes(checked ? [...this.filters, key] : this.filters.filter(filter => filter !== key)));
       }
@@ -470,16 +465,6 @@ export class VisualResourcePanel {
           });
         }
       }
-      if (!script && this.filters.includes("stencil")) {
-        const section = popover.createDiv({ cls: "excalidraw-resource-filter-section" });
-        const label = section.createEl("label");
-        label.createSpan({ text: t("VR_STENCIL_LIBRARIES") });
-        const library = label.createEl("select", { attr: { "data-filter": "library" } });
-        for (const path of ["", ...paths]) library.createEl("option", { value: path, text: path || t("VR_ALL_LIBRARIES") });
-        library.value = this.library;
-        library.onchange = () => { this.library = library.value; refresh(); };
-        button(section, t("VR_MANAGE_LIBRARIES"), "manage", () => { close(); this.run(this.menus.manage()); });
-      }
       if (focus) [...popover.querySelectorAll<HTMLElement>("[data-filter]")]
         .find(control => control.getAttribute("data-filter") === focus)?.focus({ preventScroll: true });
       popover.scrollTop = scroll;
@@ -488,33 +473,13 @@ export class VisualResourcePanel {
     popover.querySelector<HTMLElement>("[data-filter]")?.focus();
   }
 
-  private collectionsMenu(): Menu {
-    const menu = new Menu();
-    const select = (id: string) => { this.collection = id; this.reload(); };
-    for (const [id, title] of [["", t("VR_ALL")], ["favorites", t("VR_FAVORITES")]]) {
-      menu.addItem(item => item.setTitle(title).setChecked(this.collection === id).onClick(() => select(id)));
-    }
-    const playlists = this.service.collections.playlists;
-    for (const [id, list] of playlists) menu.addItem(item => item.setTitle(this.menus.playlistName(id) + " (" + list.members.length + ")")
-      .setChecked(this.collection === id).onClick(() => select(id)));
+  private collectionsMenu(resources: readonly VisualResource[]): Menu {
+    const menu = this.menus.collections.browse(resources.filter(resource => resource.locator.provider === "stencil"
+      ? this.filters.includes("stencil") : resource.locator.provider === "framework" && this.filters.includes("framework")),
+      this.collection, id => { this.collection = id; this.reload(); });
     menu.addSeparator();
-    const active = playlists.find(([id]) => id === this.collection);
-    menu.addItem(item => item.setTitle(t("VR_NEW_PLAYLIST")).setIcon("folder-plus").onClick(async () => {
-      const name = await resourceInput(this.plugin.app, t("VR_NEW_PLAYLIST"), { value: "" });
-      if (name) this.run(this.service.collections.savePlaylist(name, undefined, active?.[0]));
-    }));
-    if (active) {
-      const [id, playlist] = active;
-      menu.addItem(item => item.setTitle(t("VR_RENAME")).onClick(async () => {
-        const name = await resourceInput(this.plugin.app, t("VR_RENAME"), { value: playlist.name });
-        if (name) this.run(this.service.collections.savePlaylist(name, id, playlist.parent));
-      }));
-      menu.addItem(item => item.setTitle(t("VR_DELETE_PLAYLIST"))
-        .setDisabled(playlists.some(([, list]) => list.parent === id)).onClick(async () => {
-          if (await resourceInput(this.plugin.app, t("VR_DELETE_PLAYLIST"), { message: playlist.name, danger: true }) === null) return;
-          this.run(this.service.collections.removePlaylist(id).then(() => select("")));
-        }));
-    }
+    if (this.availableFilters.includes("stencil")) menu.addItem(item => item.setTitle(t("VR_MANAGE_LIBRARIES"))
+      .onClick(() => this.run(this.menus.manage())));
     menu.addItem(item => item.setTitle(t("VR_ADD_FILE")).onClick(() =>
       new VisualResourceFilePrompt(this.plugin.app, file => IMAGE_TYPES.includes(file.extension.toLowerCase()) || file.extension === "md" || this.plugin.isExcalidrawFile(file),
         file => this.run(this.service.collections.curate([{ provider: "vault", path: file.path }], { manual: true }))).open()));

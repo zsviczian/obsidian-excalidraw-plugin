@@ -2103,7 +2103,8 @@ button.excalidraw-font-picker {
  * dark-theme image treatment (THEME_FILTER) so monochrome script icons stay
  * legible on dark store backgrounds. */
 .theme-dark .excalidraw-script-store__icon img,
-.theme-dark .excalidraw-script-store__detail-icon img {
+.theme-dark .excalidraw-script-store__detail-icon img,
+.theme-dark .excalidraw-resource-preview.is-vault-icon img {
   filter: invert(93%) hue-rotate(180deg) saturate(1.25);
 }
 
@@ -3183,8 +3184,14 @@ button.excalidraw-font-picker {
   --icon-size: var(--icon-xs);
 }
 
-.excalidraw-resource-actions [aria-pressed="true"] {
+.excalidraw-resource-actions [aria-pressed="true"],
+.excalidraw-resource-actions .is-active,
+.excalidraw-resource-search-tools .is-active {
   color: var(--interactive-accent);
+}
+
+.modal-content input.excalidraw-resource-dialog-input {
+  width: 100%;
 }
 
 .excalidraw-resource-grid.is-list .excalidraw-resource-body {

@@ -865,6 +865,24 @@ const getDrawingImageTarget = (embed: Element, sourcePath: string): TFile | null
   return file;
 };
 
+/** Render a native Live Preview widget whose Markdown placeholder was left in place. */
+export function renderLivePreviewDrawingEmbed(embed: HTMLElement, sourcePath: string,
+  owner: Pick<MarkdownPostProcessorContext, "addChild">): boolean {
+  if (!plugin?._loaded || !getDrawingImageTarget(embed, sourcePath)) return false;
+  const renderPlugin = plugin;
+  void renderMarkdownEmbed(embed, embed, owner, {
+    enqueue: task => getGlobalTaskQueue(renderPlugin).addTask(task),
+    createImage: active => {
+      const file = getDrawingImageTarget(embed, sourcePath);
+      return file ? processInternalEmbed(embed, file, active) : Promise.resolve(null);
+    },
+    discardImage,
+    isPluginLoaded: () => renderPlugin._loaded && plugin === renderPlugin,
+    preserveNativePlaceholder: true,
+  });
+  return true;
+}
+
 const processReadingMode = async (
   embeddedItems: NodeListOf<Element> | [HTMLElement],
   ctx: MarkdownPostProcessorContext,

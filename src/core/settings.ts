@@ -1729,7 +1729,10 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
       },
       {
         name: t("VR_PROMPT_ON_BLANK"),
-        control: { type: "toggle", key: "frameworksOnBlank" },
+        control: {
+          type: "toggle", key: "frameworksOnBlank",
+          before: enabled => { if (enabled) this.plugin.settings.frameworksSnoozedUntil = 0; },
+        },
       },
       {
         name: t("FOLDER_NAME"),

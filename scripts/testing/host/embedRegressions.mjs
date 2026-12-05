@@ -89,11 +89,12 @@ async function exercise(c, env, template, modifier, context, font) {
     p.settings.previewImageType = "SVG";
     const scene=JSON.parse(template.match(/```json\n([\s\S]*?)\n```/)[1]);
     scene.elements.push({...scene.elements[0],id:"distant",x:5000,y:1000,width:100,height:100,index:"a2"});
-    const drawing=await create("assets/deep/Area.excalidraw.md",template.replace(/```json\n[\s\S]*?\n```/,"```json\n"+JSON.stringify(scene)+"\n```"));
+    const drawing=await create("assets/deep/Area padding test.md",template.replace(/```json\n[\s\S]*?\n```/,"```json\n"+JSON.stringify(scene)+"\n```"));
     await c.waitFor(()=>p.isExcalidrawFile(drawing),"area drawing metadata");
     const bytes=await app.vault.read(drawing);
     const token = `![[${drawing.path}#^area=fixture-0,padding=0|200]]`;
-    const source = token + "\n\n" + token + `\n\n![[${drawing.path}|200]]\n\nEnd`;
+    const wholeToken = `![[${drawing.basename}|641]]`;
+    const source = token + "\n\n" + token + "\n\n" + wholeToken + "\n\nEnd";
     const paddingNote = await create("notes/Padding.md", source);
     await leaf.setViewState({ type: "empty", state: {} }); await open(paddingNote, "source");
     await c.waitFor(() => images().length === 3 && images().every(decoded), "padding images decoded");
@@ -136,7 +137,81 @@ async function exercise(c, env, template, modifier, context, font) {
     await launch(); await key("End", "End", 35); await key("Escape", "Escape", 27);
     check(leaf.view.editor.getValue() === source, "Escape changed padding source");
     check(!doc.querySelector(".excalidraw-embed-padding-popover"), "padding popup leaked after Escape");
+    const wholeFrame = frames()[2];
+    const svgBox = frame => frame?.querySelector(".excalidraw-embedded-img svg")?.getAttribute("viewBox");
+    const unpadded = svgBox(wholeFrame);
+    wholeFrame.scrollIntoView({ block: "center" });
+    const wholeButton = wholeFrame.querySelector('[data-excalidraw-embed-action="padding"]');
+    wholeButton.focus();
+    await click(wholeButton);
+    let wholeSlider;
+    await c.waitFor(() => (wholeSlider = doc.querySelector(".excalidraw-embed-padding-popover input")), "whole drawing slider opens");
+    wholeSlider.value = "68";
+    wholeSlider.dispatchEvent(new win.Event("input", { bubbles: true }));
+    await c.waitFor(() => wholeFrame.querySelector(".excalidraw-embed-padding-preview svg"), "whole drawing previews with custom padding");
+    const padded = wholeFrame.querySelector(".excalidraw-embed-padding-preview svg").getAttribute("viewBox");
+    check(padded !== unpadded && leaf.view.editor.getValue() === source, "whole drawing live preview did not preserve the source while editing");
+    const otherFrame = frames()[1];
+    otherFrame.scrollIntoView({ block: "center" });
+    const otherToolbar = otherFrame.querySelector('[data-excalidraw-embed-action="edit"]');
+    otherToolbar.focus();
+    await click(otherToolbar);
+    const expected = source.replace(wholeToken, `![[${drawing.basename}#^as-image,padding=68|641]]`);
+    await c.waitFor(() => leaf.view.editor.getValue() === expected, "clicking another embed toolbar saves whole-drawing padding");
+    await c.waitFor(() => frames().some(frame => svgBox(frame) === padded), "rebuilt Live Preview preserves the custom padding");
     await leaf.view.save(); check(await app.vault.read(drawing) === bytes, "padding modified the destination drawing");
+    const renderInReadingMode = p.settings.renderImageInMarkdownReadingMode;
+    p.settings.renderImageInMarkdownReadingMode = false;
+    try {
+      const publish = await create("assets/deep/Publish workflow.md", template
+        .replace("excalidraw-plugin: parsed", "excalidraw-plugin: parsed\nexcalidraw-autoexport: svg")
+        .replace("User Markdown retained.", "![[Publish workflow.svg]]"));
+      await create("assets/deep/Publish workflow.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100"/></svg>');
+      const scratch = await create("notes/Drawing scratchpad.md", template
+        .replace("excalidraw-plugin: parsed", "excalidraw-plugin: parsed\nexcalidraw-open-md: false\nexcalidraw-embed-md: false")
+        .replace("User Markdown retained.", "![[Drawing scratchpad]]\n\n![[Publish workflow|656]]\n\nEnd"));
+      await c.waitFor(() => p.isExcalidrawFile(publish) && p.isExcalidrawFile(scratch), "drawing-back Markdown metadata");
+      await leaf.setViewState({ type: "empty", state: {} });
+      p.excalidrawFileModes[leaf.id] = "markdown";
+      await open(scratch, "source");
+      const editor = leaf.view.editor;
+      const publishOffset = editor.getValue().indexOf("![[Publish workflow");
+      editor.cm.dispatch({ selection: { anchor: publishOffset - 2 }, scrollIntoView: true });
+      const publishFrame = () => [...root()?.querySelectorAll(".excalidraw-embed-controls-frame") ?? []]
+        .find(frame => frame.querySelector(".excalidraw-embedded-img")?.getAttribute("fileSource")?.startsWith(publish.path));
+      await c.waitFor(() => {
+        const embed = [...root()?.querySelectorAll(".internal-embed") ?? []]
+          .find(element => element.getAttribute("src") === "Publish workflow");
+        c.caseTrace.publishEmbed = {
+          cls: embed?.className,
+          ready: embed?.hasAttribute("ready"),
+          image: embed?.querySelector(".excalidraw-embedded-img")?.getAttribute("fileSource"),
+          children: [...embed?.children ?? []].map(child => child.className),
+        };
+        return publishFrame();
+      }, "drawing-back embed with a same-name SVG export has a padding toolbar");
+      const hostFrame = publishFrame();
+      const baselineBox = svgBox(hostFrame);
+      hostFrame.scrollIntoView({ block: "center" });
+      const padButton = hostFrame.querySelector('[data-excalidraw-embed-action="padding"]');
+      padButton.focus();
+      await click(padButton);
+      let slider;
+      await c.waitFor(() => (slider = doc.querySelector(".excalidraw-embed-padding-popover input")), "published drawing padding slider");
+      slider.value = "68";
+      slider.dispatchEvent(new win.Event("input", { bubbles: true }));
+      await c.waitFor(() => hostFrame.querySelector(".excalidraw-embed-padding-preview svg"), "published drawing previews new padding");
+      const previewBox = hostFrame.querySelector(".excalidraw-embed-padding-preview svg").getAttribute("viewBox");
+      check(previewBox !== baselineBox, "padding was ignored by the drawing with a published SVG");
+      win.dispatchEvent(new win.Event("blur"));
+      check(slider.isConnected && slider.value === "68" && hostFrame.querySelector(".excalidraw-embed-padding-preview svg"),
+        "temporary window blur discarded the padding preview");
+      await key("Enter", "Enter", 13);
+      await c.waitFor(() => svgBox(publishFrame()) === previewBox, "published drawing retains padding after closing the slider");
+    } finally {
+      delete p.excalidrawFileModes[leaf.id];
+      p.settings.renderImageInMarkdownReadingMode = renderInReadingMode;
+    }
     const view=await env.openDrawing("Preview-controls",{},template), ea=p.ea.getAPI(view);let imageId,areaId;
     try{imageId=await ea.addImage(0,0,drawing.path+"#^frame=,padding=750",false,false);areaId=await ea.addImage(400,0,drawing.path+"#^area=fixture-0,padding=0",false,false);await ea.addElementsToView(false,true,true);}finally{ea.destroy();}
     const original=JSON.stringify(view.getViewElements());
@@ -166,7 +241,7 @@ async function exercise(c, env, template, modifier, context, font) {
     check(areaPopup.querySelector('input[type="range"]').max==="5100","returning to the area lost its snapshot range");
     await key("Escape","Escape",27);
     check(JSON.stringify(view.getViewElements())===original,"area range inspection changed the scene");
-    return { assertions: ["whole drawing exposes the outer-padding icon", "one small readout below each slider keeps native drag geometry fixed", "area range uses saved scene bounds and stays at 5100 during dragging", "outer padding is capped at 100 and legacy 750 remains intact until edited", "both padding sliders use one-unit steps", "drawing settings explain named frames and outline the rendered image", "native slider keys create a live export preview without writing", "Enter changes only the second repeated area reference", "one native undo restores the complete original source", "Escape cancels and removes the popup", "the drawing bytes are unchanged"] };
+    return { assertions: ["whole drawing exposes the outer-padding icon", "one small readout below each slider keeps native drag geometry fixed", "area range uses saved scene bounds and stays at 5100 during dragging", "outer padding is capped at 100 and legacy 750 remains intact until edited", "both padding sliders use one-unit steps", "drawing settings explain named frames and outline the rendered image", "native slider keys create a live export preview without writing", "Enter changes only the second repeated area reference", "one native undo restores the complete original source", "Escape cancels and removes the popup", "clicking another embed toolbar persists whole-drawing padding and retains the width alias", "a published drawing on the Markdown side of a drawing retains the padding preview across a window blur", "the drawing bytes are unchanged"] };
   });
 
   await c.case(`native:embed-regressions:${context}:arrow-area`, ["P02", "P05"], async () => {

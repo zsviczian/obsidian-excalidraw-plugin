@@ -5,10 +5,11 @@ import type { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/
 import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
 
 const ICON_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "svg", "webp"];
+export const LEGACY_THUMBNAIL_BACKGROUND = "#FFFFFF60";
 export const MAX_THUMBNAIL_ELEMENTS = 2400;
 export const DRAWING_PREVIEW_SOURCE_BYTES = 1024 * 1024;
 export const DRAWING_PREVIEW_SCENE_LENGTH = 6 * 1024 * 1024;
-export const VISUAL_RESOURCE_FILTERS: readonly VisualResourceFilter[] = ["icon", "lucide", "image", "drawing", "stencil", "framework", "other"];
+export const VISUAL_RESOURCE_FILTERS: readonly VisualResourceFilter[] = ["icon", "lucide", "image", "drawing", "stencil", "framework"];
 
 export const DEFAULT_ICON_RULES: readonly VisualDiscoveryRule[] = ["Icon", "Stickfigure", "Logo"].map(name => ({
   name, pattern: "^" + name.toLowerCase() + " - (.*?)(?: - [^-]+)?$",
@@ -64,8 +65,9 @@ export function readIconLibrarySettings(saved: Record<string, unknown> = {}) {
     exclusion: typeof saved.excludeFolders === "string" ? saved.excludeFolders : "",
     iconWidth: typeof saved.defaultIconWidth === "number" && saved.defaultIconWidth > 0 ? saved.defaultIconWidth : 180,
     thumbnailSize: typeof saved.thumbSize === "number" && saved.thumbSize > 0 ? saved.thumbSize : 100,
-    lightBackground: typeof saved.lightBgColor === "string" ? saved.lightBgColor : "#FFFFFF60",
-    darkBackground: typeof saved.darkBgColor === "string" ? saved.darkBgColor : "#FFFFFF60",
+    lightBackground: typeof saved.lightBgColor === "string" ? saved.lightBgColor : LEGACY_THUMBNAIL_BACKGROUND,
+    darkBackground: typeof saved.darkBgColor === "string" && saved.darkBgColor.toUpperCase() !== LEGACY_THUMBNAIL_BACKGROUND
+      ? saved.darkBgColor : "#00000040",
   };
 }
 
@@ -108,13 +110,14 @@ export function compileVisualRules(kind: "icon" | "drawing" | "frame", rules: re
 
 export function frameworkResource(path: string, item: LibraryItem): VisualResource {
   return { locator: { provider: "framework", path, id: item.id }, kind: "framework",
-    title: item.name || item.id, source: path, keywords: [], previewElements: item.elements };
+    title: item.name?.trim() ?? "", source: path, keywords: [], previewElements: item.elements };
 }
 
 /** Apply independent resource-kind, discovery-group, and text filters. */
 export function filterVisualResources(resources: readonly VisualResource[], query: string, filters: readonly VisualResourceFilter[], groups?: readonly string[],
   hasNamedFrames = false): VisualResource[] {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const images = filters.includes("image") || filters.includes("other");
   const allowGroup = (resource: VisualResource, prefix: string) => {
     if (groups === undefined) return true;
     const matches = resource.groups?.filter(group => group.startsWith(prefix + ":"));
@@ -127,8 +130,8 @@ export function filterVisualResources(resources: readonly VisualResource[], quer
     const icon = filters.includes("icon") && (kind === "icon" || resource.groups?.some(group => group.startsWith("icon:"))) &&
       allowGroup(resource, "icon");
     const category = drawing ? resource.kind === "frame" || allowGroup(resource, "drawing") && (!hasNamedFrames || !!resource.frames?.length) :
-      kind !== "icon" && kind !== "drawing" && filters.includes(kind);
-    if (resource.other ? !filters.includes("other") || drawing && hasNamedFrames && !resource.frames?.length : !category && !icon) return false;
+      kind !== "icon" && kind !== "drawing" && (kind === "image" ? images : filters.includes(kind));
+    if (!category && !icon) return false;
     const text = [resource.title, resource.source, ...resource.keywords,
       ...(drawing ? resource.frames?.flatMap(frame => [frame.title, ...frame.keywords]) ?? [] : [])].join(" ").toLowerCase();
     return terms.every(term => text.includes(term));

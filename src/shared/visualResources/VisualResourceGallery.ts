@@ -6,6 +6,7 @@ import { setElementHidden } from "src/utils/htmlUtils";
 import { removeStyle, setStyle } from "src/utils/styleUtils";
 import type { PreviewDependencyStamps, VisualResources } from "./VisualResources";
 import { visualResourceKey } from "./visualResourceModel";
+import { collectionIcon } from "./VisualResourceCollectionMenus";
 
 const PAGE_SIZE = 48;
 const PREVIEW_CONCURRENCY = 3;
@@ -14,7 +15,7 @@ const KIND_ICONS = { icon: "star", image: "image", drawing: ICON_NAME, frame: "f
 
 export const KIND_NAMES = {
   icon: "VR_ICON", image: "VR_IMAGE", drawing: "VR_DRAWING", frame: "VR_FRAME",
-  note: "VR_NOTE", stencil: "VR_STENCIL", framework: "VR_FRAMEWORKS", lucide: "VR_LUCIDE", other: "VR_OTHER",
+  note: "VR_NOTE", stencil: "VR_STENCIL", framework: "VR_FRAMEWORKS", lucide: "VR_LUCIDE", other: "VR_IMAGE",
 } as const;
 
 interface GalleryActions {
@@ -22,7 +23,7 @@ interface GalleryActions {
   deferredActivation?: (resource: VisualResource) => () => void;
   open?: (resource: VisualResource) => void;
   canActivate?: (resource: VisualResource) => boolean;
-  favorite?: (resource: VisualResource) => void;
+  collections?: (resource: VisualResource, button: HTMLElement) => void;
   frames?: (resource: VisualResource) => void;
   frameCount?: (resource: VisualResource) => number | null;
   frameSelected?: (resource: VisualResource) => boolean;
@@ -38,6 +39,11 @@ interface GalleryOptions {
   list?: boolean;
   size?: number;
   background?: string;
+}
+
+interface GalleryDefaultChoice {
+  label: string;
+  activate: () => void;
 }
 type PreviewSlot = { element: HTMLElement; desired?: string; ready?: string; loading?: string };
 type GalleryCard = {
@@ -85,11 +91,21 @@ export class VisualResourceGallery extends Component implements HoverParent {
   private readonly pager: HTMLElement;
   private readonly previous: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
+  private readonly defaultChoice?: { button: HTMLButtonElement; preview: HTMLElement };
 
-  constructor(parent: HTMLElement, private readonly service: VisualResources, private readonly actions: GalleryActions) {
+  constructor(parent: HTMLElement, private readonly service: VisualResources, private readonly actions: GalleryActions,
+    defaultChoice?: GalleryDefaultChoice) {
     super();
     this.root = parent.createDiv({ cls: "excalidraw-resource-gallery" });
     this.grid = this.root.createDiv({ cls: "excalidraw-resource-grid" });
+    if (defaultChoice) {
+      const card = this.grid.createDiv({ cls: "excalidraw-resource-card" });
+      const button = card.createEl("button", { cls: "excalidraw-resource-body", attr: { type: "button", "aria-label": defaultChoice.label } });
+      const preview = button.createSpan({ cls: "excalidraw-resource-preview", attr: { "aria-hidden": "true" } });
+      button.createSpan({ cls: "excalidraw-resource-label", text: defaultChoice.label });
+      this.registerDomEvent(button, "click", defaultChoice.activate);
+      this.defaultChoice = { button, preview };
+    }
     this.empty = this.grid.createDiv({ cls: "excalidraw-resource-status", text: t("VR_EMPTY") });
     this.pager = this.root.createDiv({ cls: "excalidraw-resource-toolbar" });
     this.previous = visualResourceButton(this.pager, "chevron-left", t("LUCIDE_PREVIOUS"));
@@ -171,6 +187,12 @@ export class VisualResourceGallery extends Component implements HoverParent {
     this.checkboxes.clear();
     this.grid.toggleClass("is-list", !!this.options.list);
     setStyle(this.grid, { "--excalidraw-resource-size": (this.options.size ?? 100) + "px" });
+    if (this.defaultChoice) {
+      const { button, preview } = this.defaultChoice;
+      this.controls.push(button);
+      if (this.options.background) setStyle(preview, { backgroundColor: this.options.background });
+      else removeStyle(preview, ["background-color"]);
+    }
     const win = this.root.ownerDocument.defaultView;
     if (win?.IntersectionObserver) {
       const observer = this.observer = new win.IntersectionObserver(entries => {
@@ -270,8 +292,11 @@ export class VisualResourceGallery extends Component implements HoverParent {
       setElementHidden(frameButton, true);
       frameButton.onclick = () => { this.cancelClick(); this.actions.frames?.(resource); };
     }
-    const star = this.actions.favorite ? visualResourceButton(actions, "bookmark", "") : undefined;
-    if (star) star.onclick = () => { this.cancelClick(); this.actions.favorite?.(resource); };
+    const collections = this.actions.collections ? visualResourceButton(actions, collectionIcon(), t("VR_COLLECTIONS")) : undefined;
+    if (collections) {
+      collections.setAttribute("aria-haspopup", "menu");
+      collections.onclick = () => { this.cancelClick(); this.actions.collections?.(resource, collections); };
+    }
     if (this.actions.menu) {
       const menu = visualResourceButton(actions, "ellipsis", t("VR_ACTIONS"));
       menu.onclick = event => { this.cancelClick(); this.actions.menu?.(resource, menu, event); };
@@ -308,18 +333,18 @@ export class VisualResourceGallery extends Component implements HoverParent {
     return { element: card, variant, preview, control, checkbox, update: (next, checked) => {
       resource = next;
       title.setText(resource.title);
+      setElementHidden(title, !resource.title);
       if (rename) title.setAttribute("aria-label", t("VR_RENAME") + " " + resource.title);
       source?.setText(resource.source);
-      control.setAttribute("aria-label", resource.title);
+      control.setAttribute("aria-label", resource.title || t("VR_UNNAMED_FRAMEWORK"));
       if (checkbox) checkbox.checked = checked;
       if (button) {
         if (this.actions.canActivate && !this.actions.canActivate(resource)) button.setAttribute("aria-disabled", "true");
         else button.removeAttribute("aria-disabled");
       }
-      if (star) {
-        const { favorite } = this.service.collections.state(resource.locator);
-        star.setAttribute("aria-pressed", String(favorite));
-        star.setAttribute("aria-label", t(favorite ? "VR_UNFAVORITE" : "VR_FAVORITE"));
+      if (collections) {
+        const { favorite, memberships } = this.service.collections.state(resource.locator);
+        collections.toggleClass("is-active", favorite || memberships.length > 0);
       }
       if (frameButton) {
         const count = this.actions.frameCount?.(resource) ?? null;
@@ -330,6 +355,7 @@ export class VisualResourceGallery extends Component implements HoverParent {
         frameButton.setAttribute("aria-pressed", String(selected));
         frameCount.setText(count ? String(count) : "");
       }
+      preview.element.toggleClass("is-vault-icon", resource.locator.provider === "vault" && resource.kind === "icon" && !resource.drawing);
       if (this.options.background) setStyle(preview.element, { backgroundColor: this.options.background });
       else removeStyle(preview.element, ["backgroundColor"]);
     } };
