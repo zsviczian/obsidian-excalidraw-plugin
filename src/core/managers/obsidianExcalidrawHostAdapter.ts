@@ -29,6 +29,8 @@ export const createObsidianExcalidrawHostAdapter = (
   isContextMenuDisabled: () => plugin.settings.disableContextMenu,
   shouldSyncElementLinkWithText: () => plugin.settings.syncElementLinkWithText,
   loadFontFromFile: (filename) => plugin.loadFontFromFile(filename),
+  managesFontAsset: (family) => family === "Xiaolai",
+  canInlineFont: (family) => plugin.getFontManager().canInlineFont(family),
   getMermaid: () => plugin.getMermaid(),
   runAction: (action, editorId?: string) => plugin.runAction(action, editorId),
   prepareMermaidSVGInsert: (editorId, diagram) => prepareMermaidSVGInsert(plugin, editorId, diagram),

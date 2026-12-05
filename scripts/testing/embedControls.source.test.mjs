@@ -3,7 +3,7 @@ import test from "node:test";
 import { sourceHarness } from "./sourceHarness.mjs";
 import { embedTestDOM } from "./embedTestDOM.mjs";
 
-async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, paddingSource = true, frames = []) {
+async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, paddingSource = true, frames = [], preference) {
   const dom = embedTestDOM(), notices = [], modals = [], writes = [], menus = [];
   class Menu {
     items = []; constructor() { menus.push(this); }
@@ -23,7 +23,7 @@ async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, pa
   const source = { text, isCurrent: () => sourceCurrent, replace: value => { if (!sourceCurrent) return false; writes.push(value); return true; }, select: () => { selects++; return sourceCurrent; } };
   if (paddingSource) source.replacePadding = () => true;
   if (paddingSource) source.replaceFrame = reference => { if (!sourceCurrent) return false; writes.push(["frame", reference]); return true; };
-  const controls = new DrawingEmbedControls(frame, { app: {}, target: "Map", frames, isCurrent: () => current, openDrawing: () => opens++, getOpenTooltip: () => "configured open shortcuts", ...(padding ? { padding: { value: 10 } } : {}) }, source); controls.load();
+  const controls = new DrawingEmbedControls(frame, { app: {}, target: "Map", frames, isCurrent: () => current, openDrawing: () => opens++, getOpenTooltip: () => "configured open shortcuts", ...(padding ? { padding: { value: 10 } } : {}) }, source, preference); controls.load();
   const handle = frame.querySelector(".excalidraw-embed-resize-handle"), toolbar = frame.querySelector(".excalidraw-embed-toolbar");
   handle.bounds = { left: 156, top: 106, right: 178, bottom: 128, width: 22, height: 22 };
   const buttons = toolbar.children.filter(element => element.tagName === "BUTTON");
@@ -31,6 +31,42 @@ async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, pa
     close: () => { controls.unload(); graph.close(); assert.equal(dom.listenerCount(), 0); assert.ok(dom.observers.every(observer => !observer.connected)); } };
 }
 function start(f) { f.handle.fire("pointerdown", { button: 0, pointerId: 1, clientX: 180, clientY: 130 }); }
+
+test("hiding embed actions closes toolbar sessions and leaves the existing resize control writable", async () => {
+  let change;
+  const preference = {
+    subscribe(callback) {
+      change = callback;
+      callback(true);
+      return () => { change = undefined; };
+    },
+  };
+  const f = await fixture(undefined, false, true, [
+    { id: "frame-a", reference: "frame-a", name: "Frame" },
+  ], preference);
+  try {
+    f.buttons[0].fire("click");
+    f.buttons.find(button => button.getAttribute("data-excalidraw-embed-action") === "frame").fire("click");
+    change(false);
+    assert.equal(f.frame.querySelector(".excalidraw-embed-toolbar"), null);
+    assert.equal(f.modals[0].active, false);
+    assert.equal(f.menus[0].hidden, true);
+    assert.equal(f.frame.hasClass("excalidraw-embed-controls-below"), false);
+    assert.equal(f.frame.style["--excalidraw-embed-toolbar-row-width"], undefined);
+    f.buttons[1].fire("click");
+    assert.equal(f.opens(), 0, "retired toolbar has no listeners");
+
+    f.handle.fire("keydown", { key: "ArrowRight" });
+    f.handle.fire("keyup", { key: "ArrowRight" });
+    assert.deepEqual(f.writes, ["![[Map|Alias|188x136|left]]"]);
+
+    change(true);
+    change(true);
+    assert.equal(f.frame.querySelectorAll(".excalidraw-embed-toolbar").length, 1);
+    assert.equal(f.frame.querySelector(".excalidraw-embed-resize-handle"), f.handle);
+  } finally { f.close(); }
+  assert.equal(change, undefined, "unload unsubscribes the preference");
+});
 
 test("frame picker requires editable ownership, offers unnamed frames by ID, and owns its menu document", async () => {
   const frames = [{ id: "frame-a", reference: "frame-a", name: "中心,padding=50" }, { id: "frame-b", reference: "frame-b", name: null, marker: true }];

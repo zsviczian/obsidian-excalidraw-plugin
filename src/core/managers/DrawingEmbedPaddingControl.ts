@@ -10,6 +10,7 @@ export class DrawingEmbedPaddingControl extends Component {
   private active = false;
   private generation = 0;
   private timer: number | null = null;
+  private readonly ownerWindow: Window;
   private popup: HTMLElement;
   private overlay: HTMLElement;
   private payload: HTMLElement | null = null;
@@ -25,6 +26,7 @@ export class DrawingEmbedPaddingControl extends Component {
   ) {
     super();
     this.value = actions.padding.value;
+    this.ownerWindow = frame.ownerDocument.defaultView;
   }
 
   /** Portal outside native widget paint containment, in the opener's document. */
@@ -70,14 +72,15 @@ export class DrawingEmbedPaddingControl extends Component {
     this.registerDomEvent(this.popup, "pointerdown", event => event.stopPropagation());
     this.registerDomEvent(this.popup, "click", event => event.stopPropagation());
     this.registerDomEvent(doc, "pointerdown", event => {
-      if (!event.composedPath().includes(this.popup) && !event.composedPath().includes(this.opener)) this.close(true);
-    });
+      if (!event.composedPath().includes(this.popup) && !event.composedPath().includes(this.opener)) this.close(true, false);
+    }, true);
     this.registerDomEvent(doc, "keydown", event => {
       if (event.key === "Escape" || event.key === "Enter") {
         event.preventDefault(); event.stopPropagation(); this.close(event.key === "Enter");
       }
     }, true);
-    this.registerDomEvent(win, "blur", () => this.close(false));
+    // Rendering an embed can briefly move focus. The editor owns the gesture
+    // until the user dismisses it or its source is retired.
     this.registerDomEvent(win, "resize", () => this.place());
     this.registerDomEvent(doc, "scroll", () => this.place(), true);
     this.place(); slider.focus({ preventScroll: true });
@@ -111,8 +114,8 @@ export class DrawingEmbedPaddingControl extends Component {
 
   private queuePreview(): void {
     this.generation++;
-    if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => { this.timer = null; void this.preview(); }, 400);
+    if (this.timer !== null) this.ownerWindow.clearTimeout(this.timer);
+    this.timer = this.ownerWindow.setTimeout(() => { this.timer = null; void this.preview(); }, 400);
   }
 
   private async preview(): Promise<void> {
@@ -139,23 +142,23 @@ export class DrawingEmbedPaddingControl extends Component {
   }
 
   /** Closing commits once; Escape, stale ownership and component unload cancel. */
-  close(commit: boolean): void {
+  close(commit: boolean, restoreFocus = true): void {
     if (!this.active) return;
     const save = commit && this.changed && this.current();
     this.unload();
     if (save && !this.source.replacePadding(this.value)) new Notice(t("EMBED_SOURCE_CHANGED"));
+    if (restoreFocus && this.opener.isConnected) this.opener.focus({ preventScroll: true });
   }
 
   /** Release timers, the portal and fresh image URLs even during a pending export. */
   onunload(): void {
     this.active = false; this.generation++;
-    if (this.timer !== null) window.clearTimeout(this.timer);
+    if (this.timer !== null) this.ownerWindow.clearTimeout(this.timer);
     this.timer = null;
     if (this.payload) this.actions.discard(this.payload);
     this.payload = null; this.overlay?.remove(); this.popup?.remove();
     this.frame.removeClass("excalidraw-embed-padding-previewing", "excalidraw-embed-padding-open");
     this.opener.setAttribute("aria-expanded", "false");
-    if (this.opener.isConnected) this.opener.focus({ preventScroll: true });
     this.onClosed();
   }
 }

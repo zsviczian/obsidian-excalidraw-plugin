@@ -26,6 +26,8 @@ export const DRAWING_COMPRESSED_REG =
 const DRAWING_COMPRESSED_REG_FALLBACK =
   /(\n##? Drawing\n(?:```compressed-json\n)?)(.*)((```)?(%%)?)/gm;
 
+export const EMBEDDED_VAULT_FILE_REG = /([\w\d]*):\s*!?\[\[([^\]]*)]]\s*(\{[^}]*})?\n/gm;
+
 const isCompressedMD = (data: string): boolean => {
   return data.match(/```compressed-json\n/gm) !== null;
 };
@@ -68,7 +70,7 @@ export const changeThemeOfExcalidrawMD = (data: string): string => {
   return scene;
 };
 
-export function getJSON(data: string): { scene: string; pos: number } {
+export function getJSON(data: string): { scene: string; pos: number; end?: number } {
   let res: IterableIterator<RegExpMatchArray>;
   if (isCompressedMD(data)) {
     const [result, parts] = getDecompressedScene(data);
@@ -76,6 +78,7 @@ export function getJSON(data: string): { scene: string; pos: number } {
       return {
         scene: result.substring(0, result.lastIndexOf("}") + 1),
         pos: parts.value.index,
+        end: parts.value.index + parts.value[0].length,
       }; //this is a workaround in case sync merges two files together and one version is still an old version without the ```codeblock
     }
     return { scene: data, pos: parts.value ? parts.value.index : 0 };
@@ -95,6 +98,7 @@ export function getJSON(data: string): { scene: string; pos: number } {
     return {
       scene: result.substring(0, result.lastIndexOf("}") + 1),
       pos: parts.value.index,
+      end: parts.value.index + parts.value[0].length,
     }; //this is a workaround in case sync merges two files together and one version is still an old version without the ```codeblock
   }
   return { scene: data, pos: parts.value ? parts.value.index : 0 };
@@ -293,6 +297,33 @@ const RE_TEXTELEMENTS_WITHSECTION_NOTOK = /#\n+%%\n+##? Text Elements(?:\n|$)/m;
 // Also used directly by ExcalidrawData's own text-element-section detection.
 export const RE_TEXTELEMENTS_NOSECTION_OK =
   /^(%%\n+)?##? Text Elements(?:\n|$)/m;
+
+/** Rebuild a template's drawing section and add text blocks while retaining its note and asset metadata. */
+export function replaceMarkdownDrawingScene(
+  data: string,
+  section: ReturnType<typeof getJSON>,
+  json: string,
+  textBlocks: string,
+): string {
+  if (section.end === undefined) throw Error("Template drawing section is missing");
+  let before = data.slice(0, section.pos);
+  if (textBlocks) {
+    const dataHeader = before.match(RE_EXCALIDRAWDATA_NOSECTION_OK);
+    const start = dataHeader ? dataHeader.index + dataHeader[0].length : 0;
+    const textHeader = before.slice(start).match(RE_TEXTELEMENTS_NOSECTION_OK);
+    if (textHeader) {
+      const afterHeading = start + textHeader.index + textHeader[0].length;
+      before = before.slice(0, afterHeading) + "\n" + textBlocks + before.slice(afterHeading);
+    } else if (dataHeader) {
+      before = before.slice(0, start) + "\n## Text Elements\n\n" + textBlocks + before.slice(start);
+    } else {
+      before += "\n\n# Excalidraw Data\n\n## Text Elements\n\n" + textBlocks;
+    }
+  }
+  const after = data.slice(section.end).replace(/^\n?%%(?=\n|$)/, "");
+  const newline = after && !after.startsWith("\n") ? "\n" : "";
+  return before + "\n" + getMarkdownDrawingSection(json, isCompressedMD(data)) + newline + after;
+}
 
 //The issue is that when editing in markdown embeds the user can delete the last enter causing two sections
 //to collide. This is particularly problematic when the user is editing the last section before # Text Elements

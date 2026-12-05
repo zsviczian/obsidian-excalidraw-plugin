@@ -194,6 +194,8 @@ async function exerciseRuntimeCompaction(
     plugin.getCJKFontSettings().c,
     "Local CJK configuration was not enabled",
   );
+  check(plugin.getFontManager().cjkAvailability().hasPreviousAssets,
+    "CJK files in the former folder are missing from the migration status");
   const consoleErrors = [],
     windowErrors = [],
     browserIdle = [];
@@ -220,7 +222,6 @@ async function exerciseRuntimeCompaction(
           () => [...doc.fonts].some((face) => face.family === "Xiaolai"),
           "local CJK registration in owning document",
         );
-        // Registration remains lazy. Request the glyph before checking loaded state.
         const loaded = await doc.fonts.load('28px "Xiaolai"', "中");
         check(
           loaded.some(
@@ -228,6 +229,30 @@ async function exerciseRuntimeCompaction(
           ),
           "Local CJK font did not load on first use",
         );
+        const xiaolaiFaces = () => [...doc.fonts].filter((face) => face.family === "Xiaolai");
+        const preloaded = xiaolaiFaces();
+        const lib = view.packages.excalidrawLib;
+        const text = lib.restoreElements([{id: "cjk-probe", type: "text",
+          fontFamily: 5, fontSize: 28, text: "中", originalText: "中", rawText: "中",
+          width: 28, height: 34}], null);
+        const reads = app.vault.readBinary;
+        let repeated = 0;
+        app.vault.readBinary = function (file) {
+          if (file.path === folder + "/" + asset.name) repeated++;
+          return reads.call(app.vault, file);
+        };
+        try {
+          await lib.loadSceneFonts(text, doc);
+        } finally {
+          app.vault.readBinary = reads;
+        }
+        check(repeated === 0, "CJK rendering reread the preloaded subset");
+        const faces = xiaolaiFaces();
+        check(faces.length === preloaded.length && faces.every((face) => preloaded.includes(face)),
+          "CJK rendering changed the preloaded faces (before: " + preloaded.length + ", after: " + faces.length + ")");
+        const exported = await lib.exportToSvg({elements: text, appState: view.excalidrawAPI.getAppState(), ownerDocument: doc});
+        check(exported.innerHTML.includes('font-family: "Xiaolai"') && exported.innerHTML.includes("data:font/woff2"),
+          "Offline CJK SVG omitted the local subset");
         const reference = new win.FontFace(
           "CJKCompactionReference",
           fontBytes.buffer,
@@ -262,6 +287,7 @@ async function exerciseRuntimeCompaction(
           assertions: [
             "local subset settings survive real reload",
             "font registered in the view's owning document",
+            "scene loading reuses the preloaded CJK face and offline SVG includes its glyph subset",
             "CJK pixels exactly match the original font bytes",
           ],
         };

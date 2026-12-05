@@ -5,6 +5,7 @@ interface EmbedRenderer {
   createImage: (isCurrent: () => boolean) => Promise<HTMLDivElement>;
   discardImage: (image: Element) => void;
   isPluginLoaded: () => boolean;
+  preserveNativePlaceholder?: boolean;
   onImage?: (image: HTMLDivElement) => (() => void) | undefined;
 }
 
@@ -28,10 +29,14 @@ class MarkdownEmbedRenderChild extends MarkdownRenderChild {
   onload(): void {
     this.active = true;
     const ownerWindow = this.containerEl.ownerDocument.defaultView;
+    const attributeFilter = ["alt", "width", "height"];
+    if (this.renderer.preserveNativePlaceholder) attributeFilter.push("src");
+    let source = this.containerEl.getAttribute("src");
     const observer = new ownerWindow.MutationObserver((mutations) => {
-      if (!mutations.some((m) => ["alt", "width", "height"].includes(m.attributeName))) {
-        return;
-      }
+      const currentSource = this.containerEl.getAttribute("src");
+      const changed = mutations.some(m => m.attributeName === "src" ? currentSource !== source : attributeFilter.includes(m.attributeName));
+      source = currentSource;
+      if (!changed) return;
       // Invalidate immediately: an old result must not win during the debounce.
       this.generation++;
       this.pending = null;
@@ -45,7 +50,7 @@ class MarkdownEmbedRenderChild extends MarkdownRenderChild {
     });
     observer.observe(this.containerEl, {
       attributes: true,
-      attributeFilter: ["alt", "width", "height"],
+      attributeFilter,
     });
     this.register(() => {
       observer.disconnect();
@@ -109,13 +114,15 @@ class MarkdownEmbedRenderChild extends MarkdownRenderChild {
 export const renderMarkdownEmbed = async (
   el: HTMLElement,
   containerEl: HTMLElement,
-  ctx: MarkdownPostProcessorContext,
+  ctx: Pick<MarkdownPostProcessorContext, "addChild">,
   renderer: EmbedRenderer,
 ): Promise<void> => {
   let child = children.get(containerEl);
   if (!child) {
-    el.empty();
-    containerEl.empty();
+    if (!renderer.preserveNativePlaceholder) {
+      el.empty();
+      containerEl.empty();
+    }
     containerEl.removeAttribute("ready");
     child = new MarkdownEmbedRenderChild(containerEl, renderer);
     children.set(containerEl, child);

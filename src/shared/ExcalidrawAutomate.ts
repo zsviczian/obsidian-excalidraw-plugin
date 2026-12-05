@@ -101,7 +101,7 @@ import {
   SceneData,
 } from "@zsviczian/excalidraw/types/excalidraw/types";
 import { EmbeddedFile, EmbeddedFilesLoader } from "./EmbeddedFileLoader";
-import { tex2dataURL } from "./LaTeX";
+import { colorEquationSVG, tex2dataURL } from "./LaTeX";
 import type { MathJaxRenderOptions } from "src/types/mathJaxTypes";
 import {
   LatexSuitePlugin,
@@ -179,6 +179,8 @@ import {
   ViewPNGExportOptions,
   ViewSVGExportOptions,
 } from "src/types/excalidrawAutomateTypes";
+import type { DrawingEmbedExportOptions, DrawingEmbedExportResult } from "src/types/drawingEmbedExportTypes";
+import { renderMarkdownDrawingEmbed } from "src/utils/drawingEmbedExport";
 import {
   _measureText,
   cloneElement,
@@ -891,7 +893,7 @@ export class ExcalidrawAutomate {
     opacity: number;
     strokeSharpness?: StrokeRoundness; //defaults to undefined, use strokeRoundess and roundess instead. Only kept for legacy script compatibility type StrokeRoundness = "round" | "sharp"
     roundness: null | { type: RoundnessType; value?: number };
-    fontFamily: number; //1: Virgil, 2:Helvetica, 3:Cascadia, 4:Local Font
+    fontFamily: ExcalidrawTextElement["fontFamily"];
     fontSize: number;
     textAlign: string; //"left"|"right"|"center"
     verticalAlign: string; //"top"|"bottom"|"middle" :for future use, has no effect currently
@@ -1270,12 +1272,19 @@ export class ExcalidrawAutomate {
 
   /**
    * Sets the font family for new text elements.
-   * @param {number} val - The font family value (1: Virgil, 2: Helvetica, 3: Cascadia).
+   * @param val - A built-in font ID or a provider-qualified font family.
    * @returns {string} The font family string.
    */
-  setFontFamily(val: number): string {
-    this.setStyle({ fontFamily: val });
-    return getFontFamilyString({ fontFamily: val });
+  setFontFamily(val: ExcalidrawTextElement["fontFamily"]): string {
+    const fontFamily = this.resolveFontFamily(val);
+    this.setStyle({ fontFamily });
+    return getFontFamilyString({ fontFamily });
+  }
+
+  private resolveFontFamily(fontFamily: ExcalidrawTextElement["fontFamily"]) {
+    return fontFamily === 4
+      ? this.plugin.getCLIRuntime().migrateObsidianLocalFontFamily(fontFamily)
+      : fontFamily;
   }
 
   /**
@@ -2006,6 +2015,22 @@ export class ExcalidrawAutomate {
   }
 
   /**
+   * Render a saved drawing as referenced by Markdown, including its effective display dimensions.
+   * Accepts a wiki embed, a Markdown image, or bare link text. Returns a Markdown target
+   * when the embed selects the note side, or null when it does not resolve to a drawing
+   * or cannot be rendered. PNG density is independent of the returned display dimensions.
+   * A supplied asset resolver replaces native scene image loading for this call. Native
+   * drawing text and transclusions still use their normal rendering rules.
+   */
+  async renderMarkdownDrawingEmbed(
+    linkText: string,
+    options: DrawingEmbedExportOptions,
+  ): Promise<DrawingEmbedExportResult | null> {
+    return renderMarkdownDrawingEmbed(this.plugin, linkText, options,
+      options.document ?? this.targetView?.ownerDocument ?? document);
+  }
+
+  /**
    * Creates an SVG image from the ExcalidrawAutomate elements and the template provided.
    * @param {string} [templatePath] - The template path to use for the SVG.
    * @param {boolean} [embedFont=false] - Whether to embed the font in the SVG.
@@ -2700,6 +2725,7 @@ export class ExcalidrawAutomate {
   ): string {
     id = id ?? nanoid();
     const originalText = text;
+    const fontFamily = this.resolveFontFamily(this.style.fontFamily);
     const autoresize =
       typeof formatting?.width === "undefined" || formatting?.box
         ? true
@@ -2712,8 +2738,8 @@ export class ExcalidrawAutomate {
     const { w, h } = _measureText(
       text,
       this.style.fontSize,
-      this.style.fontFamily,
-      getLineHeight(this.style.fontFamily),
+      fontFamily,
+      getLineHeight(fontFamily),
     );
     const width = formatting?.width ? formatting.width : w;
     const height = formatting?.height ? formatting.height : h;
@@ -2762,7 +2788,7 @@ export class ExcalidrawAutomate {
     const newTextElement = {
       text,
       fontSize: this.style.fontSize,
-      fontFamily: this.style.fontFamily,
+      fontFamily,
       textAlign: formatting?.textAlign
         ? formatting.textAlign
         : (this.style.textAlign ?? "left"),
@@ -3205,6 +3231,7 @@ export class ExcalidrawAutomate {
       return null;
     }
     const id = nanoid();
+    const stroke = this.style.strokeColor;
     const image = await tex2dataURL(tex, 4, this.plugin, options);
     if (!image) {
       return null;
@@ -3212,7 +3239,7 @@ export class ExcalidrawAutomate {
     this.imagesDict[image.fileId] = {
       mimeType: image.mimeType,
       id: image.fileId,
-      dataURL: image.dataURL,
+      dataURL: colorEquationSVG(image.dataURL, stroke, this.targetView?.ownerDocument ?? document),
       created: image.created,
       file: null,
       hasSVGwithBitmap: false,
@@ -3230,6 +3257,7 @@ export class ExcalidrawAutomate {
       id
     ] as Mutable<ExcalidrawImageElement>;
     imageElement.fileId = image.fileId;
+    imageElement.strokeColor = stroke;
     this.addAppendUpdateCustomData(id, { latex: tex });
     imageElement.scale = [Math.sign(scaleX), Math.sign(scaleY)];
     return id;

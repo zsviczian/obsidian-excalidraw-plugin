@@ -2,6 +2,12 @@ import type { App, TFile } from "obsidian";
 import type { SelectableFontOption } from "src/types/fontTypes";
 
 const LOCAL_FONT_EXTENSIONS = ["ttf", "woff", "woff2", "otf"];
+export const isXiaolaiSubset = (name: string) => /^Xiaolai-Regular-[a-f0-9]{32}\.woff2$/i.test(name);
+
+/** Whether a vault file has a supported local font format. */
+export function isVaultFontFile(file: TFile): boolean {
+  return LOCAL_FONT_EXTENSIONS.includes(file.extension.toLowerCase());
+}
 
 const MARKDOWN_FONT_FAMILY_IDS = {
   Virgil: 1,
@@ -35,10 +41,11 @@ export function getSelectableFontFiles(
 ): TFile[] {
   return app.vault
     .getFiles()
-    .filter(
-      (file) =>
-        LOCAL_FONT_EXTENSIONS.includes(file.extension) &&
-        !file.path.startsWith(fontAssetsPath),
+    .filter((file) =>
+      isVaultFontFile(file) && !(
+        isXiaolaiSubset(file.name) &&
+        (file.path.startsWith(fontAssetsPath + "/") || file.path.includes("/Built-in/Xiaolai/"))
+      ),
     );
 }
 

@@ -326,6 +326,15 @@
             "node:scripts/testing/drawingPadding.source.test.mjs::area range covers off-center scene edges beyond 2000 and ignores deleted elements",
             "node:scripts/testing/drawingPadding.source.test.mjs::padding geometry reads plain, compressed and legacy saved scenes without resolving embeds"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:embed-toolbar:main",
+            "native:latex-cross-drawing-paste",
+            "native:latex-ink"
+          ]
         }
       ],
       "fixtures": [
@@ -404,7 +413,9 @@
             "native:embed-reliability:main:aliases",
             "native:embed-reliability:main:save-as",
             "native:embed-reliability:popout:aliases",
-            "native:embed-reliability:popout:save-as"
+            "native:embed-reliability:popout:save-as",
+            "native:embed-reliability:main:insert-file-routes",
+            "native:embed-reliability:popout:insert-file-routes"
           ]
         },
         {
@@ -436,6 +447,20 @@
           "cases": [
             "table embeds with internal-embed wrappers: invalid render generations cannot remount controls or starve the renderer debounce",
             "table embeds with internal-embed wrappers: drawing Markdown self-embeds retain controls and the same lifecycle guards"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/legacyConversion.test.mjs",
+          "cases": [
+            "node:scripts/testing/legacyConversion.test.mjs::legacy export shortens long text IDs without changing literal text, links, or attachment data"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:legacy-drawing-conversion:embedded"
           ]
         }
       ],
@@ -620,10 +645,17 @@
             "node:scripts/testing/svgVaultLinks.test.mjs::clipboard SVG honors internal links=true without changing the source scene",
             "node:scripts/testing/svgVaultLinks.test.mjs::clipboard SVG honors internal links=false without changing the source scene"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:drawing-svg-autolink-escaping"
+          ]
         }
       ],
       "fixtures": [
-        "Links/\u00c1rv\u00edzt\u0171r\u0151 \u6d4b\u8bd5.md"
+        "Links/Árvíztűrő 测试.md"
       ],
       "platforms": [
         "Windows desktop",
@@ -654,6 +686,10 @@
         {
           "path": "src/core/managers/DrawingEmbedControls.ts",
           "symbol": "export class DrawingEmbedControls"
+        },
+        {
+          "path": "src/shared/ExcalidrawAutomate.ts",
+          "symbol": "async renderMarkdownDrawingEmbed"
         },
         {
           "path": "src/shared/Dialogs/DrawingEmbedPreviewModal.ts",
@@ -886,6 +922,7 @@
           "layer": "source",
           "path": "scripts/testing/markdownEmbeds.test.mjs",
           "cases": [
+            "node:scripts/testing/markdownEmbeds.test.mjs::drawing embed ignores a canceled touch and still opens on a stationary hold",
             "node:scripts/testing/markdownEmbeds.test.mjs::PDF postprocessing claims drawing images before native embed discovery",
             "node:scripts/testing/markdownEmbeds.test.mjs::synchronous embed ownership preserves native text and hybrid Markdown",
             "node:scripts/testing/markdownEmbeds.test.mjs::plugin unload releases Reading controls and context cleanup removes owners from its registry",
@@ -898,7 +935,8 @@
             "node:scripts/testing/markdownEmbeds.test.mjs::PNG preview images are created in their owning document",
             "node:scripts/testing/markdownEmbeds.test.mjs::PNG fullscreen routing opens the displayed raster without starting the high-resolution exporter",
             "node:scripts/testing/markdownEmbeds.test.mjs::PNG detail upgrade forces a fresh raster and abort immediately terminates its loader",
-            "node:scripts/testing/markdownEmbeds.test.mjs::adopted PNG images retain fast fullscreen detail and disposal when their owning-window instanceof check fails"
+            "node:scripts/testing/markdownEmbeds.test.mjs::adopted PNG images retain fast fullscreen detail and disposal when their owning-window instanceof check fails",
+            "node:scripts/testing/markdownEmbeds.test.mjs::EA Markdown drawing export scopes asset approval, link mapping, cancellation and cleanup to a call"
           ]
         },
         {
@@ -992,7 +1030,8 @@
           "cases": [
             "node:scripts/testing/embedControls.source.test.mjs::resize previews proportionally without writing, then commits once on the owned pointer release",
             "node:scripts/testing/embedControls.source.test.mjs::toolbar compatibility events cannot activate the surrounding native table cell",
-            "node:scripts/testing/embedControls.source.test.mjs::Escape, lost capture, stale source and visual replacement cancel without stale writes"
+            "node:scripts/testing/embedControls.source.test.mjs::Escape, lost capture, stale source and visual replacement cancel without stale writes",
+            "node:scripts/testing/embedControls.source.test.mjs::hiding embed actions closes toolbar sessions and leaves the existing resize control writable"
           ]
         },
         {
@@ -1047,7 +1086,17 @@
             "native:embed-regressions:main:padding",
             "native:embed-regressions:popout:relative",
             "native:embed-regressions:popout:detached",
-            "native:embed-regressions:popout:padding"
+            "native:embed-regressions:popout:padding",
+            "native:embed-regressions:main:arrow-area",
+            "native:embed-regressions:popout:arrow-area",
+            "native:embed-regressions:main:area-viewport",
+            "native:embed-regressions:popout:area-viewport",
+            "native:embed-regressions:main:markdown-height",
+            "native:embed-regressions:popout:markdown-height",
+            "native:embed-regressions:main:markdown-paste",
+            "native:embed-regressions:popout:markdown-paste",
+            "native:embed-regressions:main:local-font",
+            "native:embed-regressions:popout:local-font"
           ]
         },
         {
@@ -1168,7 +1217,9 @@
             "native:embed-reliability:main:headings",
             "native:embed-reliability:main:nbsp",
             "native:embed-reliability:popout:headings",
-            "native:embed-reliability:popout:nbsp"
+            "native:embed-reliability:popout:nbsp",
+            "native:embed-reliability:main:insert-file-routes",
+            "native:embed-reliability:popout:insert-file-routes"
           ]
         },
         {
@@ -1193,6 +1244,25 @@
           "cases": [
             "native:markdown-embed-scroll-3055:main",
             "native:markdown-embed-scroll-3055:popout"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:embed-toolbar:main",
+            "native:embed-toolbar:phone",
+            "native:embed-toolbar:tablet",
+            "native:embed-live-preview-double-click",
+            "native:latex-cross-drawing-paste",
+            "native:latex-ink"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/latexPaste.source.test.mjs",
+          "cases": [
+            "node:scripts/testing/latexPaste.source.test.mjs::pasting an edited LaTeX equation isolates the conflicting file without changing unaffected IDs"
           ]
         }
       ],
@@ -1222,9 +1292,28 @@
         {
           "path": "src/core/settingsDefaults.ts",
           "symbol": "DEFAULT_SETTINGS"
+        },
+        {
+          "path": "src/core/settings/UnifiedFontSettings.ts",
+          "symbol": "export function renderUnifiedFontSettings"
         }
       ],
       "tests": [
+        {
+          "layer": "source",
+          "path": "scripts/testing/fontManagement.test.mjs",
+          "cases": [
+            "node:scripts/testing/fontManagement.test.mjs::Google resolves once per concurrent family and obeys offline, on-demand and cache policy"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/embedRegressions.mjs",
+          "cases": [
+            "native:embed-regressions:main:local-font",
+            "native:embed-regressions:popout:local-font"
+          ]
+        },
         {
           "layer": "source",
           "path": "scripts/testing/settings/settingsManagerLifecycle.source.test.mjs",
@@ -1237,7 +1326,8 @@
             "node:scripts/testing/settings/settingsManagerLifecycle.source.test.mjs::missing settings with recovery retain the restore-or-defaults choice",
             "node:scripts/testing/settings/settingsManagerLifecycle.source.test.mjs::empty synchronized settings repair disk from live preferences even when the snapshot is unchanged",
             "node:scripts/testing/settings/settingsManagerLifecycle.source.test.mjs::an empty synchronized record during a pending save preserves the latest settings",
-            "node:scripts/testing/settings/settingsManagerLifecycle.source.test.mjs::nonempty settings containing only unknown keys remain valid and preserved"
+            "node:scripts/testing/settings/settingsManagerLifecycle.source.test.mjs::nonempty settings containing only unknown keys remain valid and preserved",
+            "node:scripts/testing/settings/settingsManagerLifecycle.source.test.mjs::unknown font preferences survive a synced load and a local settings save"
           ]
         },
         {
@@ -1470,6 +1560,13 @@
             "native:ai-settings-preservation:main",
             "native:ai-settings-preservation:popout"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:embed-toolbar-settings-reload"
+          ]
         }
       ],
       "fixtures": [
@@ -1546,28 +1643,29 @@
         {
           "repository": "fork",
           "layer": "source",
-          "path": "packages/element/tests/zindex.test.tsx",
+          "path": "packages/excalidraw/tests/element/zindex.test.tsx",
+          "previousPath": "packages/element/tests/zindex.test.tsx",
           "cases": [
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation send back",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation bring forward",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation bring to front",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation send to back",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation duplicating elements should retain zindex integrity",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation duplicating incorrectly interleaved elements (group elements should be together) should still produce reasonable result",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation group-selected duplication should includes deleted elements that weren't selected on account of being deleted",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index manipulation text-container binding should be atomic",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames moving whole frame by one (normalized)",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames moving whole frame by one (DENORMALIZED)",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames moving selected frame children by one (normalized)",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames moving selected frame children by one (DENORMALIZED)",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames moving whole frame to front/end",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames bringing to front / sending to back children of MULTIPLE frames at once moves all of them",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-indexing with frames send to back / bring to front of a grouped frame child (in group-editing mode) must not duplicate elements",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) discontiguous frame children (foreign frame's child interleaved in span)",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) discontiguous group, whole group selected",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) discontiguous group, single member selected in group-editing mode",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) two interleaved groups, both fully selected",
-            "fork-inherited:packages/element/tests/zindex.test.tsx::z-index reordering with inconsistent group-editing state does not duplicate or drop elements when selected elements fall outside the edited group scope"
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation send back",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation bring forward",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation bring to front",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation send to back",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation duplicating elements should retain zindex integrity",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation duplicating incorrectly interleaved elements (group elements should be together) should still produce reasonable result",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation group-selected duplication should includes deleted elements that weren't selected on account of being deleted",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index manipulation text-container binding should be atomic",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames moving whole frame by one (normalized)",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames moving whole frame by one (DENORMALIZED)",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames moving selected frame children by one (normalized)",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames moving selected frame children by one (DENORMALIZED)",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames moving whole frame to front/end",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames bringing to front / sending to back children of MULTIPLE frames at once moves all of them",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-indexing with frames send to back / bring to front of a grouped frame child (in group-editing mode) must not duplicate elements",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) discontiguous frame children (foreign frame's child interleaved in span)",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) discontiguous group, whole group selected",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) discontiguous group, single member selected in group-editing mode",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index reordering with broken contiguity (invariant-violating input) two interleaved groups, both fully selected",
+            "fork-inherited:packages/excalidraw/tests/element/zindex.test.tsx::z-index reordering with inconsistent group-editing state does not duplicate or drop elements when selected elements fall outside the edited group scope"
           ]
         },
         {
@@ -1650,6 +1748,20 @@
             "node:scripts/testing/flowchartNavigationShortcut.test.mjs::flowchart scope leaves text fields, property popups and other modifier shortcuts alone",
             "node:scripts/testing/flowchartNavigationShortcut.test.mjs::flowchart scope requires one live selection and a ready editable canvas"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:secondary-context-menu:main",
+            "native:secondary-context-menu:phone",
+            "native:secondary-context-menu:tablet",
+            "native:mobile-active-leaf-open-as-drawing",
+            "native:mobile-active-leaf-restore:drawing",
+            "native:mobile-active-leaf-restore:markdown",
+            "native:mobile-active-leaf-reload:drawing",
+            "native:mobile-active-leaf-reload:markdown"
+          ]
         }
       ],
       "fixtures": [],
@@ -1674,9 +1786,42 @@
         {
           "path": "src/view/sidepanel/Sidepanel.ts",
           "symbol": "export class ExcalidrawSidepanelView"
+        },
+        {
+          "path": "src/view/sidepanel/VisualResourcePanel.ts",
+          "symbol": "export class VisualResourcePanel"
+        },
+        {
+          "path": "src/view/components/menu/ActionButton.tsx",
+          "symbol": "export class ActionButton"
         }
       ],
       "tests": [
+        {
+          "layer": "source",
+          "path": "scripts/testing/visualResources.source.test.mjs",
+          "cases": [
+            "visual discovery combines AND rules, OR groups and independent catch-all",
+            "frame keywords surface only the parent and provider identities remain independent",
+            "collections replay edits on the latest file and retain memberships through moves",
+            "stencil moves keep empty files and can resume after source cleanup fails",
+            "framework catalog is local-first and coalesces checks for 24 hours"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/visualResources.mjs",
+          "cases": [
+            "native:visual-resources:palette-and-insertion",
+            "native:visual-resources:panel-controls",
+            "native:visual-resources:stencils",
+            "native:visual-resources:svg-strokes-and-curation",
+            "native:visual-resources:document-targets-and-preview-budget",
+            "native:visual-resources:popout-drop",
+            "native:visual-resources:framework-picker",
+            "native:visual-resources:reload"
+          ]
+        },
         {
           "layer": "source",
           "path": "scripts/testing/sidepanel.source.test.mjs",
@@ -1763,6 +1908,40 @@
           "cases": [
             "fork-browser:production:youtube-fullscreen",
             "fork-browser:development:youtube-fullscreen"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/markdownEmbeds.test.mjs",
+          "cases": [
+            "node:scripts/testing/markdownEmbeds.test.mjs::the tools button cancels a moving touch, preserves tap and keyboard activation, and pins once on hold"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/touchWorkflows.mjs",
+          "cases": [
+            "native:touch-tools-scroll:phone-portrait-light",
+            "native:touch-embed-scroll:phone-portrait-light",
+            "native:markdown-image-first-hotkey-3081:phone-portrait-light",
+            "native:touch-tools-scroll:phone-landscape-light",
+            "native:touch-embed-scroll:phone-landscape-light",
+            "native:markdown-image-first-hotkey-3081:phone-landscape-light",
+            "native:touch-tools-scroll:tablet-portrait-full-light",
+            "native:touch-embed-scroll:tablet-portrait-full-light",
+            "native:markdown-image-first-hotkey-3081:tablet-portrait-full-light",
+            "native:touch-tools-scroll:tablet-landscape-full-light",
+            "native:touch-embed-scroll:tablet-landscape-full-light",
+            "native:markdown-image-first-hotkey-3081:tablet-landscape-full-light",
+            "native:pinch-between-drawings-3025:tablet-portrait-full-light",
+            "native:pinch-between-drawings-3025:tablet-landscape-full-light"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/issueRegressions.mjs",
+          "cases": [
+            "native:tray-vertical-panes"
           ]
         }
       ],

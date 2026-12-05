@@ -47,6 +47,8 @@ type ObsidianInternalPluginsManager = {
 
 type ObsidianSettingsManager = {
   open(): void;
+  /** Unpublished Settings window method. Guard before closing. */
+  close?(): void;
   findTabById?(tabId: string): PluginSettingTab | null;
   openTabById(tabId: string): void;
   /**
@@ -230,6 +232,8 @@ declare module "obsidian" {
     listSecrets(): string[];
   }
   interface App {
+    /** Desktop shell action used by Obsidian's file navigation. */
+    showInFolder?(vaultRelativePath: string): void;
     secretStorage?: SecretStorage;
     appId: string;
     dragManager: ObsidianDragManager;

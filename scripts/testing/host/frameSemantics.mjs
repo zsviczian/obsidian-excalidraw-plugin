@@ -202,8 +202,49 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
       ea.reset();
       const svg = await ea.createSVG(drawing.path);
       check(svg.viewBox.baseVal.width > 900, "ordinary full-scene export inherited thumbnail crop");
+
+      const options = { sourcePath: note.path, document: doc, format: "svg", inlineFonts: false };
+      const render = (link, overrides) => ea.renderMarkdownDrawingEmbed(link, { ...options, ...overrides });
+      const thumbnail = await render(`![[${drawing.name}|240x144]]`);
+      check(thumbnail?.kind === "svg" && thumbnail.file === drawing && thumbnail.svg.ownerDocument === doc, "EA embed lost file, format or owner document");
+      check(thumbnail.width === "240" && thumbnail.height === "144", "EA embed lost authored dimensions");
+      check(thumbnail.svg.viewBox.baseVal.width === 200 && thumbnail.svg.viewBox.baseVal.height === 120,
+        `EA thumbnail dimensions: ${thumbnail.svg.getAttribute("viewBox")}`);
+      const whole = await render(`![[${drawing.path}#^frame=]]`);
+      check(whole?.kind === "svg" && whole.svg.viewBox.baseVal.width > 900, "EA whole-scene override retained thumbnail");
+      const clipped = await render(`${drawing.path}#^clippedframe=frame-main,padding=10`);
+      check(clipped?.kind === "svg" && clipped.svg.viewBox.baseVal.width === 220 &&
+        clipped.svg.viewBox.baseVal.height === 140, `EA clipped-frame dimensions: ${clipped?.svg?.getAttribute("viewBox")}`);
+      for (const selection of ["area=inside", "group=inside", "frame=frame-marker"]) {
+        const region = await render(`${drawing.path}#^${selection}`);
+        check(region?.kind === "svg" && region.svg.viewBox.baseVal.width > 0 &&
+          region.svg.viewBox.baseVal.width < 200, `EA region ignored ${selection}: ${region?.svg?.getAttribute("viewBox")}`);
+      }
+      const raster = await render(`![240x144](${encodeURI(drawing.name)})`, { format: "png", scale: 2 });
+      const pngHeader = raster?.kind === "png" && new DataView(await raster.png.slice(0, 24).arrayBuffer());
+      check(pngHeader && pngHeader.getUint32(16) === 400 && pngHeader.getUint32(20) === 240 && raster.width === "240", "EA PNG lost thumbnail bounds or scale");
+      const abort = new AbortController(); abort.abort();
+      check(await render(drawing.path, { signal: abort.signal }).catch(error => error.name) === "AbortError", "EA ignored cancellation");
+
+      try {
+        await app.fileManager.processFrontMatter(drawing, fm => { fm["excalidraw-open-md"] = true; });
+        await c.waitFor(() => app.metadataCache.getFileCache(drawing)?.frontmatter?.["excalidraw-open-md"], "EA Markdown opening preference");
+        check((await render(`![[${drawing.name}]]`))?.kind === "svg", "EA open-md preference incorrectly changed the embed side");
+        await app.fileManager.processFrontMatter(drawing, fm => { fm["excalidraw-embed-md"] = true; });
+        await c.waitFor(() => app.metadataCache.getFileCache(drawing)?.frontmatter?.["excalidraw-embed-md"], "EA Markdown-side metadata");
+        const markdown = await render(`![[${drawing.name}]]`);
+        check(markdown?.kind === "markdown" && markdown.file === drawing && markdown.subpath === "", "EA ignored Markdown-side preference");
+        const explicit = await render("![[#^as-image,padding=8]]", { sourcePath: drawing.path });
+        check(explicit?.kind === "svg" && explicit.svg.viewBox.baseVal.width === 216 && explicit.svg.viewBox.baseVal.height === 136,
+          `EA self-image dimensions: ${explicit?.svg?.getAttribute("viewBox")}`);
+        const heading = await render("![[#Notes]]", { sourcePath: drawing.path });
+        check(heading?.kind === "markdown" && heading.subpath === "#Notes", "EA lost same-note text reference");
+      } finally {
+        await app.fileManager.processFrontMatter(drawing, fm => { delete fm["excalidraw-open-md"]; delete fm["excalidraw-embed-md"]; });
+        await c.waitFor(() => !app.metadataCache.getFileCache(drawing)?.frontmatter?.["excalidraw-embed-md"], "EA Markdown-side metadata restored");
+      }
     } finally { ea.destroy(); }
-    return { assertions: ["PNG, SVG image and native SVG use strict implicit frame bounds in Live Preview and Reading", "empty frame means whole scene and explicit marker overrides default", "hover and nested drawing use thumbnail", "ordinary SVG export remains whole scene"] };
+    return { assertions: ["PNG, SVG image and native SVG use strict implicit frame bounds in Live Preview and Reading", "empty frame means whole scene and explicit marker overrides default", "hover and nested drawing use thumbnail", "ordinary SVG export remains whole scene", "EA renders authored SVG and scaled PNG bounds in the caller document", "EA resolves Markdown-side references, explicit self-images, and cancellation"] };
   });
   await c.case(`native:frames:${context}:controls`, ["P02", "P05"], async () => {
     p.settings.previewImageType = "SVG"; await open("source");

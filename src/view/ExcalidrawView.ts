@@ -121,8 +121,6 @@ import {
   getExportInternalLinks,
 } from "../utils/utils";
 import type {
-  ExcalidrawImageWithCustomData,
-  ExcalidrawLatexCustomData,
 } from "../utils/elementCustomDataUtils";
 import {
   closeLeafView,
@@ -154,7 +152,7 @@ import {
   ClipboardData,
   ParsedDataTransferFile,
 } from "@zsviczian/excalidraw/types/excalidraw/clipboard";
-import { updateEquation } from "../shared/LaTeX";
+import { preparePastedEquations, refreshEquationColors, updateEquation } from "../shared/LaTeX";
 import {
   EmbeddedFile,
   EmbeddedFilesLoader,
@@ -1507,60 +1505,60 @@ export default class ExcalidrawView
   }
 
   async openLaTeXEditor(eqId: string) {
-    if (await this.excalidrawData.syncElements(this.getScene())) {
-      //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/1994
+    const api = this.excalidrawAPI;
+    const file = this.file;
+    const drawing = this.excalidrawData;
+    const current = () => this.excalidrawAPI === api && this.file === file &&
+      this.excalidrawData === drawing && !this.isClosingOrMigrating();
+    if (!api || !current() || api.getAppState().viewModeEnabled) return;
+    if (await drawing.syncElements(this.getScene())) {
+      // https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/1994
+      if (!current()) return;
       await this.forceSave(true, false);
     }
-    const el = this.getViewElements().find(
-      (el: ExcalidrawElement) => el.id === eqId && el.type === "image",
-    ) as ExcalidrawImageElement;
-    if (!el) {
-      return;
-    }
-
-    const fileId = el.fileId;
-
-    let equation = this.excalidrawData.getEquation(fileId)?.latex;
+    if (!current()) return;
+    const getImage = () => this.getViewElements().find(
+      (element): element is ExcalidrawImageElement => element.id === eqId && element.type === "image",
+    );
+    const fileId = getImage()?.fileId;
+    if (!fileId) return;
+    let equation = drawing.getEquation(fileId)?.latex;
     if (!equation) {
       await this.save(false);
-      equation = this.excalidrawData.getEquation(fileId)?.latex;
-      if (!equation) {
-        return;
-      }
+      if (!current()) return;
+      equation = drawing.getEquation(fileId)?.latex;
+      if (!equation) return;
     }
-
-    LaTexPrompt.Prompt(this.plugin, this.app, t("ENTER_LATEX"), equation).then(
-      (formula: string) => {
-        void (async () => {
-          if (!formula || formula === equation) {
-            return;
-          }
-          this.excalidrawData.setEquation(fileId, {
-            latex: formula,
-            isLoaded: false,
-          });
-          const ea = getEA(this);
-          ea.copyViewElementsToEAforEditing([el]);
-          ea.addAppendUpdateCustomData(el.id, { latex: formula });
-          const dataurl = await ea.tex2dataURL(equation);
-          if (dataurl && dataurl.size.height > 0 && dataurl.size.width > 0) {
-            ea.addAppendUpdateCustomData(el.id, {
-              latexscale: {
-                scaleX: el.width / dataurl.size.width,
-                scaleY: el.height / dataurl.size.height,
-              },
-            });
-          }
-          await ea.addElementsToView(false, false, false, false);
-          await this.save(false);
-          await updateEquation(formula, fileId, this, (files, view) => {
-            void addFiles(files, view);
-          });
-          this.setDirty();
-        })();
-      },
-      () => {},
-    );
+    const formula = await LaTexPrompt.Prompt(this.plugin, this.app, t("ENTER_LATEX"), equation).catch((): null => null);
+    if (!current() || !formula || formula === equation) return;
+    const ea = getEA(this);
+    try {
+      const image = await ea.tex2dataURL(equation);
+      if (!current() || drawing.getEquation(fileId)?.latex !== equation) return;
+      const element = getImage();
+      if (!element || element.fileId !== fileId) return;
+      drawing.setEquation(fileId, { latex: formula, isLoaded: false });
+      ea.copyViewElementsToEAforEditing([element]);
+      ea.addAppendUpdateCustomData(element.id, { latex: formula });
+      if (image && image.size.height > 0 && image.size.width > 0) {
+        ea.addAppendUpdateCustomData(element.id, {
+          latexscale: {
+            scaleX: element.width / image.size.width,
+            scaleY: element.height / image.size.height,
+          },
+        });
+      }
+      await ea.addElementsToView(false, false, false, false);
+      if (!current()) return;
+      await this.save(false);
+      if (!current()) return;
+      await updateEquation(formula, fileId, this, (files, view) => {
+        void addFiles(files, view);
+      });
+      if (current()) this.setDirty();
+    } finally {
+      ea.destroy();
+    }
   }
 
   async openEmbeddedLinkEditor(imgId: string) {
@@ -3187,7 +3185,7 @@ export default class ExcalidrawView
         }
         let counter = 0;
         while (
-          (!this.semaphores.viewloaded || !plugin.fourthFontLoaded) &&
+          !this.semaphores.viewloaded &&
           counter++ < 50
         ) {
           await sleep(50);
@@ -6063,7 +6061,25 @@ export default class ExcalidrawView
     });
   }
 
+  private equationRefreshPending = false;
+  private lastEquationElements: readonly ExcalidrawElement[];
+  private lastEquationFiles: BinaryFiles;
+
   public onChange(et: ExcalidrawElement[], st: AppState, files: BinaryFiles) {
+    if (this.excalidrawAPI && this.excalidrawData?.getEquationEntries()?.next().value &&
+      (this.lastEquationElements !== et || this.lastEquationFiles !== files) && !this.equationRefreshPending) {
+      this.equationRefreshPending = true;
+      const api = this.excalidrawAPI;
+      const drawing = this.excalidrawData;
+      const file = this.file;
+      this.ownerWindow.queueMicrotask(() => {
+        this.equationRefreshPending = false;
+        if (this.excalidrawAPI !== api || this.excalidrawData !== drawing || this.file !== file || this.isClosingOrMigrating()) return;
+        this.lastEquationElements = api.getSceneElements();
+        this.lastEquationFiles = api.getFiles();
+        refreshEquationColors(this);
+      });
+    }
     this.selectedElementActionsMenu?.update(et, st);
     if (st.activeTool?.type) {
       if (st.activeTool.type === "image") {
@@ -6235,30 +6251,7 @@ export default class ExcalidrawView
             ).originalText),
         );
 
-      data.elements
-        .filter(
-          (el): el is Mutable<ExcalidrawImageElement> =>
-            el.type === "image" &&
-            Boolean(
-              (el as ExcalidrawImageWithCustomData<ExcalidrawLatexCustomData>)
-                .customData?.latex,
-            ),
-        )
-        .forEach((image) => {
-          const fileId = image.fileId;
-          const embeddedFile = this.excalidrawData.getFile(fileId);
-          const equation = this.excalidrawData.getEquation(fileId);
-          const mermaid = this.excalidrawData.getMermaid(fileId);
-
-          if (!embeddedFile && !equation && !mermaid) {
-            this.excalidrawData.setEquation(image.fileId, {
-              latex: (
-                image as ExcalidrawImageWithCustomData<ExcalidrawLatexCustomData>
-              ).customData?.latex,
-              isLoaded: true,
-            });
-          }
-        });
+      preparePastedEquations(data, this.excalidrawData);
     }
     if (data && ea.onPasteHook) {
       try {
@@ -6452,68 +6445,130 @@ export default class ExcalidrawView
     //I let Excalidraw handle the paste first, e.g. to split text by lines
     //Only process text if it includes links or embeds that need to be parsed
     if (
-      data &&
-      data.text &&
-      data.text.match(/(\[\[[^\]]*]])|(\[[^\]]*]\([^)]*\))/gm)
+      data?.text &&
+      !data.elements &&
+      !files?.length &&
+      /\[\[[^\]]*]]|\[[^\]]*]\([^)]*\)/.test(data.text)
     ) {
-      const prevElements = api
-        .getSceneElements()
-        .filter((el) => el.type === "text")
-        .map((el) => el.id);
+      const previousIds = new Set(api.getSceneElements().map(({ id }) => id));
+      const normalizedText = data.text
+        .replace(/\r\n?/g, "\n")
+        .replace(/\t/g, "        ")
+        .trim();
+      const pastedSources = new Set([
+        normalizedText,
+        ...normalizedText.split("\n").map((line) => line.trim()),
+      ]);
+      const file = this.file;
+      const drawingData = this.excalidrawData;
+      const isCurrent = () =>
+        this.file === file &&
+        this.excalidrawAPI === api &&
+        this.excalidrawData === drawingData &&
+        !this.isClosingOrMigrating();
 
-      window.setTimeout(() => {
+      // Wait for the fork to commit the insertion to history before updating its display text.
+      const unsubscribe = api.onChange((elements, appState) => {
+        if (!isCurrent()) {
+          stopWaiting();
+          return;
+        }
+        const newElements = elements
+          .filter((el): el is ExcalidrawTextElement => el.type === "text" && !el.isDeleted)
+          .filter((el) =>
+            appState.selectedElementIds[el.id] &&
+            !previousIds.has(el.id) &&
+            pastedSources.has(el.rawText || el.originalText),
+          );
+        if (newElements.length === 0) {
+          return;
+        }
+        stopWaiting();
         void (async () => {
-          const sceneElements =
-            api.getSceneElementsIncludingDeleted() as Mutable<ExcalidrawElement>[];
-          const newElements = sceneElements.filter(
-            (el) =>
-              el.type === "text" &&
-              !el.isDeleted &&
-              !prevElements.includes(el.id),
-          ) as ExcalidrawTextElement[];
-
           //collect would-be image elements and their corresponding files and links
           const imageElementsMap = new Map<
             ExcalidrawTextElement,
             [string, TFile]
           >();
-          let element: ExcalidrawTextElement;
-          const callback = (link: string, file: TFile) => {
-            imageElementsMap.set(element, [link, file]);
-          };
-          newElements.forEach((el: ExcalidrawTextElement) => {
-            element = el;
-            isTextImageTransclusion(el.originalText, this, callback);
-          });
+          for (const el of newElements) {
+            isTextImageTransclusion(el.originalText, this, (link, file) =>
+              imageElementsMap.set(el, [link, file]),
+            );
+          }
 
-          //if there are no image elements, save and return
-          //Save will ensure links and embeds are parsed
-          if (imageElementsMap.size === 0) {
-            await this.save(false); //saving because there still may be text transclusions
+          const textElements = newElements.filter((el) => !imageElementsMap.has(el));
+          const textEntries: typeof drawingData.textElements = new Map();
+          const parsed = new Map(await Promise.all(textElements.map(async (el) => {
+            const result = await drawingData.addTextElement(
+              el.id, el.text, el.rawText || el.originalText, textEntries,
+            );
+            return [el.id, result] as const;
+          })));
+          if (!isCurrent()) {
             return;
           }
-
-          //if there are image elements
-          //first delete corresponding "old" text elements
-          for (const [el] of imageElementsMap) {
-            const clone = cloneElement(el);
-            clone.isDeleted = true;
-            this.excalidrawData.deleteTextElement(clone.id);
-            sceneElements[sceneElements.indexOf(el)] = clone;
+          const originals = new Map(newElements.map(el => [el.id, el]));
+          const sceneElements = api.getSceneElementsIncludingDeleted();
+          const elementsMap = arrayToMap(sceneElements) as ElementsMap;
+          const updates = new Map<string, ExcalidrawTextElement>();
+          for (const el of sceneElements) {
+            if (el.type !== "text" || el.isDeleted || el !== originals.get(el.id)) {
+              continue;
+            }
+            const result = parsed.get(el.id);
+            if (result) {
+              const entry = textEntries.get(el.id);
+              drawingData.textElements.set(el.id, entry);
+              const originalText = this.textMode === TextMode.parsed
+                ? result.parseResult
+                : entry.raw;
+              const replacement = cloneElement(el) as Mutable<ExcalidrawTextElement>;
+              const dimensions = refreshTextDimensions(
+                el, getContainerElement(el, elementsMap), elementsMap, originalText,
+              );
+              Object.assign(replacement, dimensions, {
+                originalText,
+                rawText: entry.raw,
+                hasTextLink: entry.hasTextLink,
+                link: this.plugin.settings.syncElementLinkWithText ? result.link : el.link,
+              });
+              updates.set(el.id, replacement);
+            } else if (imageElementsMap.has(el)) {
+              drawingData.deleteTextElement(el.id);
+              const replacement = cloneElement(el) as Mutable<ExcalidrawTextElement>;
+              replacement.isDeleted = true;
+              updates.set(el.id, replacement);
+            }
+          }
+          if (updates.size === 0) {
+            return;
           }
           this.updateScene({
-            elements: sceneElements,
+            elements: sceneElements.map(el => updates.get(el.id) ?? el),
             captureUpdate: CaptureUpdateAction.NEVER,
           });
+          this.setDirty();
+
+          if (imageElementsMap.size === 0) {
+            await this.save(true);
+            return;
+          }
 
           //then insert images and embeds
           //shift text elements down to make space for images and embeds
           const ea: ExcalidrawAutomate = getEA(this);
           let offset = 0;
           for (const el of newElements) {
+            if (!isCurrent()) {
+              break;
+            }
+            if (!updates.has(el.id)) {
+              continue;
+            }
             const topleft = { x: el.x, y: el.y + offset };
-            if (imageElementsMap.has(el)) {
-              const [link, file] = imageElementsMap.get(el);
+            const destination = imageElementsMap.get(el);
+            if (destination) {
+              const [link, file] = destination;
               if (IMAGE_TYPES.contains(file.extension)) {
                 const id = await insertImageToView(
                   ea,
@@ -6538,16 +6593,32 @@ export default class ExcalidrawView
                 const modal = new UniversalInsertFileModal(this.plugin, this);
                 modal.open(file, topleft);
               }
-            } else if (offset !== 0) {
-              ea.copyViewElementsToEAforEditing([el]);
-              ea.getElement(el.id).y = topleft.y;
+            } else {
+              const updated = updates.get(el.id);
+              if (offset !== 0) {
+                ea.copyViewElementsToEAforEditing([updated]);
+                ea.getElement(el.id).y = topleft.y;
+              }
+              offset += updated.height - el.height;
             }
           }
-          await ea.addElementsToView(false, true);
-          ea.selectElementsInView(newElements.map((el) => el.id));
+          if (isCurrent()) {
+            await ea.addElementsToView(false, true);
+            if (isCurrent()) {
+              ea.selectElementsInView(newElements.map((el) => el.id));
+            }
+          }
           ea.destroy();
-        })();
-      }, 200); //parse transclusion and links after paste
+        })().catch((error: unknown) => {
+          errorlog({ where: "ExcalidrawView.onPaste", error });
+        });
+      });
+      // Some clipboard content is handled by the fork as an image, chart, or native embed.
+      const timeout = window.setTimeout(unsubscribe, 1000);
+      const stopWaiting = () => {
+        window.clearTimeout(timeout);
+        unsubscribe();
+      };
     }
     return true;
   }
@@ -7207,20 +7278,21 @@ export default class ExcalidrawView
       }
     }
 
-    if (this.isLinkSelected()) {
-      const isFormula =
-        !this.getSelectedTextElement()?.id &&
-        this.excalidrawData.hasEquation(this.getSelectedImageElement()?.fileId);
+    const selectedText = this.getSelectedTextElement();
+    const selectedImage = selectedText.id ? null : this.getSelectedImageElement();
+    if (selectedText.id || (selectedImage.id
+      ? !this.excalidrawData.hasEquation(selectedImage.fileId)
+      : this.getSelectedElementWithLink().id)) {
       contextMenuActions.push([
         renderContextMenuAction(
           React,
-          isFormula ? t("EDIT_LATEX") : t("OPEN_LINK_CLICK"),
+          t("OPEN_LINK_CLICK"),
           () => {
             const event = emulateKeysForLinkClick("new-tab");
             void this.handleLinkClick(event, true);
           },
           onClose,
-          isFormula ? "editFormula" : "openLink",
+          "openLink",
         ),
       ]);
     }

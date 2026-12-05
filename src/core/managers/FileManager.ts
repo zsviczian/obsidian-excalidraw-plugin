@@ -1,4 +1,7 @@
 import type { ExactDrawingCreationOptions, PreparedDrawing } from "src/types/drawingCreationTypes";
+import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
+import type { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types";
+import { ThinkingFrameworksPicker } from "src/shared/Dialogs/ThinkingFrameworksPicker";
 import {
   App,
   FrontMatterCache,
@@ -19,6 +22,7 @@ import {
   FRONTMATTER_KEYS,
   JSON_parse,
   nanoid,
+  syncInvalidIndices,
   VIEW_TYPE_EXCALIDRAW,
 } from "src/constants/constants";
 import { selectDrawingTemplate } from "src/shared/Dialogs/TemplatePrompt";
@@ -28,6 +32,8 @@ import {
   ExcalidrawData,
   getMarkdownDrawingSection,
 } from "../../shared/ExcalidrawData";
+import { getJSON, replaceMarkdownDrawingScene } from "src/shared/excalidrawMarkdownParsing";
+import { estimateBounds, repositionElementsToCursor } from "src/utils/excalidrawElementUtils";
 import ExcalidrawView from "src/view/ExcalidrawView";
 import { getTextMode } from "src/shared/TextMode";
 import type ExcalidrawPlugin from "src/core/main";
@@ -60,6 +66,8 @@ export class PluginFileManager {
   private plugin: ExcalidrawPlugin;
   private app: App;
   private excalidrawFiles: Set<TFile> = new Set<TFile>();
+  private frameworkPickers = new Set<ThinkingFrameworksPicker>();
+  private disposed = false;
 
   get settings() {
     return this.plugin.settings;
@@ -135,6 +143,9 @@ export class PluginFileManager {
   }
 
   public destroy() {
+    this.disposed = true;
+    for (const picker of this.frameworkPickers) picker.close();
+    this.frameworkPickers.clear();
     this.excalidrawFiles.clear();
   }
 
@@ -188,35 +199,75 @@ export class PluginFileManager {
   }
 
   public async prepareDrawing(): Promise<PreparedDrawing> {
-    const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+    const selection = await this.selectTemplate();
     if (selection.kind === "cancel") return selection;
     return { kind: "ready", data: await this.getDrawingContent(selection.kind === "template" ? selection.file : undefined) };
   }
 
-  private async getDrawingContent(template?: TFile): Promise<string> {
-    if (template) {
-      if (
-        (template.extension == "md" && !this.settings.compatibilityMode) ||
-        (template.extension == "excalidraw" &&
-          this.settings.compatibilityMode)
-      ) {
-        const data = await this.app.vault.read(template);
-        if (data) {
-          return this.settings.matchTheme
-            ? changeThemeOfExcalidrawMD(data)
-            : data;
-        }
-      }
+  /** Resolve all prompts before the interactive creation path touches the vault or workspace. */
+  public async prepareInteractiveDrawing(forceFramework = false): Promise<PreparedDrawing> {
+    const selection = await this.selectTemplate();
+    if (selection.kind === "cancel") return selection;
+    const template = selection.kind === "template" ? selection.file : undefined;
+    if (!this.plugin.visualResources ||
+        (!forceFramework && (!this.settings.frameworksOnBlank || this.settings.frameworksSnoozedUntil > Date.now()))) {
+      return this.finishInteractiveDrawing(template);
     }
-    if (this.settings.compatibilityMode) {
-      return this.settings.matchTheme && isObsidianThemeDark()
-        ? DARK_BLANK_DRAWING
-        : BLANK_DRAWING;
+    const picker = new ThinkingFrameworksPicker(this.plugin, !forceFramework);
+    this.frameworkPickers.add(picker);
+    try {
+      picker.open();
+      const choice = await picker.result;
+      if (this.disposed || choice.kind === "cancel") return { kind: "cancel" };
+      return await this.finishInteractiveDrawing(template, choice.kind === "framework" ? choice.item : undefined);
+    } finally { this.frameworkPickers.delete(picker); }
+  }
+
+  private async finishInteractiveDrawing(template?: TFile, framework?: LibraryItem): Promise<PreparedDrawing> {
+    const data = await this.getDrawingContent(template, framework);
+    return this.disposed ? { kind: "cancel" } : { kind: "ready", data };
+  }
+
+  private async selectTemplate() {
+    if (this.disposed) return { kind: "cancel" } as const;
+    const selection = await selectDrawingTemplate(getListOfTemplateFiles(this.plugin), this.app, normalizePath(this.settings.templateFilePath));
+    return this.disposed ? { kind: "cancel" } as const : selection;
+  }
+
+  private async getDrawingContent(template?: TFile, framework?: LibraryItem): Promise<string> {
+    let templateData: string | undefined;
+    if (template?.extension === (this.settings.compatibilityMode ? "excalidraw" : "md")) {
+      const data = await this.app.vault.read(template);
+      if (data) templateData = this.settings.matchTheme ? changeThemeOfExcalidrawMD(data) : data;
     }
+    if (templateData && !framework) return templateData;
     const blank =
       this.settings.matchTheme && isObsidianThemeDark()
         ? DARK_BLANK_DRAWING
         : BLANK_DRAWING;
+    if (framework) {
+      if (templateData && !this.settings.compatibilityMode) templateData = templateData.replace(/\r\n/g, "\n");
+      const markdown = templateData && !this.settings.compatibilityMode ? getJSON(templateData) : null;
+      const scene = JSON_parse<{ elements: ExcalidrawElement[] }>(markdown?.scene ?? templateData ?? blank);
+      // Reassign framework IDs without changing template anchors, groups, or bindings.
+      const ea = this.plugin.ea.getAPI();
+      let elements: ExcalidrawElement[];
+      try { elements = ea.cloneElements([...framework.elements]); }
+      finally { ea.destroy(); }
+      const existing = scene.elements.filter(element => !element.isDeleted);
+      if (existing.length) {
+        const [, top, right] = estimateBounds(existing);
+        elements = repositionElementsToCursor(elements, { x: right + 32, y: top });
+      }
+      scene.elements = syncInvalidIndices([...scene.elements, ...elements]);
+      const json = JSON.stringify(scene);
+      if (this.settings.compatibilityMode) return json;
+      const text = elements.flatMap(element => element.type === "text" && !element.isDeleted
+        ? [(element.rawText || element.originalText || element.text) + " ^" + element.id + "\n\n"] : []).join("");
+      if (markdown) return replaceMarkdownDrawingScene(templateData, markdown, json, text);
+      return FRONTMATTER + "\n# Excalidraw Data\n\n## Text Elements\n" + text + "\n" + getMarkdownDrawingSection(json, this.settings.compress);
+    }
+    if (this.settings.compatibilityMode) return blank;
     return `${FRONTMATTER}\n${getMarkdownDrawingSection(
       blank,
       this.settings.compress,
@@ -530,37 +581,65 @@ export class PluginFileManager {
     if (!data) {
       return "";
     }
-    type ExcalidrawSceneTextElement = {
+    type LegacySceneElement = {
       id: string;
       type?: string;
       text?: string;
       originalText?: string;
-    };
-    type ExcalidrawSceneData = {
-      elements?: ExcalidrawSceneTextElement[];
+      containerId?: string | null;
+      frameId?: string | null;
+      boundElements?: { id: string }[] | null;
+      boundElementIds?: string[];
+      startBinding?: { elementId: string } | null;
+      endBinding?: { elementId: string } | null;
     };
 
-    const excalidrawData = JSON_parse<ExcalidrawSceneData>(data);
-    const textElements = (excalidrawData.elements ?? []).filter(
-      (el) => el.type == "text",
+    const scene = JSON_parse<{ elements?: LegacySceneElement[] }>(data);
+    const elements = scene.elements ?? [];
+    const textElements = elements.filter(
+      (element) => element.type === "text",
     );
+    const occupiedIds = new Set(elements.map((element) => element.id));
+    const idMap = new Map<string, string>();
+    // Keep long text IDs compatible with Obsidian block references.
     let outString = `# Excalidraw Data\n\n## Text Elements\n`;
-    let id: string;
-    for (const te of textElements) {
-      id = te.id;
-      //replacing Excalidraw text IDs with my own, because default IDs may contain
-      //characters not recognized by Obsidian block references
-      //also Excalidraw IDs are inconveniently long
-      if (te.id.length > 8) {
-        id = nanoid();
-        data = data.replaceAll(te.id, id); //brute force approach to replace all occurrences.
+    for (const text of textElements) {
+      if (text.id.length > 8 && !idMap.has(text.id)) {
+        let id: string;
+        do {
+          id = nanoid();
+        } while (occupiedIds.has(id));
+        occupiedIds.add(id);
+        idMap.set(text.id, id);
       }
-      outString += `${te.originalText ?? te.text} ^${id}\n\n`;
+      outString += `${text.originalText ?? text.text} ^${idMap.get(text.id) ?? text.id}\n\n`;
+    }
+    if (idMap.size) {
+      const remap = (id: string) => idMap.get(id) ?? id;
+      // Rewrite element references at their schema locations. IDs can occur
+      // verbatim in user text, links, custom data, group IDs and file IDs.
+      for (const element of elements) {
+        element.id = remap(element.id);
+        if (element.containerId) element.containerId = remap(element.containerId);
+        if (element.frameId) element.frameId = remap(element.frameId);
+        for (const binding of element.boundElements ?? []) {
+          binding.id = remap(binding.id);
+        }
+        if (element.boundElementIds) {
+          element.boundElementIds = element.boundElementIds.map(remap);
+        }
+        if (element.startBinding) {
+          element.startBinding.elementId = remap(element.startBinding.elementId);
+        }
+        if (element.endBinding) {
+          element.endBinding.elementId = remap(element.endBinding.elementId);
+        }
+      }
     }
     return (
       outString +
       getMarkdownDrawingSection(
-        JSON.stringify(JSON_parse(data), null, "\t"),
+        JSON.stringify(scene, null, "\t"),
         typeof compressOverride === "undefined"
           ? this.settings.compress
           : compressOverride,

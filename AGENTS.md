@@ -15,7 +15,14 @@ a general issue-investigation request does not grant compatibility approval.
 
 ## Purpose
 
-This repository contains the Obsidian Excalidraw plugin: an Obsidian.md plugin that integrates a heavily customized Excalidraw fork into Obsidian.
+Three repositories make up the integration:
+
+- [`obsidian-excalidraw-plugin`](https://github.com/zsviczian/obsidian-excalidraw-plugin) (this repository) owns Obsidian integration, including vault I/O, settings, views, commands, embeds, and Excalidraw Automate.
+- [`zsviczian/excalidraw`](https://github.com/zsviczian/excalidraw) owns the canvas editor, tools, and element and frame rendering. The main plugin bundles its published `@zsviczian/excalidraw` package.
+- [`obsidian-excalidraw-extras`](https://github.com/zsviczian/obsidian-excalidraw-extras) is a separately installed companion plugin that provides services such as Mermaid conversion and PDF export.
+
+Identify which repository owns the behavior before editing. Follow the
+[fork build and handoff steps](#two-repository-excalidraw-workflow) for fork work.
 
 This is not a generic React canvas app. Many implementation choices are driven by:
 
@@ -150,9 +157,12 @@ React and the Excalidraw package are separate compressed payloads. React must re
 
 ### Two-Repository Excalidraw Workflow
 
-The customized component lives in the sibling `zsviczian/excalidraw` repository. When both repositories are available locally, it is normally at `../excalidraw`; verify the actual workspace path and branch instead of assuming it.
+The customized component is normally at `../excalidraw` when both repositories
+are checked out as siblings. Before editing the fork, verify the repository and
+branch, compare its package version with the plugin's installed dependency, and
+confirm that the checkout provides `build:obsidian`.
 
-- The Excalidraw repository uses Yarn and builds the consumer-specific payload from `packages/excalidraw` with `yarn build:obsidian`.
+- The current Excalidraw repository uses pnpm and builds the consumer-specific payload from `packages/excalidraw` with `pnpm build:obsidian`. Historical pinned checkouts use Yarn.
 - That build emits four files under `packages/excalidraw/dist/obsidian/`: production and development JavaScript plus production and development CSS.
 - This plugin consumes the same four paths from `node_modules/@zsviczian/excalidraw/dist/obsidian/` in `rollup.config.mjs`.
 - For a temporary unpublished integration test, build the sibling package and copy only those four generated files into the installed package under `node_modules`. Do not change `package.json` or `package-lock.json` to a local `file:` dependency merely for this handoff. A later `npm install` restores the published package.
@@ -291,7 +301,8 @@ Use this routing guide before editing.
 - Markdown rendering or markdown embeds: `src/core/managers/MarkdownPostProcessor.ts`
 - Shared package/runtime loading and per-window leases: `src/core/managers/PackageManager.ts`
 - Styling setup and style injection: `src/core/managers/StylesManager.ts`, `styles.css`, `src/utils/dynamicStyling.ts`
-- Main canvas/editor behavior: `src/view/ExcalidrawView.ts`
+- Obsidian's drawing view and editor integration: `src/view/ExcalidrawView.ts`
+- Canvas tools and element or frame rendering: the Excalidraw fork
 - Sidepanel behavior: `src/view/sidepanel/`
 - Scripting and automation API: `src/shared/ExcalidrawAutomate.ts` and `src/shared/Scripts.ts`
 - Dialogs and UI support components: `src/shared/Dialogs/`
@@ -383,7 +394,7 @@ Start with the layered [testing guide](docs/TESTING.md) and [Obsidian runtime te
 
 The marker-owned repository-local vault is the native target. Do not fall back to a personal/default vault or the historical desktop `excalidraw-test` vault. A first run prepares actual plugin files before reporting Obsidian's one-time opening, community-plugin trust or CLI registration prerequisite. Subsequent runs need no manual plugin copying, enabling or service configuration. Keep fixtures/configuration in the immutable seed and generated binaries in the ignored working vault. Preserve markers, canonical path checks and unsettled work on tooling deadlines; a test deadline does not cancel native PDF printing. Whole-app restart still requires proof of an isolated single-vault application session.
 
-Use the test-only `scripts/testing/host/processTools.mjs` for native launches. Windows captures output through `Obsidian.com`; long or multiline Windows evals use an owned temporary UTF-8 script and are cleaned up after each call. Oversized evals on any desktop platform use that script handoff to avoid OS argument limits. Keep transport-response deadlines separate from operation completion; recover only exact completed receipts without replaying mutations. npm and Yarn launch through JavaScript entries using the current Node executable, avoiding Windows `.cmd` shims. Run CLI scenarios serially. If a request times out, check for a pending Obsidian error/trust dialog; ask the user to save and restart when necessary rather than force-closing an application with other vaults open. Record Windows and macOS live validation separately.
+Use the test-only `scripts/testing/host/processTools.mjs` for native launches. Windows captures output through `Obsidian.com`; long or multiline Windows evals use an owned temporary UTF-8 script and are cleaned up after each call. Oversized evals on any desktop platform use that script handoff to avoid OS argument limits. Keep transport-response deadlines separate from operation completion; recover only exact completed receipts without replaying mutations. npm and the fork package manager launch through JavaScript entries using the current Node executable, avoiding Windows `.cmd` shims. Run CLI scenarios serially. If a request times out, check for a pending Obsidian error/trust dialog; ask the user to save and restart when necessary rather than force-closing an application with other vaults open. Record Windows and macOS live validation separately.
 
 Use this lane after fork behavior or packaging changes when Obsidian is available, then exercise the affected workflow using the fork's V03–V11 validation gates. A blank-drawing smoke does not validate raw text, clipboard, font/image assets, saved scenes, custom pens, popout migration, offline behavior, or physical mobile touch. Record what was tested, artifact/source identity, and any pending or unavailable gates. Never deploy a local build to a personal/default vault as a substitute for the named test vault. Keep CLI eval access to internal plugin instances and temporary test controllers out of production modules.
 
@@ -417,7 +428,7 @@ Validation guidance:
 - Run `npm run build:mathjax` or `npm run build:all` if you edit `MathjaxToSVG/`.
 - Run `npm run madge` after structural import changes or when touching shared architecture.
 - Compare Madge and Rollup circular-dependency results only with their own baselines. Madge enumerates overlapping elementary paths and can include type-only imports, while Rollup reports runtime bundle cycles; their raw counts are not directly comparable.
-- When the customized Excalidraw source changes, run its `yarn build:obsidian`, refresh the four local package artifacts, and then run this repository's production and relevant development builds. A plugin build against the old installed artifact does not validate the component change.
+- When the customized Excalidraw source changes, run its `pnpm build:obsidian`, refresh the four local package artifacts, and then run this repository's production and relevant development builds. A plugin build against the old installed artifact does not validate the component change.
 - For host-boundary changes, run the fork's focused adapter tests without Obsidian, then validate plugin registration and teardown through cold startup, plugin reload, the main window, a new and restored popout, and window removal. Confirm adapter methods observe settings changed after registration.
 - After React/package-loading changes, validate cold startup, plugin reload, the main window, new and restored popouts, and moving a leaf between windows. Confirm that no `window.React` or `window.ReactDOM` global was introduced.
 - After Radix/portal changes, validate visibility, positioning, stacking, click-outside, and Escape handling in both the main window and a popout; include mobile when viewport collision behavior can differ.
@@ -458,3 +469,17 @@ Follow the [type consolidation requirements](CODING_STANDARDS.md#type-consolidat
 Follow [CODING_STANDARDS.md](CODING_STANDARDS.md) for implementation, review,
 compatibility, documentation, localization, and validation requirements. Preserve
 repository-specific lifecycle and build constraints described in this guide.
+
+## End-of-session compliance verification
+
+Before ending each task session or handing work back, the lead agent
+(orchestrator) must verify the complete result, including any delegated work:
+
+- Review the final diff and deliverables against the user's scope and the
+  applicable repository instructions. Check reuse of existing components and
+  helpers where relevant.
+- Check that the [required validation](CODING_STANDARDS.md#validation-requirements)
+  covered the final state, and verify the outcome of any authorized operations
+  and cleanup.
+- Correct findings within scope and rerun the affected checks. Report what was
+  verified and any remaining failed, blocked, or unverified checks in the handoff.

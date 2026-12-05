@@ -15,6 +15,9 @@ const defaults = {
     border: { enabled: false, color: "#000000" }, css: "", transclusion: { border: {} } } },
   markdownImageDeletionPreference: "keep", pasteCodeBlockAs: "ask", previewImageType: "SVGIMG",
   oEmbedAllowed: false, zoomMax: 3, allowWheelZoom: false, pinnedScripts: [], scriptEngineSettings: {},
+  visualResources: {}, frameworkFolder: "", frameworksOnBlank: true, frameworksSnoozedUntil: 0,
+  frameworkCatalogCheckedAt: 0, frameworkCatalog: [], frameworkInstalls: {},
+  additionalFonts: [], legacyVaultFontPath: null,
 };
 async function fixture(t, options = {}) {
   const harness = sourceHarness({
@@ -31,6 +34,9 @@ async function fixture(t, options = {}) {
   const original = { ...structuredClone(defaults), zoomMax: 7, templateFilePath: "Templates/Custom.md",
     allowWheelZoom: true, pinnedScripts: ["Capture Note"],
     scriptEngineSettings: { "Capture Note": { noteTypes: { Custom: { template: "Templates/Note.md" } } } },
+    visualResources: { filters: ["lucide", "other"], iconWidth: 132, groups: ["icon:Shapes"], futureBrowserKey: true },
+    frameworkFolder: "Assets/Frameworks", frameworksOnBlank: false, frameworksSnoozedUntil: 1800000000000,
+    frameworkCatalogCheckedAt: 1799990000000, frameworkCatalog: [{ fname: "templates.excalidrawlib", mtime: 1799980000000 }],
     futureSetting: { flag: false, zero: 0, paths: ["custom"] } };
   const state = { disk: structuredClone(original), writes: [], reads: 0, stats: 0,
     recoveryWrites: [], recoveryReads: 0, destroyed: 0, prompts: 0, promptModes: [] };
@@ -60,6 +66,21 @@ async function fixture(t, options = {}) {
   });
   return { manager, host, state, original };
 }
+
+test("the obsolete thumbnail default is migrated without overwriting explicit colors or other preferences", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  state.disk.visualResources.darkBackground = "#ffffff60";
+  assert.equal(await manager.loadSettings(), true);
+  assert.equal(host.settings.visualResources.darkBackground, undefined);
+  assert.equal(state.disk.visualResources.darkBackground, undefined);
+  assert.equal(state.disk.visualResources.futureBrowserKey, true);
+
+  host.settings.visualResources.darkBackground = "#FFFFFF60";
+  host.settings.visualResources.darkBackgroundCustomized = true;
+  await manager.saveSettings();
+  assert.equal(await manager.loadSettings(), true);
+  assert.equal(host.settings.visualResources.darkBackground, "#FFFFFF60");
+});
 
 test("late save after settings teardown cannot replace a custom configuration with an empty record", async (t) => {
   const { manager, host, state, original } = await fixture(t);
@@ -142,6 +163,51 @@ test("an already started disk write completes normally and a fresh manager reloa
   assert.equal(await fresh.manager.loadSettings(), true);
   assert.deepEqual(fresh.host.settings, original);
   assert.deepEqual(fresh.state.disk, original);
+});
+
+test("the old font migrates into slot one even while its vault file is missing", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  const path = "Fonts/Unsynced.otf";
+  delete state.disk.legacyVaultFontPath;
+  delete state.disk.additionalFonts;
+  state.disk.experimantalFourthFont = path;
+
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.additionalFonts, [path]);
+  assert.equal(state.disk.legacyVaultFontPath, path);
+
+  host.settings.additionalFonts = [];
+  await manager.saveSettings();
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.additionalFonts, []);
+  assert.equal(host.settings.legacyVaultFontPath, path);
+});
+
+test("unknown font preferences survive a synced load and a local settings save", async (t) => {
+  const { manager, host, state } = await fixture(t);
+  assert.equal(await manager.loadSettings(), true);
+  const future = { enabled: false, size: 0, order: ["family"], selection: null };
+  state.disk.userFonts = {
+    folder: "../invalid",
+    network: "manual",
+    setupComplete: true,
+    registry: [],
+    offered: ["google:Fixture Sans", "invalid"],
+    favorites: [],
+    migrationVersion: 1,
+    future,
+  };
+  assert.equal(await manager.loadSettings(), true);
+  assert.deepEqual(host.settings.userFonts.future, future);
+  assert.equal(host.settings.userFonts.folder, "");
+  assert.deepEqual(host.settings.userFonts.offered, ["google:Fixture Sans"]);
+
+  host.settings.userFonts.folder = "Assets/Fonts";
+  await manager.saveSettings();
+  assert.deepEqual(state.disk.userFonts.future, future);
+  assert.equal(state.disk.userFonts.folder, "Assets/Fonts");
+  assert.equal(state.disk.userFonts.network, "manual");
+  assert.deepEqual(state.recoveryWrites.at(-1).userFonts.future, future);
 });
 
 test("a recovery read completing after teardown cannot resume startup or open a prompt", async (t) => {

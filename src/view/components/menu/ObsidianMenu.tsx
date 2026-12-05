@@ -409,46 +409,40 @@ export class ObsidianMenu {
 
   public renderButton(isMobile: boolean, appState: AppState) {
     const isFullscreen = this.view.isFullscreen();
+    const actionClass = clsx("ToolIcon", "ToolIcon_size_medium", {
+      "is-mobile": isMobile,
+    });
+    // The shared mobile toolbar styles its action labels with a resting background.
+    const renderAction = (label: string, icon: React.ReactNode, action: () => void) => (
+      <label
+        className={actionClass}
+        role="button"
+        tabIndex={0}
+        aria-label={label}
+        onClick={action}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) action();
+        }}
+      >
+        <div className="ToolIcon__icon" aria-hidden="true">{icon}</div>
+      </label>
+    );
     return (
       <>
-        <label
-          className={clsx("ToolIcon", "ToolIcon_size_medium", {
-            "is-mobile": isMobile,
-          })}
-          onClick={() => this.actionShowHideMenu(isMobile, appState)}
-        >
-          <div
-            className="ToolIcon__icon"
-            aria-label={t("OBSIDIAN_TOOLS_PANEL")}
-          >
-            {ICONS.obsidian}
-          </div>
-        </label>
-        <label
-          className={clsx("ToolIcon", "ToolIcon_size_medium", {
-            "is-mobile": isMobile,
-          })}
-          onClick={() => this.actionInsertAnyFile()}
-        >
-          <div className="ToolIcon__icon" aria-label={t("UNIVERSAL_ADD_FILE")}>
-            {ICONS["add-file"]}
-          </div>
-        </label>
-        <label
-          className={clsx("ToolIcon", "ToolIcon_size_medium", {
-            "is-mobile": isMobile,
-          })}
-          onClick={() => this.actionToggleFullscreen()}
-        >
-          <div
-            className="ToolIcon__icon"
-            aria-label={
-              isFullscreen ? t("EXIT_FULLSCREEN") : t("GOTO_FULLSCREEN")
-            }
-          >
-            {isFullscreen ? ICONS.exitFullScreen : ICONS.gotoFullScreen}
-          </div>
-        </label>
+        {renderAction(t("OBSIDIAN_TOOLS_PANEL"), ICONS.obsidian, () =>
+          this.actionShowHideMenu(isMobile, appState))}
+        {renderAction(t("UNIVERSAL_ADD_FILE"), ICONS["add-file"], () =>
+          this.actionInsertAnyFile())}
+        {renderAction(t("VR_TITLE"), ICONS.Shapes, () =>
+          void this.plugin.visualResourcePanel.open(this.view))}
+        {renderAction(
+          isFullscreen ? t("EXIT_FULLSCREEN") : t("GOTO_FULLSCREEN"),
+          isFullscreen ? ICONS.exitFullScreen : ICONS.gotoFullScreen,
+          () => this.actionToggleFullscreen(),
+        )}
         {this.renderCustomPens(isMobile, appState)}
         {this.renderPinnedScriptButtons(isMobile, appState)}
       </>

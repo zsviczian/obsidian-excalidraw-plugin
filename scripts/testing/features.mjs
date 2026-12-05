@@ -1,6 +1,6 @@
 /** Source-linked obligations are a denominator, never a substitute for execution. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ownedPath } from "./contracts.mjs";
@@ -61,7 +61,9 @@ export function validateFeatures(registry, root = projectRoot) {
     Array.from({ length: 12 }, (_, i) => "P" + String(i + 1).padStart(2, "0")),
     "P01–P12 denominator changed",
   );
+  const caseIdsByFeature = new Map();
   for (const feature of registry.features) {
+    const caseIds = new Set();
     assert.ok(
       ["P0", "P1"].includes(feature.priority) &&
         feature.name &&
@@ -111,14 +113,20 @@ export function validateFeatures(registry, root = projectRoot) {
               ),
           )
         : root;
-      ownedPath(testRoot, test.path);
+      const currentPath = ownedPath(testRoot, test.path, { existing: false });
+      const testPath = test.previousPath && !existsSync(currentPath) ? test.previousPath : test.path;
+      ownedPath(testRoot, testPath);
       assert.ok(test.cases?.length, "Missing executable case IDs");
+      for (const caseId of test.cases) {
+        caseIds.add(caseId.replace(`:${test.path}::`, `:${testPath}::`));
+      }
     }
     assert.ok(
       Array.isArray(feature.remaining) &&
         feature.remaining.every((value) => typeof value === "string" && value),
       "Remaining obligations must be explicit",
     );
+    caseIdsByFeature.set(feature.id, [...caseIds]);
   }
   // Public entries stay enumerated individually. Mapping a family does not claim
   // that all 187 settings, 161 EA entries or commands were behaviorally tested.
@@ -127,6 +135,7 @@ export function validateFeatures(registry, root = projectRoot) {
   );
   return {
     features: registry.features.length,
+    caseIdsByFeature,
     remaining: registry.features.flatMap((f) =>
       f.remaining.map((reason) => ({ featureId: f.id, reason })),
     ),

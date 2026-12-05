@@ -70,7 +70,7 @@ identities are written together under `.test-work/reports/regression-<uuid>`.
 
 Use `npm run test:regression:portable` in hosted CI or without an Obsidian session.
 It explicitly reports portable coverage and does not claim native validation.
-Install the fork's pinned Playwright Chromium first (`yarn playwright install
+Install the fork's pinned Playwright Chromium first (`pnpm exec playwright install
 chromium`; Linux CI also needs `--with-deps`). Run the same command again for a
 fresh repeat; reports are not reused. Never automatically update expectations.
 
@@ -79,7 +79,7 @@ Focused native, soak and isolated restart profiles remain available. See
 treating any of them as accepted behavior. The historical upstream web-app audit
 is opt-in; it is not part of the independent fork regression gate.
 
-Use Node 22.22.3, npm here and in Extras, and Yarn in the fork. Source-mapped
+Use Node 22.22.3, npm here and in Extras, and pnpm in the current fork. Historical fork pins can still use Yarn. Source-mapped
 tests use Node's synchronous registration hooks and require Node 22.15 or newer.
 The plugin still supports its declared Obsidian minimum; the native CLI has a
 separate installer floor (1.12.7) and desktop-only transport.
@@ -111,12 +111,12 @@ For all portable and native gates together, use:
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Resolve-Path ../excalidraw) '.test-work/browsers'
-yarn.cmd --cwd ../excalidraw playwright install chromium # One-time portable browser setup
+pnpm.cmd --dir ../excalidraw exec playwright install chromium # One-time portable browser setup
 npm.cmd run test:regression
 ```
 
 Repeat the same command for fresh evidence. Default reports use unique output
-directories. `npm.cmd` / `yarn.cmd` avoid blocked PowerShell `.ps1` shims.
+directories. `npm.cmd` / `pnpm.cmd` avoid blocked PowerShell `.ps1` shims.
 
 ## Expanded behavioral obligations
 

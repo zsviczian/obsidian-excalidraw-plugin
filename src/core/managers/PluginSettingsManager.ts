@@ -25,6 +25,8 @@ import {
   type SettingsDataFileState,
 } from "src/core/settings/settingsDataValidation";
 import { t } from "src/lang/helpers";
+import { normalizeUserFontSettings } from "src/core/settings/userFontSettings";
+import { LEGACY_THUMBNAIL_BACKGROUND } from "src/shared/visualResources/visualResourceModel";
 
 type PersistedExcalidrawSettings = Partial<ExcalidrawSettings> &
   Record<string, unknown>;
@@ -208,6 +210,40 @@ export class PluginSettingsManager {
       DEFAULT_SETTINGS,
       decryptedSettings,
     );
+    // UI filters and the catalog's installed revisions are mutated through the
+    // normal settings writer. Give each loaded instance its own records.
+    this.host.settings.visualResources = { ...this.host.settings.visualResources };
+    const visualResources = this.host.settings.visualResources;
+    if (!visualResources.darkBackgroundCustomized &&
+        typeof visualResources.darkBackground === "string" &&
+        visualResources.darkBackground.toUpperCase() === LEGACY_THUMBNAIL_BACKGROUND) {
+      delete visualResources.darkBackground;
+      didSettingsMigration = true;
+    }
+    this.host.settings.frameworkInstalls = { ...this.host.settings.frameworkInstalls };
+    if (!Array.isArray(this.host.settings.frameworkCatalog)) this.host.settings.frameworkCatalog = [];
+    this.host.settings.additionalFonts = Array.isArray(this.host.settings.additionalFonts)
+      ? this.host.settings.additionalFonts.map((path) => typeof path === "string" ? path : "")
+      : [];
+    if (this.host.settings.userFonts) {
+      this.host.settings.userFonts = normalizeUserFontSettings(this.host.settings.userFonts);
+    }
+    if (typeof this.host.settings.legacyVaultFontPath !== "string") {
+      this.host.settings.legacyVaultFontPath = null;
+    }
+    const oldFont = decryptedSettings.experimantalFourthFont;
+    if (!Object.hasOwn(decryptedSettings, "legacyVaultFontPath") &&
+        typeof oldFont === "string" && oldFont && oldFont !== "Virgil") {
+      const path = oldFont.includes("/")
+        ? oldFont
+        : this.host.app.metadataCache.getFirstLinkpathDest(oldFont, "")?.path ?? oldFont;
+      this.host.settings.legacyVaultFontPath = path;
+      this.host.settings.additionalFonts = [
+        path,
+        ...this.host.settings.additionalFonts.filter((otherPath) => otherPath !== path),
+      ];
+      didSettingsMigration = true;
+    }
     if (typeof decryptedSettings.libraryStorageMode === "undefined") {
       const legacyLibrary: unknown =
         typeof decryptedSettings.library === "string" &&

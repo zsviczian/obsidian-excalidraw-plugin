@@ -22,7 +22,7 @@ import {
 import { createSVG } from "src/utils/excalidrawAutomateUtils";
 import { ExcalidrawData, getTransclusion } from "./ExcalidrawData";
 import { t } from "../lang/helpers";
-import { tex2dataURL } from "./LaTeX";
+import { colorEquationSVG, tex2dataURL } from "./LaTeX";
 import type ExcalidrawPlugin from "../core/main";
 import type { PdfJsDocumentProxy } from "src/types/pdfJsTypes";
 import {
@@ -172,6 +172,8 @@ type LoadImageOptions = {
   onStaleCacheHit?: (validation: DeferredCacheValidation) => void;
   deferUncachedExcalidraw?: boolean;
   onExcalidrawGenerationDeferred?: () => void;
+  /** Reuse a bounded Excalidraw cache entry without generating a new SVG. */
+  cachedExcalidrawMaxBytes?: number;
   markdownTransclusionRender?: MarkdownImageRenderSettings;
   fileId?: FileId;
   pdfScale?: number;
@@ -266,61 +268,27 @@ const waitForDocumentFonts = async (doc: Document): Promise<void> => {
   ]);
 };
 
-const measureElementHeight = (element: Element | null): number => {
-  if (!element) {
-    return 0;
-  }
-  const typedElement = element as HTMLElement;
-  const rectHeight = Number(typedElement.getBoundingClientRect?.().height ?? 0);
-  return Math.max(
-    Number(typedElement.scrollHeight ?? 0),
-    Number(typedElement.offsetHeight ?? 0),
-    Number(typedElement.clientHeight ?? 0),
-    Number.isFinite(rectHeight) ? rectHeight : 0,
-  );
-};
-
-const getCssPixelValue = (value: string | null | undefined): number => {
-  if (!value) {
-    return 0;
-  }
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const measureRenderedContentHeight = (element: Element | null): number => {
-  if (!element) {
-    return 0;
-  }
-  const typedElement = element as HTMLElement;
-  const ownerWindow = typedElement.ownerDocument.defaultView;
-  const hostRect = typedElement.getBoundingClientRect();
-  let maxContentBottom = 0;
-
-  typedElement.querySelectorAll("*").forEach((child) => {
-    const childElement = child as HTMLElement;
-    const childRect = childElement.getBoundingClientRect();
-    if (!Number.isFinite(childRect.bottom)) {
-      return;
-    }
-    maxContentBottom = Math.max(maxContentBottom, childRect.bottom - hostRect.top);
+const loadMarkdownMeasurementDocument = (
+  iframe: HTMLIFrameElement,
+  host: HTMLElement,
+): Promise<Document | null> =>
+  new Promise((resolve) => {
+    const finish = (doc: Document | null) => {
+      window.clearTimeout(timeout);
+      iframe.removeEventListener("load", onLoad);
+      resolve(doc);
+    };
+    const onLoad = () => {
+      const doc = iframe.contentDocument;
+      if (doc?.URL === "about:srcdoc" && doc.compatMode === "CSS1Compat") {
+        finish(doc);
+      }
+    };
+    const timeout = window.setTimeout(() => finish(null), 1000);
+    iframe.addEventListener("load", onLoad);
+    iframe.setAttribute("srcdoc", "<!doctype html><html><head></head><body></body></html>");
+    host.appendChild(iframe);
   });
-
-  const lastChild = typedElement.lastElementChild as HTMLElement | null;
-  const lastChildMarginBottom =
-    ownerWindow && lastChild
-      ? getCssPixelValue(ownerWindow.getComputedStyle(lastChild).marginBottom)
-      : 0;
-  const hostPaddingBottom = ownerWindow
-    ? getCssPixelValue(ownerWindow.getComputedStyle(typedElement).paddingBottom)
-    : 0;
-
-  return Math.max(
-    measureElementHeight(typedElement),
-    maxContentBottom + lastChildMarginBottom,
-    hostRect.height,
-  ) + hostPaddingBottom;
-};
 
 const appendMarkdownBottomSpacer = (
   container: HTMLElement,
@@ -874,6 +842,7 @@ export class EmbeddedFilesLoader {
   public async getObsidianImage(
     inFile: TFile | EmbeddedFile,
     depth: number,
+    options?: LoadImageOptions,
   ): Promise<{
     mimeType: MimeType;
     fileId: FileId;
@@ -884,7 +853,7 @@ export class EmbeddedFilesLoader {
     pdfPageViewProps?: PDFPageViewProps;
   }> {
     try {
-      return await this._getObsidianImage(inFile, depth);
+      return await this._getObsidianImage(inFile, depth, options);
     } finally {
       this.emptyPDFDocsMap();
     }
@@ -901,6 +870,7 @@ export class EmbeddedFilesLoader {
     bypassCache = false,
     onStaleCacheHit,
     deferUncachedGeneration = false,
+    cachedPreviewMaxBytes,
   }: {
     isDark: boolean;
     file: TFile;
@@ -912,6 +882,7 @@ export class EmbeddedFilesLoader {
     bypassCache?: boolean;
     onStaleCacheHit?: (validation: DeferredCacheValidation) => void;
     deferUncachedGeneration?: boolean;
+    cachedPreviewMaxBytes?: number;
   }): Promise<{
     dataURL: DataURL;
     hasSVGwithBitmap: boolean;
@@ -989,6 +960,8 @@ export class EmbeddedFilesLoader {
           expectedPayloadKind: "svg",
           requireSvgInspectionMetadata: true,
           svgFormat: "data-url",
+          maxPayloadBytes: cachedPreviewMaxBytes,
+          maxIntrinsicDimension: cachedPreviewMaxBytes === undefined ? undefined : 16_384,
           onCacheHit: ({ mtime, size, hasSVGwithBitmap }) => {
             cachedSize = size;
             cachedHasSVGwithBitmap = hasSVGwithBitmap;
@@ -1016,7 +989,7 @@ export class EmbeddedFilesLoader {
       };
     }
 
-    if (deferUncachedGeneration) {
+    if (deferUncachedGeneration || cachedPreviewMaxBytes !== undefined) {
       return {
         dataURL: null,
         hasSVGwithBitmap,
@@ -1056,6 +1029,7 @@ export class EmbeddedFilesLoader {
       depth + 1,
       getExportPadding(this.plugin, file),
     );
+    if (this.terminate) return { dataURL: "" as DataURL, hasSVGwithBitmap: false };
     const svg = replaceSVGColors(
       generatedSVG,
       inFile instanceof EmbeddedFile ? inFile.colorMap : null,
@@ -1247,6 +1221,7 @@ export class EmbeddedFilesLoader {
           bypassCache: options?.bypassCache,
           onStaleCacheHit: options?.onStaleCacheHit,
           deferUncachedGeneration: options?.deferUncachedExcalidraw,
+          cachedPreviewMaxBytes: options?.cachedExcalidrawMaxBytes,
         });
         if (this.terminate) {
           return null;
@@ -1778,6 +1753,11 @@ export class EmbeddedFilesLoader {
         );
       }
 
+      const equationStrokes = new Map<FileId, string>();
+      for (const element of excalidrawData.scene.elements) {
+        if (element.type === "image" && !element.isDeleted && excalidrawData.getEquation(element.fileId) &&
+          !equationStrokes.has(element.fileId)) equationStrokes.set(element.fileId, element.strokeColor);
+      }
       for (const [id, equation] of excalidrawData.getEquationEntries()) {
         if (fileIDWhiteList && !fileIDWhiteList.has(id)) {
           continue;
@@ -1797,7 +1777,7 @@ export class EmbeddedFilesLoader {
                 const fileData = {
                   mimeType: data.mimeType,
                   id,
-                  dataURL: data.dataURL,
+                  dataURL: colorEquationSVG(data.dataURL, equationStrokes.get(id), mainDocument),
                   created: data.created,
                   size: data.size,
                   hasSVGwithBitmap: false,
@@ -2517,38 +2497,9 @@ export class EmbeddedFilesLoader {
       borderColor && (overrides || !style.match(/svg/i)),
     );
 
-    //3.
-    //SVG helper functions
-    //the SVG will first have ~infinite height. After sizing this will be reduced
-    let svgHeight = 100000;
-    const svg = (
-      xml: string,
-      xmlFooter: string,
-      style?: string,
-      includeBorder: boolean = false,
-    ) => {
-      const hasInsetBorder = includeBorder && drawBorder;
-      const inset = hasInsetBorder ? 2 : 0;
-      const width = Math.max(0, linkParts.width - inset * 2);
-      const height = Math.max(0, svgHeight - inset * 2);
-      const safeBorderColor = borderColor.replace(/[<>"']/g, "");
-      const border = hasInsetBorder
-        ? `<rect class="excalidraw-md-border" x="1" y="1" width="${Math.max(0, linkParts.width - 2)}" height="${Math.max(0, svgHeight - 2)}" fill="none" stroke="${safeBorderColor}" stroke-width="2"/>`
-        : "";
-      const svgClass = overrides?.isTransclusion
-        ? ' class="excalidraw-md-transclusion"'
-        : "";
-      
-      // FIX: Added viewBox="0 0 ${linkParts.width} ${svgHeight}" 
-      // This is mandatory for Safari to respect the width/height of the SVG when loaded as an image.
-      return `<svg xmlns="http://www.w3.org/2000/svg"${svgClass} width="${linkParts.width}px" height="${svgHeight}px" viewBox="0 0 ${linkParts.width} ${svgHeight}">${
-        style ? `<style>${style}</style>` : ""
-      }<foreignObject x="${inset}" y="${inset}" width="${width}px" height="${height}px">${xml}${
-        xmlFooter 
-      }</foreignObject>${border}${
-        fontDef !== "" ? `<defs><style>${fontDef}</style></defs>` : ""
-      }</svg>`;
-    };
+    let svgHeight: number;
+    const borderHeight = drawBorder ? 4 : 0;
+    const getContentWidth = () => Math.max(0, linkParts.width - borderHeight);
 
     //4.
     //create document div - this will be the contents of the foreign object
@@ -2578,7 +2529,7 @@ export class EmbeddedFilesLoader {
       position: "fixed",
       left: "-100000px",
       top: "0",
-      width: `${linkParts.width}px`,
+      width: `${getContentWidth()}px`,
       opacity: "0",
       pointerEvents: "none",
       zIndex: "-1",
@@ -2687,7 +2638,7 @@ export class EmbeddedFilesLoader {
       const height = el.getAttribute("height");
       const requestedWidth = width ? Number.parseFloat(width) : NaN;
       const requestedHeight = height ? Number.parseFloat(height) : NaN;
-      const availableWidth = Math.max(1, linkParts.width - 20);
+      const availableWidth = Math.max(1, getContentWidth() - 20);
       const ef = new EmbeddedFile(plugin, file.path, src);
       //const f = app.metadataCache.getFirstLinkpathDest(src.split("#")[0],file.path);
       if (!ef.file) {
@@ -2775,52 +2726,51 @@ export class EmbeddedFilesLoader {
       return emptyMarkdownSVGRenderResult(linkParts.width);
     }
 
-    //5.1
-    //get SVG size.
-    //First I need to create a fully self contained copy of the document to convert
-    //blank styles into inline styles using computedStyle
+    // Measure the same styles and content width used by the exported foreignObject.
+    const finalStyle = mjxCHtmlStyleContent
+      ? mjxCHtmlStyleContent + "\n" + style
+      : style;
+    const footerClass = "excalidraw-md-footer";
     const iframeHost = mainDocument.body.createDiv();
     // Use a fixed off-screen container with STRICT width boundaries to defeat iOS iframe flattening.
     setStyle(iframeHost, {
       position: "fixed",
       left: "-100000px",
       top: "0",
-      width: `${linkParts.width}px`,
+      width: `${getContentWidth()}px`,
       height: "10000px", // Give it plenty of room to render without scrollbars
       overflow: "hidden",
       visibility: "hidden",
       pointerEvents: "none",
     });
-    let xmlINiframe = "";
-    let xmlFooter = "";
-    let iframeContentHeight = 0;
-    let iframeFooterHeight = 0;
+    let footerHeight: number;
     try {
-      const iframe = iframeHost.createEl("iframe");
-      // FIX: Lock the iframe's internal dimensions
+      const iframe = deliberateCreateElement(mainDocument, "iframe") as HTMLIFrameElement;
       setStyle(iframe, {
-        width: `${linkParts.width}px`,
+        width: `${getContentWidth()}px`,
         height: "100%",
         border: "none",
         margin: "0",
         padding: "0"
       });
 
-      const iframeDoc = iframe.contentWindow.document;
-      const iframeWindow = iframe.contentWindow;
+      const iframeDoc = await loadMarkdownMeasurementDocument(iframe, iframeHost);
+      if (!iframeDoc || this.terminate) {
+        return emptyMarkdownSVGRenderResult(linkParts.width);
+      }
 
-      // FIX: Force the iframe's body to respect the target width and prevent text inflation
-      // Removed `overflow: hidden !important` so we don't accidentally clip valid heights on iOS measurement.
+      // WebKit can expand iframes to their content width unless the document also has a fixed width.
       const bodyReset = deliberateCreateElement(iframeDoc, "style") as HTMLStyleElement;
       const resetIframeWidth = () => {
-        setStyle(iframeHost, { width: `${linkParts.width}px` });
-        setStyle(iframe, { width: `${linkParts.width}px` });
+        const width = getContentWidth();
+        setStyle(iframeHost, { width: `${width}px` });
+        setStyle(iframe, { width: `${width}px` });
         setStyleText(bodyReset, `
         html, body {
           margin: 0 !important;
           padding: 0 !important;
-          width: ${linkParts.width}px !important;
-          max-width: ${linkParts.width}px !important;
+          width: ${width}px !important;
+          max-width: ${width}px !important;
           overflow: visible !important;
           -webkit-text-size-adjust: none !important;
           text-size-adjust: none !important;
@@ -2830,10 +2780,9 @@ export class EmbeddedFilesLoader {
       resetIframeWidth();
       iframeDoc.head.appendChild(bodyReset);
 
-      if (style) {
-        // Obsidian style.css does not good in this case, yet the code scanner enforces it
+      if (finalStyle) {
         const styleEl = deliberateCreateElement(iframeDoc, "style") as HTMLStyleElement;
-        setStyleText(styleEl, style);
+        setStyleText(styleEl, finalStyle);
         iframeDoc.head.appendChild(styleEl);
       }
       if (fontDef !== "") {
@@ -2844,17 +2793,10 @@ export class EmbeddedFilesLoader {
         setStyleText(fontStyleEl, fontDef);
         iframeDoc.head.appendChild(fontStyleEl);
       }
-      // Inject the MathJax CHTML stylesheet into the iframe so that mjx-* custom elements
-      // are styled correctly when measuring scroll height and computing inline styles.
-      if (mjxCHtmlStyleContent) {
-        const mjxStyleEl = deliberateCreateElement(iframeDoc, "style") as HTMLStyleElement;
-        setStyleText(mjxStyleEl, mjxCHtmlStyleContent);
-        iframeDoc.head.appendChild(mjxStyleEl);
-      }
       const stylingDIV = iframeDoc.importNode(mdDIV, true);
       iframeDoc.body.appendChild(stylingDIV);
-      const footerDIV = createDiv();
-      footerDIV.setAttribute("class", "excalidraw-md-footer");
+      const footerDIV = deliberateCreateElement(iframeDoc, "div");
+      footerDIV.className = footerClass;
       iframeDoc.body.appendChild(footerDIV);
       await waitForDocumentFonts(iframeDoc);
 
@@ -2862,62 +2804,13 @@ export class EmbeddedFilesLoader {
         linkParts.width = getCodeBlockMarkdownImageWidth(
           stylingDIV,
           overrides.render.width,
-          drawBorder ? 4 : 0,
+          borderHeight,
         );
         resetIframeWidth();
       }
 
-      iframeDoc.body.querySelectorAll("*").forEach((el: HTMLElement) => {
-        const elementStyle = el.style;
-        const computedStyle = iframeWindow.getComputedStyle(el);
-        let style = "";
-        for (const [prop] of Object.entries(elementStyle)) {
-          if (Object.hasOwn(elementStyle ?? {}, prop)) {
-            const value = computedStyle.getPropertyValue(prop);
-            style += `${prop}: ${value};`;
-          }
-        }
-        el.setAttribute("style", style);
-      });
-
-      iframeContentHeight = measureRenderedContentHeight(stylingDIV);
-      iframeFooterHeight = measureRenderedContentHeight(footerDIV);
-
-      xmlINiframe = new XMLSerializer().serializeToString(stylingDIV);
-      xmlFooter = new XMLSerializer().serializeToString(footerDIV);
-    } finally {
-      if (iframeHost.parentElement) {
-        mainDocument.body.removeChild(iframeHost);
-      }
-    }
-
-    //5.2
-    //get SVG size
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      svg(
-        xmlINiframe,
-        xmlFooter,
-        undefined,
-        drawBorder,
-      ),
-      "image/svg+xml",
-    );
-    const svgEl = doc.firstElementChild;
-    const host = createDiv();
-    let footerHeight = 0;
-    try {
-      host.appendChild(svgEl);
-      mainDocument.body.appendChild(host);
-      footerHeight = Math.max(
-        measureRenderedContentHeight(svgEl.querySelector(".excalidraw-md-footer")),
-        iframeFooterHeight,
-      );
-      const contentHeight = Math.max(
-        measureRenderedContentHeight(svgEl.querySelector(".excalidraw-md-host")),
-        iframeContentHeight,
-      );
-      const borderHeight = drawBorder ? 4 : 0;
+      footerHeight = footerDIV.getBoundingClientRect().height;
+      const contentHeight = stylingDIV.getBoundingClientRect().height;
       // Safari on iOS under-reports foreignObject content height intermittently.
       const iOSSafetyPadding = DEVICE.isIOS ? 1 : 0;
       const measuredHeight = Math.ceil(
@@ -2925,17 +2818,12 @@ export class EmbeddedFilesLoader {
       );
       svgHeight = overrides?.fullHeight
         ? measuredHeight
-        : measuredHeight <= linkParts.height
-          ? measuredHeight
-          : linkParts.height;
+        : Math.min(measuredHeight, linkParts.height);
     } finally {
-      if (host.parentElement) {
-        mainDocument.body.removeChild(host);
-      }
+      iframeHost.remove();
     }
 
     //finalize SVG
-    const borderHeight = drawBorder ? 4 : 0;
     setStyle(mdDIV, {
       height: `${Math.max(0, svgHeight - footerHeight - borderHeight)}px`,
       overflow: "hidden",
@@ -2955,19 +2843,21 @@ export class EmbeddedFilesLoader {
       });
     }
 
-    const xml = new XMLSerializer().serializeToString(mdDIV);
-    // Prepend the MathJax CHTML stylesheet to the SVG's embedded <style> block so that
-    // mjx-container elements inside the <foreignObject> render correctly.
-    const finalStyle = mjxCHtmlStyleContent
-      ? mjxCHtmlStyleContent + "\n" + style
-      : style;
-    const finalSVG = svg(
-      xml,
-      '<div class="excalidraw-md-footer"></div>',
-      finalStyle,
-      true,
-    );
-    plugin.ea.mostRecentMarkdownSVG = parser.parseFromString(
+    const inset = borderHeight / 2;
+    const safeBorderColor = borderColor.replace(/[<>"']/g, "");
+    const border = drawBorder
+      ? `<rect class="excalidraw-md-border" x="1" y="1" width="${Math.max(0, linkParts.width - 2)}" height="${Math.max(0, svgHeight - 2)}" fill="none" stroke="${safeBorderColor}" stroke-width="2"/>`
+      : "";
+    const svgClass = overrides?.isTransclusion
+      ? ' class="excalidraw-md-transclusion"'
+      : "";
+    // Safari uses viewBox to respect the intrinsic dimensions in image contexts.
+    const finalSVG = `<svg xmlns="http://www.w3.org/2000/svg"${svgClass} width="${linkParts.width}px" height="${svgHeight}px" viewBox="0 0 ${linkParts.width} ${svgHeight}">${
+      finalStyle ? `<style>${finalStyle}</style>` : ""
+    }<foreignObject x="${inset}" y="${inset}" width="${getContentWidth()}px" height="${Math.max(0, svgHeight - borderHeight)}px">${new XMLSerializer().serializeToString(mdDIV)}<div xmlns="http://www.w3.org/1999/xhtml" class="${footerClass}"></div></foreignObject>${border}${
+      fontDef ? `<defs><style>${fontDef}</style></defs>` : ""
+    }</svg>`;
+    plugin.ea.mostRecentMarkdownSVG = new DOMParser().parseFromString(
       finalSVG,
       "image/svg+xml",
     ).firstElementChild as SVGSVGElement;

@@ -17,6 +17,23 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 
 <div class="ex-coffee-div"><a href="${URLs.KO_FI_COM_ZSOLT}"><img src="${URLs.CDN_KO_FI_COM_CDN_KOFI3_PNG}" border="0" alt="Buy Me a Coffee at ko-fi.com"  height=45></a></div>
 `,
+"2.30.0": `
+## New and improved
+- **Insert Any File** inserts files with a single available format directly. For nested drawings, choose a named frame from the insert dialog.
+- Edit a selected LaTeX formula with its pencil button. Set its default ink from the stroke color picker, or use LaTeX color commands for individual parts. New formulas use the current stroke color.
+- Browse visuals, named frames, stencils, and Lucide icons in **Visual Resource Manager**. Organize items with Collections and insert vault visuals into Excalidraw, Markdown, or Obsidian Canvas.
+- Add an editable **Thinking Framework** when creating a drawing, including drawings started from a template.
+- Excalidraw Automate scripts can render saved Markdown drawing embeds as SVG or PNG with the same thumbnail, frame, and sizing rules as Obsidian.
+- Hide the drawing embed toolbar in Markdown Reading view and Live Preview from the embed settings. [#3070](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3070)
+
+## Fixed
+- Scroll through the Tools panel or past a drawing embedded in Markdown without triggering its press-and-hold action.
+- Ctrl/Cmd+S while editing canvas text saves the current drawing once. [#3069](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3069)
+- Drawings that open in Markdown embed as drawings unless \`excalidraw-embed-md\` is enabled, and Page Preview honors the hover setting again.
+- Markdown images fit their rendered content more closely. Existing images can change height when they are rendered again. [#3080](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3080)
+- Converting legacy drawings to Markdown preserves text, links, and embedded attachments that contain long element IDs. [#2724](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/2724)
+- Pasting an edited LaTeX equation into a drawing that already contains the earlier formula keeps both versions independent. [#2642](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/2642)
+`,
 "2.29.4": `
 ## New and improved
 - Choose whether the Excalidraw sidepanel opens in the sidebar or a separate desktop window under **Excalidraw appearance and behavior → UI Modes**. [#3053](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUE_3053})
@@ -35,6 +52,7 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 - Adjust outer padding for thumbnails, whole scenes and frames, or expand the captured area of \`area=\` drawing embeds from their Live Preview toolbar. Preview changes with the slider, then close it to save; Escape cancels. Inspired by 🙏[Evgene-Kopylov](${URLs.GITHUB_COM}/Evgene-Kopylov) [#2868](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/2868).
 
 ## New and improved from Excalidraw.com
+- **Font management.** Open **Configure fonts** to preview and manage vault fonts, filter and save Google Fonts for offline use, and download the CJK handwriting extension. The **Custom** tag identifies fonts that may fall back on Excalidraw.com.
 - **Keep editing across apps.** Switching to another app and back no longer ends text editing. [#12675](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/12675).
 - **Flowchart navigation.** Alt/Option+arrow keys choose nearby nodes more predictably, including in uneven layouts. [#12646](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/12646).
 - **Drawing minimap and zoom menu.** Navigate large drawings with the minimap beside the zoom level on desktop/tablet, or select the zoom level for zoom-to-fit and zoom-to-selection. [#12605](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/12605).

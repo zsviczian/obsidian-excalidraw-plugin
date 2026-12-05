@@ -65,12 +65,10 @@ strokeSharpness is a string.
 - any other number: "sharp"
 
 ### fontFamily, setFontFamily()
-Number. Valid values are 1,2 and 3.
-
-`setFontFamily()` will also accept a number and return the name of the font.
-- 1: "Virgil, Segoe UI Emoji"
-- 2: "Helvetica, Segoe UI Emoji"
-- 3: "Cascadia, Segoe UI Emoji"
+Set `ea.style.fontFamily` to a numeric built-in font ID or copy the
+`fontFamily` value from a text element that uses a vault font. ID 4 resolves
+to the migrated local font, with Virgil as the default. `setFontFamily()`
+sets the same value and returns its CSS font family string.
 
 ### fontSize
 Number. Default value is 20 px

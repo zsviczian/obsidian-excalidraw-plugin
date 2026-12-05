@@ -14,6 +14,7 @@ import { runEmbedControlsScenario } from "./embedControls.mjs";
 import { runEmbedRegressionsScenario } from "./embedRegressions.mjs";
 import { runEmbedReliabilityScenario } from "./embedReliability.mjs";
 import { runFrameSemanticsScenario } from "./frameSemantics.mjs";
+import { runIssueRegressionsScenario } from "./issueRegressions.mjs";
 import { runGroupedLinkClickScenario } from "./groupedLinkClick.mjs";
 import { runLatexInputScenario } from "./latexInput.mjs";
 import { runImageGeometryScenario } from "./imageGeometry.mjs";
@@ -26,6 +27,7 @@ import { runSvgPaintScenario } from "./svgPaint.mjs";
 import { runSvgTextScenario } from "./svgText.mjs";
 import { runSVGEntryPointsScenario } from "./svgEntryPoints.mjs";
 import { runLucideScenario } from "./lucideIcons.mjs";
+import { runVisualResourcesScenario } from "./visualResources.mjs";
 import { runWorkflowFixesScenario } from "./workflowFixes.mjs";
 import { runWorkflowBundleScenario } from "./workflowBundle.mjs";
 import { runAIAndEmbedsScenario } from "./aiAndEmbeds.mjs";
@@ -91,8 +93,9 @@ if (fullProfile && markdownMigrationControl)
   throw Error("Host-only Markdown migration is a focused diagnostic, not full coverage");
 const extrasServices =
   coreScenarios || process.argv.includes("--extras-services");
+const touchInvestigations = process.argv.includes("--touch-investigations");
 const devices =
-  fullProfile || profile === "devices" || process.argv.includes("--devices");
+  fullProfile || profile === "devices" || process.argv.includes("--devices") || touchInvestigations;
 const textUndo = coreScenarios || process.argv.includes("--text-undo");
 const stability = coreScenarios || profile === "soak" || process.argv.includes("--stability");
 const nativeCLI = coreScenarios || process.argv.includes("--native-cli");
@@ -101,6 +104,8 @@ const embedControls = coreScenarios || process.argv.includes("--embed-controls")
 const embedRegressions = coreScenarios || process.argv.includes("--embed-regressions");
 const embedReliability = coreScenarios || process.argv.includes("--embed-reliability");
 const frameSemantics = coreScenarios || process.argv.includes("--frame-semantics");
+const issueInvestigations = process.argv.includes("--issue-investigations");
+const issueRegressions = coreScenarios || issueInvestigations || process.argv.includes("--issue-regressions");
 const groupedLinkClick =
   coreScenarios || process.argv.includes("--grouped-link-click");
 const latexInput = coreScenarios || process.argv.includes("--latex-input");
@@ -118,6 +123,7 @@ const svgPaint = process.argv.includes("--svg-paint");
 const svgText = process.argv.includes("--svg-text");
 const svgEntryPoints = process.argv.includes("--svg-entry-points");
 const lucide = coreScenarios || process.argv.includes("--lucide");
+const visualResources = coreScenarios || process.argv.includes("--visual-resources");
 const workflowFixes = coreScenarios || process.argv.includes("--workflow-fixes");
 const workflowBundle = coreScenarios || process.argv.includes("--workflow-bundle");
 const aiAndEmbeds = coreScenarios || process.argv.includes("--ai-and-embeds");
@@ -168,6 +174,7 @@ const flags = [
   "--markdown-migration-control",
   "--extras-services",
   "--devices",
+  "--touch-investigations",
   "--data-integrity",
   "--workflow-fixes",
   "--workflow-bundle",
@@ -177,6 +184,7 @@ const flags = [
   "--code-cards",
   "--kplex-ontology",
   "--lucide",
+  "--visual-resources",
   "--text-undo",
   "--stability",
   "--native-cli",
@@ -186,6 +194,8 @@ const flags = [
   "--embed-regressions",
   "--embed-reliability",
   "--frame-semantics",
+  "--issue-regressions",
+  "--issue-investigations",
   "--grouped-link-click",
   "--latex-input",
   "--latex-preview",
@@ -339,6 +349,7 @@ try {
           : []),
         ...(runtimeCompaction ? [runRuntimeCompactionScenario] : []),
         ...(sidepanelPopout ? [runSidepanelPopoutScenario] : []),
+        ...(visualResources ? [runVisualResourcesScenario] : []),
         ...(lifecycle ? [runLifecycleScenario] : []),
         ...(migrationComparison ? [
           context => runLifecycleScenario(context),
@@ -382,6 +393,7 @@ try {
         ...(embedRegressions ? [runEmbedRegressionsScenario] : []),
         ...(embedReliability ? [runEmbedReliabilityScenario] : []),
         ...(frameSemantics ? [runFrameSemanticsScenario] : []),
+        ...(issueRegressions ? [context => runIssueRegressionsScenario({ ...context, investigateTray: issueInvestigations })] : []),
         ...(groupedLinkClick ? [runGroupedLinkClickScenario] : []),
         ...(latexInput ? [runLatexInputScenario] : []),
         ...(latexPreview
@@ -450,6 +462,8 @@ try {
         kplexOntology,
         embedControls,
         frameSemantics,
+        issueRegressions,
+        touchInvestigations,
       });
       deviceReport.source = combination?.manifests.plugin || source;
       deviceReport.artifacts = report.artifacts.installedHashes;

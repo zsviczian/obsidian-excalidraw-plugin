@@ -124,8 +124,8 @@ export const EXCALIDRAW_AUTOMATE_INFO: SuggesterInfo[] = [
   },
   {
     field: "style.fontFamily",
-    code: "[number]",
-    desc: "1: Virgil, 2:Helvetica, 3:Cascadia, 4:Local Font, 5: Excalifont, 6: Nunito, 7: Lilita One, 8: Comic Shanns, 9: Liberation Sans",
+    code: "ExcalidrawTextElement[\"fontFamily\"]",
+    desc: "Use a built-in font ID or copy a vault font's family from a text element. Legacy ID 4 uses the migrated vault font.",
     after: "",
   },
   {
@@ -266,6 +266,12 @@ export const EXCALIDRAW_AUTOMATE_INFO: SuggesterInfo[] = [
     field: "createSVG",
     code: "async createSVG(templatePath?: string, embedFont?: boolean, exportSettings?: ExportSettings, loader?: EmbeddedFilesLoader, theme?: string, padding?: number, convertMarkdownLinksToObsidianURLs: boolean = false, includeInternalLinks: boolean = true,): Promise<SVGSVGElement>;",
     desc: "Use ExcalidrawAutomate.getExportSettings(boolean,boolean) to create an ExportSettings object.\nUse ExcalidrawAutomate.getEmbeddedFilesLoader(boolean?) to create an EmbeddedFilesLoader object.",
+    after: "",
+  },
+  {
+    field: "renderMarkdownDrawingEmbed",
+    code: "async renderMarkdownDrawingEmbed(link: string, options: DrawingEmbedExportOptions): Promise<DrawingEmbedExportResult | null>;",
+    desc: "Renders a saved drawing as it appears in a Markdown embed. Accepts a wiki embed, Markdown image link, or bare target. Supports SVG or PNG, frame and region references, display dimensions, and per-call asset and link handling. Returns the Markdown target when the embed shows the Markdown side.",
     after: "",
   },
   {

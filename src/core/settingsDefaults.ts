@@ -1,3 +1,5 @@
+import { DEFAULT_USER_FONTS } from "src/core/settings/userFontSettings";
+import type { UserFontSettings } from "src/types/fontRegistry";
 /**
  * Plugin settings data model: the persisted-settings interface and its
  * default values, decoupled from `src/core/settings.ts`'s
@@ -11,6 +13,7 @@
  */
 import { Modifier } from "obsidian";
 import type { ThumbnailRenamePolicy } from "src/types/frameTypes";
+import type { FrameworkInstallState, FrameworkRemote, VisualResourcePreferences } from "src/types/visualResourceTypes";
 import type { CodeBlockInsertionPreference } from "src/types/codeBlockTypes";
 import { PenStyle } from "src/types/penTypes";
 import { DynamicStyle, GridSettings } from "src/types/types";
@@ -86,6 +89,7 @@ export interface ExcalidrawSettings {
   annotatePreserveSize: boolean;
   displaySVGInPreview: boolean; //No longer used since 1.9.13
   previewImageType: PreviewImageType; //Introduced with 1.9.13
+  showDrawingEmbedToolbar: boolean;
   renderingConcurrency: number;
   imageCacheRetentionDays: number;
   allowImageCache: boolean;
@@ -163,8 +167,9 @@ export interface ExcalidrawSettings {
   experimentalLivePreview: boolean;
   fadeOutExcalidrawMarkup: boolean;
   loadPropertySuggestions: boolean;
-  experimentalEnableFourthFont: boolean;
-  experimantalFourthFont: string;
+  legacyVaultFontPath: string | null;
+  additionalFonts: string[];
+  userFonts: UserFontSettings;
   addDummyTextElement: boolean;
   zoteroCompatibility: boolean;
   fieldSuggester: boolean;
@@ -219,6 +224,13 @@ export interface ExcalidrawSettings {
   taskboneAPIKeySource?: "settings" | "secret";
   taskboneAPIKeySecret?: string;
   pinnedScripts: string[];
+  visualResources: VisualResourcePreferences;
+  frameworkFolder: string;
+  frameworksOnBlank: boolean;
+  frameworksSnoozedUntil: number;
+  frameworkCatalogCheckedAt: number;
+  frameworkCatalog: FrameworkRemote[];
+  frameworkInstalls: Record<string, FrameworkInstallState>;
   sidepanelTabs: string[];
   sidepanelOpenInPopout: boolean;
   customPens: PenStyle[];
@@ -434,6 +446,7 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   annotatePreserveSize: false,
   displaySVGInPreview: false,
   previewImageType: PreviewImageType.SVG,
+  showDrawingEmbedToolbar: true,
   renderingConcurrency: 3,
   imageCacheRetentionDays: 30,
   allowImageCache: true,
@@ -507,8 +520,9 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   experimentalLivePreview: true,
   fadeOutExcalidrawMarkup: false,
   loadPropertySuggestions: false,
-  experimentalEnableFourthFont: false,
-  experimantalFourthFont: "Virgil",
+  legacyVaultFontPath: null,
+  additionalFonts: [],
+  userFonts: DEFAULT_USER_FONTS,
   addDummyTextElement: false,
   zoteroCompatibility: false,
   fieldSuggester: true,
@@ -575,6 +589,13 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   taskboneAPIKeySource: "settings",
   taskboneAPIKeySecret: "",
   pinnedScripts: [],
+  visualResources: {},
+  frameworkFolder: "",
+  frameworksOnBlank: true,
+  frameworksSnoozedUntil: 0,
+  frameworkCatalogCheckedAt: 0,
+  frameworkCatalog: [],
+  frameworkInstalls: {},
   sidepanelTabs: [],
   sidepanelOpenInPopout: false,
   customPens: [
