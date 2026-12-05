@@ -8,7 +8,7 @@ import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
 export const embedReliabilityCaseIds = ["main", "popout"].flatMap(context =>
-  ["aliases", "headings", "svg", "nbsp", "save-as"].map(kind => `native:embed-reliability:${context}:${kind}`));
+  ["aliases", "headings", "insert-file-routes", "svg", "nbsp", "save-as"].map(kind => `native:embed-reliability:${context}:${kind}`));
 
 export async function runEmbedReliabilityScenario({ cli, drawingPath }) {
   const template = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
@@ -29,12 +29,14 @@ export async function runEmbedReliabilityScenario({ cli, drawingPath }) {
   }
   assert.equal(consoleErrors.length, 0); assert.equal(splitWindowErrors(windowErrors).unexpected.length, 0);
   assert.ok(browserIdle.every(item => item.status === "passed"));
-  assert.ok(tests.every(item => item.status === "passed")), assert.equal(tests.length, embedReliabilityCaseIds.length);
+  assert.equal(tests.length, embedReliabilityCaseIds.length);
+  const failures = tests.filter(item => item.status !== "passed");
+  if (failures.length) { const error = Error("Embed reliability failed: " + failures.map(item => item.testId).join(", ")); error.evidence = tests; throw error; }
   return { id: "embed-reliability-3046", status: "passed", tests, consoleErrors, windowErrors, browserIdle };
 }
 
 async function exercise(c, env, original, modifier, context) {
-  const { p, doc, win, leaf, create, check, openDrawing, saveReopen, key } = env;
+  const { p, doc, win, leaf, create, check, openDrawing, saveReopen, key, click, input } = env;
   c.observations = {};
   let view = await openDrawing("Reliability");
   const failures = [];
@@ -43,24 +45,32 @@ async function exercise(c, env, original, modifier, context) {
     try { await c.case(c.phase, features, body); }
     catch (error) { if (c.cancelled) throw error; failures.push(String(error)); }
   };
-  // Capture the real modal before onOpen's fire-and-forget form creation, so
-  // baseline constructor failures are observed without leaking a rejected task.
+  const pickerInput = () => doc.querySelector(".prompt.is-open .prompt-input, .prompt .prompt-input");
+  const insertModal = () => [...doc.querySelectorAll(".modal")].find(modal => modal.querySelector(".modal-title")?.textContent === "Insert File From Vault");
+  const searchFile = async (value) => {
+    await key("a", "KeyA", 65, modifier);
+    await input("Input.insertText", { text: value });
+    const suggestion = () => [...doc.querySelectorAll(".prompt .suggestion-item")].find(item => item.textContent.includes(value));
+    await c.waitFor(suggestion, "vault picker result " + value);
+    return suggestion;
+  };
+  const startPicker = async () => {
+    app.workspace.setActiveLeaf(view.leaf, { focus: true });
+    app.commands.executeCommandById("obsidian-excalidraw-plugin:universal-add-file");
+    await c.waitFor(() => pickerInput() === doc.activeElement, "vault picker owns the active search field");
+  };
+  const pick = async file => {
+    await startPicker();
+    await click(await searchFile(file.name));
+  };
   const form = async file => {
-    const { Modal } = p.ea.obsidian, open = Modal.prototype.open;
-    let modal;
-    Modal.prototype.open = function () { modal = this; };
-    try { app.commands.executeCommandById("obsidian-excalidraw-plugin:universal-add-file"); }
-    finally { Modal.prototype.open = open; }
-    check(modal, "Insert file command did not construct a modal");
-    modal.file = file;
-    modal.onOpen = () => {};
-    open.call(modal);
-    try {
-      await modal.createForm();
-      if (file) await c.waitFor(() => modal.contentEl.querySelector("select")?.options.length > 0, "section picker initial update");
-    }
-    catch (error) { modal.close(); throw error; }
-    return modal;
+    await pick(file);
+    await c.waitFor(insertModal, "file format and section options");
+    const modal = insertModal();
+    return { contentEl: modal.querySelector(".modal-content"), close: async () => {
+      await key("Escape", "Escape", 27);
+      await c.waitFor(() => !modal.isConnected, "file format dialog closes");
+    } };
   };
   await run("aliases", ["P03"], async () => {
     const values = [undefined, null, "Whole alias", ["First", "Second"], { data: null }, 42, true, ["Good", null, {}, 8, ""]];
@@ -68,19 +78,15 @@ async function exercise(c, env, original, modifier, context) {
     for (let i = 0; i < values.length; i++) files.push(await create("Alias-" + i + ".md", values[i] === undefined ? "Body" : "---\naliases: " + JSON.stringify(values[i]) + "\n---\nBody"));
     await c.waitFor(() => files.every(file => app.metadataCache.getFileCache(file)), "alias metadata");
     const bytes = await Promise.all(files.map(file => app.vault.read(file)));
-    let modal;
+    await startPicker();
     try {
-      modal = await form();
-      const input = modal.contentEl.querySelector("input");
-      for (const file of files) {
-        input.value = file.path; input.dispatchEvent(new win.Event("input", { bubbles: true }));
-        check([...doc.querySelectorAll(".suggestion-item")].some(item => item.textContent.includes(file.basename)), "File path disappeared from mixed picker");
-      }
-      input.value = "Whole alias"; input.dispatchEvent(new win.Event("input", { bubbles: true }));
-      check([...doc.querySelectorAll(".suggestion-item")].some(item => item.textContent.includes("Whole alias")), "Scalar alias split into characters");
-    } finally { modal?.close(); }
+      for (const file of files) await searchFile(file.name);
+      await searchFile("Whole alias");
+    } finally { await key("Escape", "Escape", 27); }
     await app.fileManager.renameFile(files[0], env.prefix + "/Renamed.md");
-    modal = await form(); modal.close();
+    await startPicker();
+    await searchFile("Renamed.md");
+    await key("Escape", "Escape", 27);
     check((await Promise.all(files.map(file => app.vault.read(file)))).every((value, i) => value === bytes[i]), "Picker modified source YAML");
     // Remove malformed fixtures before the independent heading tests.
     for (const file of files) await app.vault.delete(file);
@@ -119,7 +125,7 @@ async function exercise(c, env, original, modifier, context) {
       for (const subpath of expected) check(resolveSubpath(cache, subpath)?.type === "heading", "Obsidian canonical heading did not resolve: " + subpath);
       check(missing.length === 0, "Headings missing from section picker: " + JSON.stringify(missing));
       check(values[0] === "" && !values.includes("#^known-block"), "Whole-file and block choices changed");
-    } finally { modal.close(); }
+    } finally { await modal.close(); }
     const inserted = [], insertedImages = [];
     for (let i = 0; i < expected.length; i++) {
       const selected = expected[i], first = expected.indexOf(selected);
@@ -172,7 +178,7 @@ async function exercise(c, env, original, modifier, context) {
       check(view.excalidrawAPI.getSceneElements().find(element => element.id === inserted[0].id)?.link === inserted[0].link, "Source rename rewrote the existing drawing link");
       const picker = await form(target);
       try { check([...picker.contentEl.querySelector("select").options].some(option => option.value === "#Renamed heading"), "Reopened picker did not follow the rename"); }
-      finally { picker.close(); }
+      finally { await picker.close(); }
     } finally {
       await app.vault.modify(target, source);
       await c.waitFor(() => app.metadataCache.getFileCache(target)?.headings?.[0].heading === "Plain heading", "restored heading metadata");
@@ -245,6 +251,87 @@ async function exercise(c, env, original, modifier, context) {
     check(await app.vault.read(target) === source, "Heading picker modified Markdown");
     check(await app.vault.read(wikiFile) === wikiBytes, "Heading insertion modified the wikilink destination");
     return { assertions: ["formatted, linked, escaped, wikilink, duplicate, six-level and Unicode heading options match Obsidian", "exact level-two wikilink-only headings with existing, aliased and missing file targets", "interactive insertion, image source and decoded image insertion", "saved links, section bodies and decoded images survive reopen", "whole file, missing sections and block choices stay separate", "rename updates picker without rewriting existing links", "ordinary links to URL and wikilink headings navigate in Reading and Live Preview", "source and wikilink destination remain unchanged"], wikiHeadings: c.observations.wikiHeadingCases };
+  });
+  await run("insert-file-routes", ["P03", "P05"], async () => {
+    const binary = (name, data) => app.vault.createBinary(env.prefix + "/" + name, data);
+    const clone = async (path, name) => binary(name, await app.vault.readBinary(app.vault.getFileByPath(path)));
+    const png = await clone("Assets/Transparency.png", "Route-Static.png");
+    const pdf = await clone("Assets/Small.pdf", "Route-Document.pdf");
+    const svg = await clone("Assets/Layers.svg", "Route-Vector.svg");
+    const gifBytes = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), char => char.charCodeAt(0));
+    const gif = await binary("Route-Animated.gif", Uint8Array.from([...gifBytes.slice(0, -1), ...gifBytes.slice(19)]).buffer);
+    const note = await create("Route-Markdown.md", "## A section\nA section to insert.");
+    const audio = await binary("Route-Audio.wav", Uint8Array.from([82,73,70,70,36,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,128,62,0,0,2,0,16,0,100,97,116,97,0,0,0,0]).buffer);
+    const canvas = await create("Route-Canvas.canvas", '{"nodes":[],"edges":[]}');
+    const legacy = await clone("Drawings/Legacy.excalidraw", "Route-Legacy.excalidraw");
+    const sourcePath = env.prefix + "/Route-Drawing.excalidraw.md";
+    const ea = p.ea.getAPI(view);
+    let chosen;
+    try {
+      const a = ea.addFrame(0, 0, 200, 150, "Duplicate frame");
+      chosen = ea.addFrame(1200, 0, 280, 190, "Duplicate frame");
+      ea.addElementsToFrame(a, [ea.addRect(30, 30, 70, 60)]);
+      ea.addElementsToFrame(chosen, [ea.addRect(1240, 50, 80, 40)]);
+      ea.addFrame(2000, 0, 200, 150);
+      await ea.create({ exactPath: sourcePath, silent: true });
+    } finally { ea.destroy(); }
+    const drawing = app.vault.getFileByPath(sourcePath);
+    await c.waitFor(() => p.isExcalidrawFile(drawing) && app.metadataCache.getFileCache(note)?.headings?.length, "route fixture metadata ready");
+    const scene = () => view.excalidrawAPI.getSceneElements();
+    const noLinkField = modal => check(!modal.querySelector('input:not([type="checkbox"]), textarea'), "Editable link field shown for a selected file");
+    const confirmChoice = async (file, labels) => {
+      await pick(file);
+      await c.waitFor(insertModal, "real choice for " + file.name);
+      const modal = insertModal();
+      noLinkField(modal);
+      check(modal.textContent.includes(file.name), "Selected filename missing");
+      check(labels.every(label => [...modal.querySelectorAll("button")].some(button => button.textContent === label)), "Missing file format choice for " + file.name);
+      return modal;
+    };
+    const chosenButton = label => () => [...(insertModal()?.querySelectorAll("button") ?? [])].find(el => el.textContent === label);
+    const insertDirect = async (file, type) => {
+      const before = new Set(scene().map(element => element.id));
+      await pick(file);
+      let inserted;
+      await c.waitFor(() => inserted = scene().find(element => !before.has(element.id)), "direct insertion of " + file.name);
+      check(!insertModal() && inserted.type === type, `Wrong direct insertion route for ${file.name} (${inserted.type}, modal ${!!insertModal()})`);
+      return inserted;
+    };
+    const pngImage = await insertDirect(png, "image");
+    check(view.excalidrawData.getFile(pngImage.fileId)?.file === png, "Static PNG insertion lost its file source");
+    await insertDirect(audio, "embeddable");
+    await insertDirect(canvas, "embeddable");
+    const imageChoices = ["as Image", "as Embeddable"];
+    for (const file of [gif, svg, note, legacy]) {
+      await confirmChoice(file, imageChoices);
+      await key("Escape", "Escape", 27);
+      await c.waitFor(() => !insertModal(), "choice cancellation for " + file.name);
+    }
+    await confirmChoice(pdf, ["PDF as Image", "as Embeddable"]);
+    await click(chosenButton("PDF as Image"));
+    const pdfForm = () => [...doc.querySelectorAll(".modal")].find(modal => modal.querySelector(".modal-title")?.textContent === "Import PDF");
+    await c.waitFor(() => pdfForm()?.textContent.includes(pdf.name), "PDF importer recognizes the selected file");
+    check(![...pdfForm().querySelectorAll("input")].some(field => field.value === pdf.path), "PDF importer exposed the selected path in an input");
+    await key("Escape", "Escape", 27);
+    await c.waitFor(() => !pdfForm(), "PDF import cancellation");
+    const modal = await confirmChoice(drawing, imageChoices);
+    const select = modal.querySelector("select");
+    const options = [...select.options];
+    check(options.filter(option => option.textContent.startsWith("Duplicate frame (")).length === 2, "Same-name frames are ambiguous or missing");
+    check(options.length === 3 && !options.some(option => /unnamed/i.test(option.textContent)), "Unexpected or unnamed frame offered");
+    const count = scene().length;
+    // Select the second frame using the real focused select control.
+    select.focus();
+    await key("End", "End", 35);
+    check(select.value === "#^frame=" + chosen, "Trusted frame selection picked another frame");
+    check(chosenButton("as Embeddable")().disabled, "Frame image choice should disable the drawing embeddable action");
+    await click(chosenButton("as Image"));
+    await c.waitFor(() => scene().length > count, "selected frame image inserted");
+    const image = scene().at(-1);
+    const embedded = view.excalidrawData.getFile(image.fileId);
+    check(image.type === "image" && embedded?.linkParts.original.includes("#^frame=" + chosen), "Selected frame was not persisted in the drawing image source");
+    check((await env.decode(view.excalidrawAPI.getFiles()[image.fileId].dataURL)).width > 0, "Selected frame image did not decode");
+    return { assertions: ["trusted direct PNG and embeddable-only insertion", "selected GIF, SVG, Markdown, PDF and drawing choices have no path input", "real PDF importer and named-frame image selection"] };
   });
   await run("svg", ["P04"], async () => {
     const urls = ['http://google.com/search?q=<p>hello</p>', 'https://example.com/?a=1&b=2', 'https://example.com/?a=&amp;&b=%26%3C', 'https://example.com/?q="quoted"#hash', 'https://example.com/Árvíz/中文?x=<tag>&y=100%25'];

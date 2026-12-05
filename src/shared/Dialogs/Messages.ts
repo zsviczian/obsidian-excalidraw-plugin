@@ -19,6 +19,8 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 `,
 "2.30.0": `
 ## New and improved
+- **Insert Any File** inserts files with a single available format directly. For nested drawings, choose a named frame from the insert dialog.
+- Edit a selected LaTeX formula with its pencil button. Set its default ink from the stroke color picker, or use LaTeX color commands for individual parts. New formulas use the current stroke color.
 - Browse visuals, named frames, stencils, and Lucide icons in **Visual Resources**. Organize favorites and playlists, and insert vault visuals into Excalidraw, Markdown, or Obsidian Canvas.
 - Start a new drawing with an editable **Thinking Framework**, or choose **Blank drawing** to start from scratch.
 - Excalidraw Automate scripts can render saved Markdown drawing embeds as SVG or PNG with the same thumbnail, frame, and sizing rules as Obsidian.

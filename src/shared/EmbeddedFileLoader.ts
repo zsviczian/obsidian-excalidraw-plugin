@@ -22,7 +22,7 @@ import {
 import { createSVG } from "src/utils/excalidrawAutomateUtils";
 import { ExcalidrawData, getTransclusion } from "./ExcalidrawData";
 import { t } from "../lang/helpers";
-import { tex2dataURL } from "./LaTeX";
+import { colorEquationSVG, tex2dataURL } from "./LaTeX";
 import type ExcalidrawPlugin from "../core/main";
 import type { PdfJsDocumentProxy } from "src/types/pdfJsTypes";
 import {
@@ -1753,6 +1753,11 @@ export class EmbeddedFilesLoader {
         );
       }
 
+      const equationStrokes = new Map<FileId, string>();
+      for (const element of excalidrawData.scene.elements) {
+        if (element.type === "image" && !element.isDeleted && excalidrawData.getEquation(element.fileId) &&
+          !equationStrokes.has(element.fileId)) equationStrokes.set(element.fileId, element.strokeColor);
+      }
       for (const [id, equation] of excalidrawData.getEquationEntries()) {
         if (fileIDWhiteList && !fileIDWhiteList.has(id)) {
           continue;
@@ -1772,7 +1777,7 @@ export class EmbeddedFilesLoader {
                 const fileData = {
                   mimeType: data.mimeType,
                   id,
-                  dataURL: data.dataURL,
+                  dataURL: colorEquationSVG(data.dataURL, equationStrokes.get(id), mainDocument),
                   created: data.created,
                   size: data.size,
                   hasSVGwithBitmap: false,

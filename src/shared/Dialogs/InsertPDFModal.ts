@@ -33,6 +33,7 @@ export class InsertPDFModal extends Modal {
   private imageSizeMessage: HTMLElement;
   private pdfDoc: PdfJsDocumentProxy | null = null;
   private pdfFile: TFile;
+  private fileSuggester: FileSuggestionModal;
   private dirty: boolean = false;
 
   constructor(
@@ -73,6 +74,8 @@ export class InsertPDFModal extends Modal {
       this.pdfDoc = null;
     }
     this.pageDimensionsByPage.clear();
+    this.fileSuggester?.close();
+    this.fileSuggester = null;
     this.plugin = null;
     this.view = null;
     this.app = null;
@@ -250,7 +253,12 @@ export class InsertPDFModal extends Modal {
       this.setImageSizeMessage();
 
       if (file) {
-        this.pdfDoc = await getPDFDoc(file);
+        const pdfDoc = await getPDFDoc(file);
+        if (!this.view) {
+          void pdfDoc?.destroy();
+          return;
+        }
+        this.pdfDoc = pdfDoc;
         this.pdfFile = file;
         if (this.pdfDoc) {
           numPages = this.pdfDoc.numPages;
@@ -267,22 +275,22 @@ export class InsertPDFModal extends Modal {
       }
     };
 
-    const search = new TextComponent(ce);
-    setStyle(search.inputEl, {
-      width: "100%",
-    });
-    const suggester = new FileSuggestionModal(
-      this.app,
-      search,
-      this.app.vault
-        .getFiles()
-        .filter((f: TFile) => f.extension.toLowerCase() === "pdf"),
-      this.plugin,
-    );
-    search.onChange(async () => {
-      const file = suggester.getSelectedItem();
-      await setFile(file);
-    });
+    const preselected = this.pdfFile;
+    let fileInput: HTMLInputElement;
+    if (preselected) {
+      ce.createEl("p", { text: preselected.name, attr: { title: preselected.path } });
+    } else {
+      const search = new TextComponent(ce);
+      setStyle(search.inputEl, { width: "100%" });
+      fileInput = search.inputEl;
+      this.fileSuggester = new FileSuggestionModal(
+        this.app,
+        search,
+        this.app.vault.getFiles().filter(file => file.extension.toLowerCase() === "pdf"),
+        this.plugin,
+      );
+      search.onChange(async () => await setFile(this.fileSuggester.getSelectedItem()));
+    }
 
     const numPagesMessage = ce.createEl("p", { text: "" });
     numPagesMessages();
@@ -582,14 +590,13 @@ export class InsertPDFModal extends Modal {
       });
     const importMessage = actionButton.descEl;
     importMessage.addClass("mod-warning");
-    if (this.pdfFile) {
-      search.setValue(this.pdfFile.path);
-      await setFile(this.pdfFile); //on drop if opened with a file
-      suggester.close();
+    if (preselected) {
       pageRangesTextComponent.inputEl.focus();
+      await setFile(preselected);
     } else {
-      search.inputEl.focus();
+      fileInput.focus();
     }
+    if (!this.view) return;
 
     importButtonMessages();
   }

@@ -332,7 +332,8 @@
           "path": "scripts/testing/host/issueRegressions.mjs",
           "cases": [
             "native:embed-toolbar:main",
-            "native:latex-cross-drawing-paste"
+            "native:latex-cross-drawing-paste",
+            "native:latex-ink"
           ]
         }
       ],
@@ -412,7 +413,9 @@
             "native:embed-reliability:main:aliases",
             "native:embed-reliability:main:save-as",
             "native:embed-reliability:popout:aliases",
-            "native:embed-reliability:popout:save-as"
+            "native:embed-reliability:popout:save-as",
+            "native:embed-reliability:main:insert-file-routes",
+            "native:embed-reliability:popout:insert-file-routes"
           ]
         },
         {
@@ -1214,7 +1217,9 @@
             "native:embed-reliability:main:headings",
             "native:embed-reliability:main:nbsp",
             "native:embed-reliability:popout:headings",
-            "native:embed-reliability:popout:nbsp"
+            "native:embed-reliability:popout:nbsp",
+            "native:embed-reliability:main:insert-file-routes",
+            "native:embed-reliability:popout:insert-file-routes"
           ]
         },
         {
@@ -1249,7 +1254,8 @@
             "native:embed-toolbar:phone",
             "native:embed-toolbar:tablet",
             "native:embed-live-preview-double-click",
-            "native:latex-cross-drawing-paste"
+            "native:latex-cross-drawing-paste",
+            "native:latex-ink"
           ]
         },
         {

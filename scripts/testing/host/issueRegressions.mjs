@@ -13,7 +13,7 @@ export const issueRegressionCaseIds = [
   "native:embed-toolbar:main", "native:embed-toolbar-settings-reload",
   "native:embed-live-preview-double-click", "native:secondary-context-menu:main",
   "native:legacy-drawing-conversion:embedded",
-  "native:latex-cross-drawing-paste", "native:drawing-svg-autolink-escaping",
+  "native:latex-cross-drawing-paste", "native:latex-ink", "native:drawing-svg-autolink-escaping",
 ];
 export const issueRegressionDeviceCaseIds = [
   "native:embed-toolbar:phone", "native:embed-toolbar:tablet",
@@ -30,7 +30,7 @@ export async function runIssueRegressionsScenario({
   const fixture = id === "main" && process.env.EXCALIDRAW_LEGACY_REPORTER_FIXTURE
     ? resolve(process.env.EXCALIDRAW_LEGACY_REPORTER_FIXTURE) : null;
   const cases = id === "main"
-    ? [exerciseEmbeds, exerciseContextMenu, ...(investigateTray ? [exerciseTray] : []), exerciseLatex, exerciseSVG, exerciseLegacy]
+    ? [exerciseEmbeds, exerciseContextMenu, ...(investigateTray ? [exerciseTray] : []), exerciseLatex, exerciseLatexInk, exerciseSVG, exerciseLegacy]
     : [exerciseEmbeds, exerciseContextMenu, ...(id === "phone" ? [exerciseMobileLeaf] : [])];
   const execute = new Function(
     "return async function(c, path, context, template, modifier, fixture) {" +
@@ -486,6 +486,94 @@ async function exerciseTray(c, env, template) {
   });
 }
 
+async function exerciseLatexInk(c, env, template, modifier) {
+  const { p, leaf, doc, check, openDrawing, input, click, key } = env;
+  await c.case("native:latex-ink", ["P02", "P05"], async () => {
+    check(await p.extrasGateway.getMathJax(), "The owned Extras MathJax renderer is unavailable");
+    let view = await openDrawing("Formula Ink", {}, template);
+    let api = view.excalidrawAPI;
+    api.updateScene({ appState: { theme: "light", currentItemStrokeColor: "royalblue" }, captureUpdate: "NEVER" });
+    await c.waitFor(() => api.getAppState().currentItemStrokeColor === "royalblue", "initial named stroke preference");
+    app.commands.executeCommandById("obsidian-excalidraw-plugin:insert-LaTeX-symbol");
+    const formula = () => doc.querySelector(".excalidraw-LatexPrompt .cm-content");
+    await click(formula);
+    await key("a", "KeyA", 65, modifier);
+    await input("Input.insertText", { text: "A" });
+    await click(() => doc.querySelector(".excalidraw-LatexPrompt button.mod-cta"));
+    const images = () => api.getSceneElements().filter(element => element.type === "image");
+    const dataURL = element => api.getFiles()[element.fileId]?.dataURL;
+    let id;
+    await c.waitFor(() => {
+      const image = images().find(element => element.customData?.latex === "A");
+      if (!image || !dataURL(image)) return false;
+      id = image.id;
+      return true;
+    }, "new LaTeX asset ready");
+    const selected = () => images().find(element => element.id === id);
+    const ink = element => {
+      const url = dataURL(element);
+      if (!url) return null;
+      const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), char => char.charCodeAt(0));
+      return new DOMParser().parseFromString(new TextDecoder().decode(bytes), "image/svg+xml").documentElement.getAttribute("color");
+    };
+    check(selected().strokeColor === "royalblue" && ink(selected()) === "#4169e1", "New equation missed the named current stroke color");
+    check((await env.decode(dataURL(selected()))).dominantOpaque?.join() === "65,105,225", "SVG did not paint named initial ink");
+    api.zoomToFit([selected()], 1, 0.1);
+    const pencil = () => view.contentEl.querySelector('[data-excalidraw-element-action="edit-latex-formula"]');
+    await click(pencil);
+    await click(formula);
+    await key("a", "KeyA", 65, modifier);
+    await input("Input.insertText", { text: "A {\\color{blue} B}" });
+    await click(() => doc.querySelector(".excalidraw-LatexPrompt button.mod-cta"));
+    await c.waitFor(async () => selected()?.customData?.latex?.includes("color{blue}") && (await env.decode(dataURL(selected()))).blue > 0, "explicit TeX blue after pencil edit");
+    api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
+    const stroke = () => [...view.contentEl.querySelectorAll('.color-picker-container')].find(panel => panel.querySelector('button[aria-label="Stroke"]') && panel.getBoundingClientRect().width > 0);
+    if (api.getEditorInterface().desktopUIMode === "tray" && !stroke()) {
+      await click(() => view.contentEl.querySelector('.App-toolbar-content button[aria-label="Edit"]'));
+    }
+    await c.waitFor(() => {
+      const panel = stroke();
+      c.caseTrace = { ...c.caseTrace, strokeControls: [...view.contentEl.querySelectorAll('.color-picker__button')].map(button => button.getAttribute('aria-label')), selected: api.getAppState().selectedElementIds };
+      return panel;
+    }, "stroke picker in the active properties panel");
+    await click(() => stroke()?.querySelector('button[aria-label="Stroke"]'));
+    await click(() => doc.querySelector(".color-picker-input"));
+    await key("a", "KeyA", 65, modifier);
+    await input("Input.insertText", { text: "red" });
+    await c.waitFor(() => selected().strokeColor === "red" && ink(selected()) === "#ff0000", "trusted named stroke input rewrites live formula ink");
+    api.updateScene({ appState: { openPopup: null }, captureUpdate: "NEVER" });
+    const rendered = await env.decode(dataURL(selected()));
+    check(rendered.red > 0 && rendered.blue > 0, "Explicit TeX color was overwritten or uncolored formula content did not repaint");
+    view.excalidrawContainer.focus();
+    await key("z", "KeyZ", 90, modifier);
+    await c.waitFor(() => selected().strokeColor === "royalblue" && ink(selected()) === "#4169e1", "undo restores the earlier ink and SVG");
+    await key("z", "KeyZ", 90, modifier | 8);
+    await c.waitFor(() => selected().strokeColor === "red" && ink(selected()) === "#ff0000", "redo restores the new ink and SVG");
+    api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
+    await click(() => view.contentEl.querySelector('button[aria-label="Duplicate"]'));
+    await c.waitFor(() => images().length === 2, "trusted duplicate creates a separate formula element");
+    const duplicateId = images().find(element => element.id !== id).id;
+    api.updateScene({ appState: { selectedElementIds: { [duplicateId]: true } }, captureUpdate: "NEVER" });
+    await c.waitFor(() => api.getAppState().selectedElementIds[duplicateId], "duplicate selected for recoloring");
+    if (api.getEditorInterface().desktopUIMode === "tray" && !stroke()) {
+      await click(() => view.contentEl.querySelector('.App-toolbar-content button[aria-label="Edit"]'));
+    }
+    await click(() => stroke()?.querySelector('[data-testid="color-top-pick-#2f9e44"]'));
+    const duplicate = () => images().find(element => element.id === duplicateId);
+    await c.waitFor(() => duplicate().strokeColor === "#2f9e44" && ink(duplicate()) === "#2f9e44", "duplicate recolored independently");
+    check(duplicate().fileId !== selected().fileId && ink(selected()) === "#ff0000", "Changing a duplicate's stroke repainted its source too");
+    view = await env.saveReopen(view);
+    api = view.excalidrawAPI;
+    await c.waitFor(() => selected()?.strokeColor === "red" && ink(selected()) === "#ff0000", "LaTeX ink survives physical save and reopen");
+    await c.waitFor(() => duplicate()?.strokeColor === "#2f9e44" && ink(duplicate()) === "#2f9e44", "duplicate ink survives save and reopen");
+    const reopened = await env.decode(dataURL(selected()));
+    check(reopened.red > 0 && reopened.blue > 0, "Reopened equation lost default or explicit ink");
+    await leaf.openFile(app.vault.getFileByPath("Drawings/Uncompressed.excalidraw.md"));
+    await env.ready(leaf);
+    return { assertions: ["new equation decodes the current named stroke", "selection pencil opens the trusted LaTeX editor", "named stroke input and undo/redo repaint default ink while TeX overrides remain", "duplicates can use separate ink across physical save and reopen"] };
+  });
+}
+
 async function exerciseLatex(c, env, template, modifier) {
   const { p, leaf, doc, win, check, create, openDrawing, input, click, key } = env;
   let target;
@@ -548,7 +636,7 @@ async function exerciseLatex(c, env, template, modifier) {
     await transfer(1);
     const first = snapshot(b)[0];
     focus(a);
-    await a.openLaTeXEditor(id);
+    await click(() => a.contentEl.querySelector('[data-excalidraw-element-action="edit-latex-formula"]'));
     const editor = () => doc.querySelector(".excalidraw-LatexPrompt .cm-content");
     await click(editor);
     await key("a", "KeyA", 65, modifier);
