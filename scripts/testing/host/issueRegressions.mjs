@@ -492,8 +492,8 @@ async function exerciseLatexInk(c, env, template, modifier) {
     check(await p.extrasGateway.getMathJax(), "The owned Extras MathJax renderer is unavailable");
     let view = await openDrawing("Formula Ink", {}, template);
     let api = view.excalidrawAPI;
-    api.updateScene({ appState: { theme: "light", currentItemStrokeColor: "#1971c2" }, captureUpdate: "NEVER" });
-    await c.waitFor(() => api.getAppState().currentItemStrokeColor === "#1971c2", "initial blue stroke preference");
+    api.updateScene({ appState: { theme: "light", currentItemStrokeColor: "royalblue" }, captureUpdate: "NEVER" });
+    await c.waitFor(() => api.getAppState().currentItemStrokeColor === "royalblue", "initial named stroke preference");
     app.commands.executeCommandById("obsidian-excalidraw-plugin:insert-LaTeX-symbol");
     const formula = () => doc.querySelector(".excalidraw-LatexPrompt .cm-content");
     await click(formula);
@@ -516,8 +516,8 @@ async function exerciseLatexInk(c, env, template, modifier) {
       const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), char => char.charCodeAt(0));
       return new DOMParser().parseFromString(new TextDecoder().decode(bytes), "image/svg+xml").documentElement.getAttribute("color");
     };
-    check(selected().strokeColor === "#1971c2" && ink(selected()) === "#1971c2", "New equation missed the current stroke color");
-    check((await env.decode(dataURL(selected()))).dominantOpaque?.join() === "25,113,194", "SVG did not paint the initial ink");
+    check(selected().strokeColor === "royalblue" && ink(selected()) === "#4169e1", "New equation missed the named current stroke color");
+    check((await env.decode(dataURL(selected()))).dominantOpaque?.join() === "65,105,225", "SVG did not paint named initial ink");
     api.zoomToFit([selected()], 1, 0.1);
     const pencil = () => view.contentEl.querySelector('[data-excalidraw-element-action="edit-latex-formula"]');
     await click(pencil);
@@ -536,15 +536,19 @@ async function exerciseLatexInk(c, env, template, modifier) {
       c.caseTrace = { ...c.caseTrace, strokeControls: [...view.contentEl.querySelectorAll('.color-picker__button')].map(button => button.getAttribute('aria-label')), selected: api.getAppState().selectedElementIds };
       return panel;
     }, "stroke picker in the active properties panel");
-    await click(() => stroke()?.querySelector('[data-testid="color-top-pick-#e03131"]'));
-    await c.waitFor(() => selected().strokeColor === "#e03131" && ink(selected()) === "#e03131", "trusted stroke pick rewrites live formula ink");
+    await click(() => stroke()?.querySelector('button[aria-label="Stroke"]'));
+    await click(() => doc.querySelector(".color-picker-input"));
+    await key("a", "KeyA", 65, modifier);
+    await input("Input.insertText", { text: "red" });
+    await c.waitFor(() => selected().strokeColor === "red" && ink(selected()) === "#ff0000", "trusted named stroke input rewrites live formula ink");
+    api.updateScene({ appState: { openPopup: null }, captureUpdate: "NEVER" });
     const rendered = await env.decode(dataURL(selected()));
     check(rendered.red > 0 && rendered.blue > 0, "Explicit TeX color was overwritten or uncolored formula content did not repaint");
     view.excalidrawContainer.focus();
     await key("z", "KeyZ", 90, modifier);
-    await c.waitFor(() => selected().strokeColor === "#1971c2" && ink(selected()) === "#1971c2", "undo restores the earlier ink and SVG");
+    await c.waitFor(() => selected().strokeColor === "royalblue" && ink(selected()) === "#4169e1", "undo restores the earlier ink and SVG");
     await key("z", "KeyZ", 90, modifier | 8);
-    await c.waitFor(() => selected().strokeColor === "#e03131" && ink(selected()) === "#e03131", "redo restores the new ink and SVG");
+    await c.waitFor(() => selected().strokeColor === "red" && ink(selected()) === "#ff0000", "redo restores the new ink and SVG");
     api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
     await click(() => view.contentEl.querySelector('button[aria-label="Duplicate"]'));
     await c.waitFor(() => images().length === 2, "trusted duplicate creates a separate formula element");
@@ -557,16 +561,16 @@ async function exerciseLatexInk(c, env, template, modifier) {
     await click(() => stroke()?.querySelector('[data-testid="color-top-pick-#2f9e44"]'));
     const duplicate = () => images().find(element => element.id === duplicateId);
     await c.waitFor(() => duplicate().strokeColor === "#2f9e44" && ink(duplicate()) === "#2f9e44", "duplicate recolored independently");
-    check(duplicate().fileId !== selected().fileId && ink(selected()) === "#e03131", "Changing a duplicate's stroke repainted its source too");
+    check(duplicate().fileId !== selected().fileId && ink(selected()) === "#ff0000", "Changing a duplicate's stroke repainted its source too");
     view = await env.saveReopen(view);
     api = view.excalidrawAPI;
-    await c.waitFor(() => selected()?.strokeColor === "#e03131" && ink(selected()) === "#e03131", "LaTeX ink survives physical save and reopen");
+    await c.waitFor(() => selected()?.strokeColor === "red" && ink(selected()) === "#ff0000", "LaTeX ink survives physical save and reopen");
     await c.waitFor(() => duplicate()?.strokeColor === "#2f9e44" && ink(duplicate()) === "#2f9e44", "duplicate ink survives save and reopen");
     const reopened = await env.decode(dataURL(selected()));
     check(reopened.red > 0 && reopened.blue > 0, "Reopened equation lost default or explicit ink");
     await leaf.openFile(app.vault.getFileByPath("Drawings/Uncompressed.excalidraw.md"));
     await env.ready(leaf);
-    return { assertions: ["new equation uses current stroke and decodes to that ink", "selection pencil opens the trusted LaTeX editor", "stroke action and undo/redo repaint default ink while TeX overrides remain", "duplicates can use separate ink across physical save and reopen"] };
+    return { assertions: ["new equation decodes the current named stroke", "selection pencil opens the trusted LaTeX editor", "named stroke input and undo/redo repaint default ink while TeX overrides remain", "duplicates can use separate ink across physical save and reopen"] };
   });
 }
 

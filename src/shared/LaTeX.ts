@@ -1,4 +1,5 @@
 import { DataURL } from "@zsviczian/excalidraw/types/excalidraw/types";
+import chroma from "chroma-js";
 import { TFile } from "obsidian";
 import ExcalidrawView from "../view/ExcalidrawView";
 import { FileData, MimeType } from "src/types/embeddedFileLoaderTypes";
@@ -17,8 +18,13 @@ import { svgToBase64 } from "src/utils/embeddedAssetUtils";
 
 /** Legacy transparent image strokes use MathJax's default ink. */
 function getEquationInk(stroke: string | undefined): string | null {
-  return stroke && /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(stroke) &&
-    stroke.toLowerCase() !== "#000000" ? stroke.toLowerCase() : null;
+  let ink = stroke?.trim().toLowerCase();
+  if (!ink || ink === "transparent") return null;
+  if (!/^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/.test(ink)) {
+    if (!chroma.valid(ink)) return null;
+    ink = chroma(ink).hex();
+  }
+  return ink === "#000000" ? null : ink;
 }
 
 /** Leave MathJax's explicit TeX fill and stroke attributes intact. */
