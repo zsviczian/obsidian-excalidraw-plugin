@@ -35,8 +35,8 @@ export class GoogleOfflineFontsModal extends Modal {
     this.contentEl.createEl("p", {text: t("FONT_OFFLINE_LIST_DESC")});
     if (this.online) this.contentEl.createEl("p", {text: t("FONT_GOOGLE_PREVIEW_DESC"), cls: "setting-item-description"});
     if (this.cache) this.contentEl.createEl("p", {text: t("FONT_OFFLINE_CACHE_NOTE"), cls: "setting-item-description"});
-    const {toolbar, fields, results, status, actions} = createFontManagementList(this.contentEl, t("FONT_MANAGE_OFFLINE"));
-    if (this.online) this.previews = new GoogleFontPreviews(results, (name, signal) => this.google.preview(name, signal));
+    const {toolbar, viewport, fields, results, status, actions} = createFontManagementList(this.contentEl, t("FONT_MANAGE_OFFLINE"));
+    if (this.online) this.previews = new GoogleFontPreviews(viewport, (name, signal) => this.google.preview(name, signal));
     const owner = results.ownerDocument.defaultView;
     const Observer: typeof IntersectionObserver | undefined = owner?.IntersectionObserver;
     if (Observer) this.samples = new Observer((entries, observer) => {
@@ -46,7 +46,7 @@ export class GoogleOfflineFontsModal extends Modal {
         const label = target as HTMLElement;
         this.sample(label.dataset.fontFamily, label);
       }
-    }, {root: results});
+    }, {root: viewport});
 
     let query = "";
     let categoryFilter = "";

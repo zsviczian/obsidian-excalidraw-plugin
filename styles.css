@@ -2616,7 +2616,8 @@ button.excalidraw-font-picker {
 .excalidraw-embed-resizing > .excalidraw-embed-resize-handle::after {
   border-color: var(--interactive-accent);
 }
-.excalidraw-embed-accessible-label {
+.excalidraw-embed-accessible-label,
+.excalidraw-font-management-fields > legend {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -3631,25 +3632,23 @@ button.excalidraw-font-picker {
   overflow-wrap: anywhere;
 }
 
-.excalidraw-font-choices {
-  max-height: min(45vh, 24rem);
-  overflow: auto;
-}
-
 .excalidraw-font-chooser .modal-content.excalidraw-font-management {
   display: flex;
   flex-direction: column;
   overflow: auto;
 }
 
-.excalidraw-font-management > :not(.excalidraw-font-management-fields) {
+.excalidraw-font-management > :not(.excalidraw-font-choices) {
   flex-shrink: 0;
 }
 
-.excalidraw-font-management-fields {
-  display: flex;
-  flex-direction: column;
+.excalidraw-font-choices {
   min-height: 3rem;
+  max-height: min(45vh, 24rem);
+  overflow: auto;
+}
+
+.excalidraw-font-management-fields {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -3657,9 +3656,6 @@ button.excalidraw-font-picker {
 }
 
 .excalidraw-font-management-footer {
-  background-color: var(--modal-background);
-  position: sticky;
-  bottom: 0;
   overflow-wrap: anywhere;
 }
 

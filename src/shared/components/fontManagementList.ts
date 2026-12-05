@@ -4,12 +4,14 @@ import { Setting } from "obsidian";
 export function createFontManagementList(content: HTMLElement, label: string) {
   content.addClass("excalidraw-font-management");
   const toolbar = new Setting(content);
-  const fields = content.createEl("fieldset", {cls: "excalidraw-font-management-fields", attr: {"aria-label": label}});
-  const results = fields.createDiv({cls: "excalidraw-font-choices"});
+  const viewport = content.createDiv({cls: "excalidraw-font-choices"});
+  const fields = viewport.createEl("fieldset", {cls: "excalidraw-font-management-fields"});
+  fields.createEl("legend", {text: label});
+  const results = fields.createDiv();
   const footer = content.createDiv({cls: "excalidraw-font-management-footer"});
   const status = footer.createDiv({cls: "setting-item-description", attr: {role: "status"}});
   const actions = new Setting(footer);
-  return {toolbar, fields, results, status, actions};
+  return {toolbar, viewport, fields, results, status, actions};
 }
 
 /** Associate a management checkbox with both its action and displayed family. */

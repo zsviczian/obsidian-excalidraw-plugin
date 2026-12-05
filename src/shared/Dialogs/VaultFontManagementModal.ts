@@ -44,7 +44,7 @@ export class VaultFontManagementModal extends Modal {
   onOpen() {
     this.visible = true;
     const {registry} = this.manager;
-    const {toolbar, fields, results, status, actions} = createFontManagementList(this.contentEl, t("FONT_MANAGE_VAULT"));
+    const {toolbar, viewport, fields, results, status, actions} = createFontManagementList(this.contentEl, t("FONT_MANAGE_VAULT"));
     let query = "";
     let visibility = "";
     let rows: VaultFontRow[] = [];
@@ -75,7 +75,7 @@ export class VaultFontManagementModal extends Modal {
         observer.unobserve(target);
         sample();
       }
-    }, {root: results});
+    }, {root: viewport});
 
     const collect = () => {
       const byPath = new Map(this.files().map((file) => [file.path, file]));

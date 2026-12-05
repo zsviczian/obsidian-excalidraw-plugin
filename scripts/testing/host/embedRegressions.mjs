@@ -986,9 +986,9 @@ async function exercise(c, env, template, modifier, context, font) {
         });
         const firstFace = loadedPreview(catalogNames[0]);
         const previewDocument = fontOption(catalogNames[0]).ownerDocument;
-        for (let index = 0; index <= 48; index += 8) {
-          fontOption(catalogNames[index]).scrollIntoView({block: "start"});
-          await c.waitFor(() => loadedPreview(catalogNames[index + 7]), "scrolled preview " + (index + 7));
+        for (const [index, family] of catalogNames.slice(0, 56).entries()) {
+          fontOption(family).scrollIntoView({block: "nearest"});
+          await c.waitFor(() => loadedPreview(family), "scrolled preview " + index);
         }
         check(new Set(previewFamilies).size > 40, "scrolling stopped at the former preview limit");
         check(!previewFamilies.includes(lastFamily), "the chooser preloaded an offscreen family");
@@ -1031,10 +1031,33 @@ async function exercise(c, env, template, modifier, context, font) {
         await pressSettings("Manage offline fonts", compatibleRow());
         check(compatible.every((name) => storeOffline(name) && !storeOffline(name).checked), "compatible downloads were preselected without local files");
         for (const name of compatible) storeOffline(name).click();
-        const googleModal = dialog().querySelector(".modal-content");
-        const applyBounds = settingsButtonByName("Apply changes", dialog()).getBoundingClientRect();
-        check(applyBounds.bottom <= Math.min(googleModal.getBoundingClientRect().bottom, dialog().getBoundingClientRect().bottom) + 1,
-          "the staged download count pushes Apply below the modal viewport");
+        const modal = dialog();
+        const googleModal = modal.querySelector(".modal-content");
+        const viewport = modal.querySelector(".excalidraw-font-choices");
+        const fontGroup = modal.querySelector(".excalidraw-font-management-fields");
+        const footer = modal.querySelector(".excalidraw-font-management-footer");
+        const applyButton = settingsButtonByName("Apply changes", modal);
+        const previousStyle = modal.style.cssText;
+        try {
+          for (const [width, height] of [[585, 540], [360, 480]]) {
+            modal.style.width = `min(100%, ${width}px)`;
+            modal.style.maxHeight = `min(100%, ${height}px)`;
+            googleModal.scrollTop = 0;
+            viewport.scrollTop = viewport.scrollHeight;
+            const listBounds = viewport.getBoundingClientRect();
+            const footerBounds = footer.getBoundingClientRect();
+            const applyBounds = applyButton.getBoundingClientRect();
+            check(listBounds.height > 0 && listBounds.bottom <= footerBounds.top + 1,
+              `Apply footer overlaps the font previews at ${width}×${height}`);
+            check(applyBounds.bottom <= Math.min(googleModal.getBoundingClientRect().bottom, modal.getBoundingClientRect().bottom) + 1,
+              `the staged download count pushes Apply below the modal viewport at ${width}×${height}`);
+            const lastPreview = [...viewport.querySelectorAll(".excalidraw-font-management-row")].at(-1);
+            check(lastPreview.getBoundingClientRect().bottom <= listBounds.bottom + 1,
+              `the last font preview cannot be scrolled into view at ${width}×${height}`);
+          }
+        } finally { modal.style.cssText = previousStyle; }
+        check(fontGroup?.querySelector("legend")?.textContent === "Manage offline fonts" && !fontGroup.hasAttribute("aria-label"),
+          "the font group has a native group label without Obsidian's hover tooltip");
         await pressSettings("Apply changes", dialog());
         await c.waitFor(() => !dialog() &&
           compatibleRow()?.textContent.includes("All compatible fonts are saved for offline use."), "all downloaded fonts show a complete status").catch((error) => {
@@ -1238,6 +1261,7 @@ async function exercise(c, env, template, modifier, context, font) {
       "More Google Fonts keeps previewing after scrolling past 40 rows, previews new search results, and releases faces on close",
       "both catalogs show offline state, with staged downloads and removals that preserve family identity",
       "both catalogs sort the list, filter metadata and availability, and close after successful Apply",
+      "the last preview can scroll into view above an unobstructed Apply footer at both dialog sizes, without a group tooltip",
       "only vault and extended Google Fonts receive the Custom badge and all compatible downloads show a complete status",
       "the folder suggester displays the current folder and moves managed assets while preserving identities and unrelated files",
       "setup and ongoing settings fit narrow and wide layouts, including all vault font choices and one CJK action",
