@@ -3910,6 +3910,16 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
         },
       },
       {
+        name: t("EMBED_TOOLBAR_NAME"),
+        desc: t("EMBED_TOOLBAR_DESC"),
+        aliases: ["embed actions", "drawing preview toolbar"],
+        control: {
+          type: "toggle",
+          key: "showDrawingEmbedToolbar",
+          afterUpdate: (visible) => this.plugin.drawingEmbedToolbar.setVisible(visible),
+        },
+      },
+      {
         name: t("EMBED_WIKILINK_NAME"),
         desc: fragWithHTML(t("EMBED_WIKILINK_DESC")),
         aliases: ["wiki link", "markdown link", "embed drawing link"],

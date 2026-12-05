@@ -196,6 +196,8 @@ export default {
   // Drawing embed controls (#3036)
   EMBED_OPEN_MODIFIER: "{keys}+click: {action}",
   EMBED_ACTIONS: "Drawing embed actions",
+  EMBED_TOOLBAR_NAME: "Show drawing embed toolbar",
+  EMBED_TOOLBAR_DESC: "Show drawing embed actions in Reading view and Live Preview for Markdown notes.",
   EMBED_ADJUST_PADDING: "Adjust padding",
   EMBED_RESET_PADDING: "Use default padding",
   EMBED_OPEN_DRAWING: "Open drawing",

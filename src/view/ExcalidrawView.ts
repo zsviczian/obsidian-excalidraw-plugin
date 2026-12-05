@@ -121,8 +121,6 @@ import {
   getExportInternalLinks,
 } from "../utils/utils";
 import type {
-  ExcalidrawImageWithCustomData,
-  ExcalidrawLatexCustomData,
 } from "../utils/elementCustomDataUtils";
 import {
   closeLeafView,
@@ -154,7 +152,7 @@ import {
   ClipboardData,
   ParsedDataTransferFile,
 } from "@zsviczian/excalidraw/types/excalidraw/clipboard";
-import { updateEquation } from "../shared/LaTeX";
+import { preparePastedEquations, updateEquation } from "../shared/LaTeX";
 import {
   EmbeddedFile,
   EmbeddedFilesLoader,
@@ -6235,30 +6233,7 @@ export default class ExcalidrawView
             ).originalText),
         );
 
-      data.elements
-        .filter(
-          (el): el is Mutable<ExcalidrawImageElement> =>
-            el.type === "image" &&
-            Boolean(
-              (el as ExcalidrawImageWithCustomData<ExcalidrawLatexCustomData>)
-                .customData?.latex,
-            ),
-        )
-        .forEach((image) => {
-          const fileId = image.fileId;
-          const embeddedFile = this.excalidrawData.getFile(fileId);
-          const equation = this.excalidrawData.getEquation(fileId);
-          const mermaid = this.excalidrawData.getMermaid(fileId);
-
-          if (!embeddedFile && !equation && !mermaid) {
-            this.excalidrawData.setEquation(image.fileId, {
-              latex: (
-                image as ExcalidrawImageWithCustomData<ExcalidrawLatexCustomData>
-              ).customData?.latex,
-              isLoaded: true,
-            });
-          }
-        });
+      preparePastedEquations(data, this.excalidrawData);
     }
     if (data && ea.onPasteHook) {
       try {

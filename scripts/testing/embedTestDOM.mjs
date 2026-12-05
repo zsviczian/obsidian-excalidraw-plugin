@@ -20,6 +20,11 @@ export function embedTestDOM() {
     createSpan(options) { return this.createEl("span", options); }
     createEl(tag, options) { const el = new Element(options); el.tagName = tag.toUpperCase(); el.text = options?.text; this.append(el); return el; }
     append(el) { el.remove(); el.isConnected = true; el.parentElement = this; this.children.push(el); }
+    insertBefore(el, before) {
+      if (!before) { this.append(el); return; }
+      el.remove(); el.isConnected = true; el.parentElement = this;
+      this.children.splice(this.children.indexOf(before), 0, el);
+    }
     addClass(...classes) { for (const cls of classes) this.classes.add(cls); }
     removeClass(...classes) { for (const cls of classes) this.classes.delete(cls); }
     toggleClass(cls, value) { if (value) this.classes.add(cls); else this.classes.delete(cls); }

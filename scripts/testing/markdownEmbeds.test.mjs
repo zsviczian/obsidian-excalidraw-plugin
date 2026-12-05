@@ -97,6 +97,7 @@ function fixture({ recognizeImages = true } = {}) {
   const files = new Map([sourceFile, targetFile, plainFile].map(file => [file.path, file]));
   const frontmatters = new Map();
   const plugin = {
+    drawingEmbedToolbar: {},
     _loaded: true,
     register: callback => pluginCleanups.push(callback),
     awaitInit: async () => {},
@@ -408,7 +409,10 @@ test("Reading controls are read-only and absent in nested, print, hover, Canvas 
     const rendered = f.processor.processReadingMode([embed], f.ctx, true), job = f.start();
     await f.settle(); await job; await rendered;
     assert.equal(f.controls.length, ancestor ? 0 : 1, ancestor);
-    if (!ancestor) assert.equal(f.controls[0].length, 2, "Reading mode has no source binding");
+    if (!ancestor) {
+      assert.equal(f.controls[0][2], undefined, "Reading mode has no source binding");
+      assert.equal(f.controls[0][3], f.plugin.drawingEmbedToolbar, "Reading uses the shared toolbar visibility");
+    }
   }
 });
 

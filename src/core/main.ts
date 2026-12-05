@@ -139,6 +139,7 @@ import {
   AutoexportCoordinator,
   type PreparedAutoexportRequest,
 } from "./managers/AutoexportCoordinator";
+import { DrawingEmbedToolbarVisibility } from "./managers/drawingEmbedActions";
 import { errorlog } from "../utils/coreUtils";
 
 declare const PLUGIN_VERSION: string;
@@ -195,6 +196,7 @@ export default class ExcalidrawPlugin extends Plugin {
   private viewMigrationHandoffManager: ViewMigrationHandoffManager;
   private viewPersistenceQueue: ViewPersistenceQueue;
   private autoexportCoordinator: AutoexportCoordinator;
+  readonly drawingEmbedToolbar = new DrawingEmbedToolbarVisibility();
   public stencilLibraryManager: StencilLibraryManager;
   public eaInstances = new WeakArray<ExcalidrawAutomate>();
   public excalidrawConfig: ExcalidrawConfig;
@@ -1087,7 +1089,9 @@ export default class ExcalidrawPlugin extends Plugin {
    * Loads settings through the plugin-owned settings manager.
    */
   public async loadSettings(): Promise<void> {
-    await this.settingsManager.loadSettings();
+    if (await this.settingsManager.loadSettings()) {
+      this.drawingEmbedToolbar.setVisible(this.settings.showDrawingEmbedToolbar);
+    }
   }
 
   /** Persists the current settings through the plugin-owned settings manager. */
@@ -1104,6 +1108,7 @@ export default class ExcalidrawPlugin extends Plugin {
   async onExternalSettingsChange() {
     const didLoadSettings = await this.settingsManager.loadSettings();
     if (didLoadSettings) {
+      this.drawingEmbedToolbar.setVisible(this.settings.showDrawingEmbedToolbar);
       if (this.isReady) {
         this.fontManager.updateLocalFontMigration();
         this.fontManager.reconcileManagedLocalFonts();

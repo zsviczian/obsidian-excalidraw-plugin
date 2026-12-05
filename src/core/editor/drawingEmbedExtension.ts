@@ -150,7 +150,7 @@ export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin): { extensi
         // Do not mount a stale binding: mounting/unloading it would schedule
         // another DOM sync and starve the renderer's debounce timer.
         if (!source.isCurrent()) { source.invalidate(); continue; }
-        const controls = new DrawingEmbedControls(frame, actions, source);
+        const controls = new DrawingEmbedControls(frame, actions, source, plugin.drawingEmbedToolbar);
         try { controls.load(); }
         catch (error) { source.invalidate(); controls.unload(); throw error; }
         this.entries.set(key, { image, source, controls });

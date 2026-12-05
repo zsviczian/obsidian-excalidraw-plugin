@@ -1065,7 +1065,12 @@ async function exercise(c, env, template, modifier, context, font) {
           "the font move did not relocate built-in CJK subsets");
         check(manager.registry.find(recovered.id)?.aliases.includes(oldWoff2Path) && manager.google.isLocal(compatible[0]),
           "moving the folder changed a managed font identity or broke offline Google fonts");
-        const explorer = app.workspace.getLeavesOfType("file-explorer")[0]?.view;
+        const explorerLeaf = app.workspace.getLeavesOfType("file-explorer")[0];
+        check(explorerLeaf, "the isolated vault file explorer leaf is missing");
+        // The seed keeps the left sidebar collapsed, so Obsidian can defer
+        // creating this view. The reveal check needs the actual File Explorer.
+        await explorerLeaf.loadIfDeferred();
+        const explorer = explorerLeaf.view;
         check(typeof explorer?.revealInFolder === "function", "the isolated vault file explorer is unavailable");
         const revealFolder = explorer.revealInFolder;
         let revealed;

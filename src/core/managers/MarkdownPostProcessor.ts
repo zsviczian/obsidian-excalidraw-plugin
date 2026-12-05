@@ -899,7 +899,7 @@ const processReadingMode = async (
             const actions = image && getDrawingEmbedActions(image);
             const owners = readingControls;
             if (showControls && owners && actions?.isCurrent() && !imgDiv.closest(".cm-content, .markdown-embed, .hover-popover, .canvas-node-content, .print")) {
-              const controls = new DrawingEmbedControls(imgDiv, actions);
+              const controls = new DrawingEmbedControls(imgDiv, actions, undefined, renderPlugin.drawingEmbedToolbar);
               owners.add(controls);
               controls.register(() => owners.delete(controls));
               try { ctx.addChild(controls); }

@@ -568,37 +568,65 @@ export class PluginFileManager {
     if (!data) {
       return "";
     }
-    type ExcalidrawSceneTextElement = {
+    type LegacySceneElement = {
       id: string;
       type?: string;
       text?: string;
       originalText?: string;
-    };
-    type ExcalidrawSceneData = {
-      elements?: ExcalidrawSceneTextElement[];
+      containerId?: string | null;
+      frameId?: string | null;
+      boundElements?: { id: string }[] | null;
+      boundElementIds?: string[];
+      startBinding?: { elementId: string } | null;
+      endBinding?: { elementId: string } | null;
     };
 
-    const excalidrawData = JSON_parse<ExcalidrawSceneData>(data);
-    const textElements = (excalidrawData.elements ?? []).filter(
-      (el) => el.type == "text",
+    const scene = JSON_parse<{ elements?: LegacySceneElement[] }>(data);
+    const elements = scene.elements ?? [];
+    const textElements = elements.filter(
+      (element) => element.type === "text",
     );
+    const occupiedIds = new Set(elements.map((element) => element.id));
+    const idMap = new Map<string, string>();
+    // Keep long text IDs compatible with Obsidian block references.
     let outString = `# Excalidraw Data\n\n## Text Elements\n`;
-    let id: string;
-    for (const te of textElements) {
-      id = te.id;
-      //replacing Excalidraw text IDs with my own, because default IDs may contain
-      //characters not recognized by Obsidian block references
-      //also Excalidraw IDs are inconveniently long
-      if (te.id.length > 8) {
-        id = nanoid();
-        data = data.replaceAll(te.id, id); //brute force approach to replace all occurrences.
+    for (const text of textElements) {
+      if (text.id.length > 8 && !idMap.has(text.id)) {
+        let id: string;
+        do {
+          id = nanoid();
+        } while (occupiedIds.has(id));
+        occupiedIds.add(id);
+        idMap.set(text.id, id);
       }
-      outString += `${te.originalText ?? te.text} ^${id}\n\n`;
+      outString += `${text.originalText ?? text.text} ^${idMap.get(text.id) ?? text.id}\n\n`;
+    }
+    if (idMap.size) {
+      const remap = (id: string) => idMap.get(id) ?? id;
+      // Rewrite element references at their schema locations. IDs can occur
+      // verbatim in user text, links, custom data, group IDs and file IDs.
+      for (const element of elements) {
+        element.id = remap(element.id);
+        if (element.containerId) element.containerId = remap(element.containerId);
+        if (element.frameId) element.frameId = remap(element.frameId);
+        for (const binding of element.boundElements ?? []) {
+          binding.id = remap(binding.id);
+        }
+        if (element.boundElementIds) {
+          element.boundElementIds = element.boundElementIds.map(remap);
+        }
+        if (element.startBinding) {
+          element.startBinding.elementId = remap(element.startBinding.elementId);
+        }
+        if (element.endBinding) {
+          element.endBinding.elementId = remap(element.endBinding.elementId);
+        }
+      }
     }
     return (
       outString +
       getMarkdownDrawingSection(
-        JSON.stringify(JSON_parse(data), null, "\t"),
+        JSON.stringify(scene, null, "\t"),
         typeof compressOverride === "undefined"
           ? this.settings.compress
           : compressOverride,
