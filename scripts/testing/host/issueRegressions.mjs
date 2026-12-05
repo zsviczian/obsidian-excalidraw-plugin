@@ -545,7 +545,8 @@ async function exerciseLatexInk(c, env, template, modifier) {
     await c.waitFor(() => selected().strokeColor === "#1971c2" && ink(selected()) === "#1971c2", "undo restores the earlier ink and SVG");
     await key("z", "KeyZ", 90, modifier | 8);
     await c.waitFor(() => selected().strokeColor === "#e03131" && ink(selected()) === "#e03131", "redo restores the new ink and SVG");
-    await key("d", "KeyD", 68, modifier);
+    api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
+    await click(() => view.contentEl.querySelector('button[aria-label="Duplicate"]'));
     await c.waitFor(() => images().length === 2, "trusted duplicate creates a separate formula element");
     const duplicateId = images().find(element => element.id !== id).id;
     api.updateScene({ appState: { selectedElementIds: { [duplicateId]: true } }, captureUpdate: "NEVER" });
