@@ -400,12 +400,21 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
           }
           const panel = view.toolsPanelRef.current;
           const wasVisible = panel.state.visible;
-          if (!wasVisible) panel.toggleVisibility(true);
+          const toggleTools = () => view.containerEl.querySelector('[aria-label="Obsidian Tools Panel"]');
+          if (wasVisible) {
+            await click(toggleTools);
+            await c.waitFor(() => !panel.state.visible, "Tools panel closes before reopening");
+          }
+          await click(toggleTools);
           try {
             const wrapper = panel.containerRef.current;
             const handle = wrapper.querySelector(".excalidraw-toolsPanel-dragHandle");
             const body = wrapper.querySelector(".Island.App-menu__left.scrollbar");
             await c.waitFor(() => body.getBoundingClientRect().height > 0, "expanded Obsidian tools panel");
+            await click(() => body.querySelector('button[title="Insert ANY file"]'));
+            await c.waitFor(() => doc.querySelector(".prompt .prompt-input"), "first Tools panel click opens the vault file picker");
+            await key("Escape", "Escape", 27);
+            await c.waitFor(() => !doc.querySelector(".prompt .prompt-input"), "vault file picker closes");
             const aligned = () => {
               const headerRect = handle.getBoundingClientRect();
               const bodyRect = body.getBoundingClientRect();

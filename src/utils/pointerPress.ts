@@ -37,6 +37,9 @@ export function observePointerPress(
   doc.addEventListener("scroll", event => {
     if (event.target instanceof ownerWindow.Node && event.target.contains(element)) cancel();
   }, options);
-  ownerWindow.addEventListener("blur", cancel, options);
+  ownerWindow.addEventListener("blur", event => {
+    // Capture also sees element blur when the press focuses a different control.
+    if (event.target === ownerWindow) cancel();
+  }, options);
   return cancel;
 }
