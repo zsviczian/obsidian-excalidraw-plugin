@@ -1,6 +1,6 @@
 /** Exercise production discovery, curation, library ownership, and catalog operations. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import test from "node:test";
 import { sourceHarness } from "./sourceHarness.mjs";
@@ -262,9 +262,19 @@ test("stencil rename changes only the owned item name in vault and legacy librar
 });
 
 test("framework catalog is local-first and coalesces checks for 24 hours", async () => {
-  const asset = readFileSync(new URL("../../visual-frameworks/thinking-frameworks.excalidrawlib", import.meta.url), "utf8");
-  const directory = readFileSync(new URL("../../visual-frameworks/directory-info.json", import.meta.url), "utf8");
-  const remote = JSON.parse(directory)[0];
+  const folder = new URL("../../visual-frameworks/", import.meta.url);
+  const directory = readFileSync(new URL("directory-info.json", folder), "utf8");
+  const entries = JSON.parse(directory);
+  const files = readdirSync(folder, { withFileTypes: true })
+    .filter(file => file.isFile() && file.name.endsWith(".excalidrawlib"))
+    .map(file => file.name);
+  assert.deepEqual(entries.map(entry => entry.fname).sort(), files.sort());
+  const downloads = new Map(files.map(fname => {
+    const encoded = encodeURIComponent(fname);
+    return ["files/" + encoded, readFileSync(new URL(encoded, folder), "utf8")];
+  }));
+  const [remote] = entries;
+  const asset = downloads.get("files/" + encodeURIComponent(remote.fname));
   let requested = [], shutdown = false, current = directory, pendingAsset;
   let now = 1800000000000;
   const dateNow = Date.now;
@@ -274,7 +284,9 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
       requested.push(url);
       if (shutdown) throw Error("Offline");
       if (url !== "catalog" && pendingAsset) return { text: await pendingAsset };
-      return { text: url === "catalog" ? current : asset };
+      if (url === "catalog") return { text: current };
+      assert.ok(downloads.has(url), `Unexpected library request ${url}`);
+      return { text: downloads.get(url) };
     }},
     "src/constants/constants": { restoreLibraryItems: items => items },
     "src/constants/safeUrls": { URLs: { VISUAL_FRAMEWORKS_CATALOG: "catalog", VISUAL_FRAMEWORKS_DIRECTORY: "files" } },
@@ -282,7 +294,7 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
   });
   try {
     const { FrameworkCatalog, parseFrameworkLibrary } = await harness.importModule(base + "FrameworkCatalog.ts");
-    assert.equal(parseFrameworkLibrary(asset).length, 21);
+    const frameworkCount = [...downloads.values()].reduce((count, library) => count + parseFrameworkLibrary(library).length, 0);
     const custom = JSON.parse(asset);
     const { name, ...first } = custom.libraryItems[0];
     custom.libraryItems = [first, { ...first, id: "two", name }, { ...first, id: "three", name }];
@@ -298,15 +310,23 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     await Promise.all([catalog.updates(), catalog.updates()]);
     assert.deepEqual(requested, ["catalog"]);
     await catalog.install();
-    assert.deepEqual(requested, ["catalog", "files/" + remote.fname]);
-    assert.equal((await catalog.list()).length, 21);
-    assert.ok(plugin.settings.frameworkInstalls["Frameworks/" + remote.fname].digest);
+    const downloadUrls = entries.map(({ fname }) => "files/" + encodeURIComponent(fname));
+    assert.deepEqual(requested, ["catalog", ...downloadUrls]);
+    const installed = await catalog.list();
+    assert.equal(installed.length, frameworkCount);
+    assert.deepEqual([...new Set(installed.map(({ path }) => path))].sort(), files.map(fname => "Frameworks/" + fname));
+    for (const { fname, mtime } of entries) {
+      const path = "Frameworks/" + fname;
+      assert.equal(await vault.read(vault.getFileByPath(path)), downloads.get("files/" + encodeURIComponent(fname)));
+      assert.equal(plugin.settings.frameworkInstalls[path].mtime, mtime);
+      assert.ok(plugin.settings.frameworkInstalls[path].digest);
+    }
     current = JSON.stringify([{ ...remote, mtime: remote.mtime + 1 }]);
     now += 24 * 60 * 60 * 1000 - 1;
     assert.deepEqual(await catalog.updates(), []);
     now++;
     assert.equal((await catalog.updates()).length, 1);
-    assert.equal(requested.length, 3, "the update check never downloads a library");
+    assert.deepEqual(requested, ["catalog", ...downloadUrls, "catalog"], "the update check never downloads a library");
     const path = "Frameworks/" + remote.fname;
     const file = vault.getFileByPath(path);
     const modified = asset + "\n";
@@ -322,19 +342,24 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     shutdown = true;
     now += 24 * 60 * 60 * 1000;
     assert.deepEqual(await catalog.updates(), []);
-    assert.equal((await catalog.list()).length, 21);
+    assert.equal((await catalog.list()).length, frameworkCount);
     shutdown = false;
     let finishAsset;
     pendingAsset = new Promise(resolve => { finishAsset = resolve; });
     const retired = new FrameworkCatalog(plugin);
     await vault.trash(file);
     const install = retired.install();
-    const downloads = requested.filter(url => url.startsWith("files/")).length;
-    for (let turn = 0; turn < 12 && requested.filter(url => url.startsWith("files/")).length === downloads; turn++) await Promise.resolve();
-    assert.ok(requested.filter(url => url.startsWith("files/")).length > downloads, "library download is in flight");
+    const previousRequests = requested.length;
+    for (let turn = 0; turn < 12 && requested.length === previousRequests; turn++) await Promise.resolve();
+    assert.ok(requested.length > previousRequests, "library download is in flight");
     retired.destroy();
     finishAsset(asset);
     await assert.rejects(install, /changed during installation/);
     assert.equal(vault.getFileByPath(path), null, "a completed download cannot recreate a library after unload");
+    const rejected = new FrameworkCatalog(makePlugin(vaultSetup()));
+    current = JSON.stringify([{ ...remote, fname: "../outside.excalidrawlib" }]);
+    const before = requested.length;
+    await assert.rejects(rejected.install(), /Invalid framework catalog/);
+    assert.deepEqual(requested.slice(before), ["catalog"]);
   } finally { Date.now = dateNow; harness.close(); }
 });

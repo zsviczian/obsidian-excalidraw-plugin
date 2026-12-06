@@ -17,7 +17,7 @@ export const visualResourceCaseIds = [
 ];
 
 export async function runVisualResourcesScenario({ cli, drawingPath, reportDir }) {
-  const library = JSON.parse(readFileSync(new URL("../../../visual-frameworks/thinking-frameworks.excalidrawlib", import.meta.url), "utf8"));
+  const library = JSON.parse(readFileSync(new URL("../../../visual-frameworks/Ideation%20%26%20Brainstorming.excalidrawlib", import.meta.url), "utf8"));
   library.libraryItems = library.libraryItems.slice(0, 1);
   const input = behaviorInputDriver(cli);
   const result = await runInAppTask({ cli, execute: exercise, args: [drawingPath, library], timeoutMs: 150000, cleanupMs: 60000,

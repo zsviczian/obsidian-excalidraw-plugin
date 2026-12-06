@@ -35,7 +35,7 @@ function parseCatalog(raw: string): FrameworkRemote[] {
   const data = JSON.parse(raw) as FrameworkRemote[];
   const names = new Set<string>();
   if (!Array.isArray(data) || data.length > 100 || data.some(entry => {
-    if (!entry || typeof entry.fname !== "string" || !/^[a-z0-9][a-z0-9_-]{0,100}\.excalidrawlib$/i.test(entry.fname) ||
+    if (!entry || typeof entry.fname !== "string" || !/^[a-z0-9][a-z0-9_ &-]{0,100}\.excalidrawlib$/i.test(entry.fname) ||
         !Number.isSafeInteger(entry.mtime) || entry.mtime <= 0 || names.has(entry.fname.toLowerCase())) return true;
     names.add(entry.fname.toLowerCase());
     return false;
