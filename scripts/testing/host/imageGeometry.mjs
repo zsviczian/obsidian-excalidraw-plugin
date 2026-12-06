@@ -15,8 +15,9 @@ async function exercise(control, drawingPath, popout, realRenderer) {
   c.original = c.gateway.getMathJax;
   c.hadOwn = Object.hasOwn(c.gateway, "getMathJax");
   c.previous = app.workspace.activeLeaf;
-  const waitFor = async (predicate, label) => {
-    for (let i = 0; i < 200; i++) {
+  const waitFor = async (predicate, label, timeout = 5000) => {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
       if (predicate()) return;
       await new Promise(resolve => setTimeout(resolve, 25));
     }
@@ -39,16 +40,25 @@ async function exercise(control, drawingPath, popout, realRenderer) {
   if (popout) {
     leaf = app.workspace.openPopoutLeaf(); c.pop = leaf;
     await leaf.setViewState({ type: "excalidraw", state: { file: drawingPath } });
-    await waitFor(() => leaf.view.excalidrawAPI, "popout API");
   }
-  const view = leaf.view, lib = view.packages.excalidrawLib;
   app.workspace.setActiveLeaf(leaf, { focus: true });
+  leaf.view.containerEl.win.focus();
+  await waitFor(() => leaf.view.excalidrawAPI && leaf.view.isLoaded &&
+    !leaf.view.semaphores.justLoaded && !leaf.view.isClosingOrMigrating() &&
+    !leaf.view.excalidrawAPI.getAppState().isLoading, "formula drawing ready", 20000);
+  const view = leaf.view, lib = view.packages.excalidrawLib;
+  await waitFor(() => view.ownerDocument.hasFocus(), "formula editor's owner window focused");
   const ea = new plugin.ea.constructor(plugin, view);
   let id;
-  try { id = await ea.addLaTex(100, 100, "V"); await ea.addElementsToView(false, true); }
+  try {
+    id = await ea.addLaTex(100, 100, "V");
+    if (!id || !await ea.addElementsToView(false, true)) throw Error("Could not create the formula fixture");
+  }
   finally { ea.destroy(); }
   const element = () => view.getViewElements().find(el => el.id === id);
   const bounds = () => lib.getCommonBoundingBox([element()]);
+  await waitFor(() => !view.isPersistenceBusy() &&
+    view.excalidrawData.getEquation(element()?.fileId)?.latex === "V", "formula fixture loaded and saved");
   c.results = [];
   for (const formula of ["V \\in \\mathbb R^{n_{seq} \\times d}", "V"]) {
     const before = { width: element().width, height: element().height, version: element().version, bounds: bounds() };
@@ -186,7 +196,12 @@ async function cleanup(control) {
   if (c.pop) {
     const win=c.pop.view.containerEl.ownerDocument.defaultView;
     if(win===app.workspace.containerEl.ownerDocument.defaultView){await c.pop.setViewState({type:'empty',state:{}});c.pop.detach();}
-    else await closeOwnedPopout({waitForCleanup:async(predicate,label)=>{const end=Date.now()+10000;while(!predicate()){if(Date.now()>end)throw Error(label);await new Promise(resolve=>setTimeout(resolve,25));}}},c.pop);
+    else {
+      const owner = {waitForCleanup:async(predicate,label)=>{const end=Date.now()+10000;while(!predicate()){if(Date.now()>end)throw Error(label);await new Promise(resolve=>setTimeout(resolve,25));}}};
+      const view = c.pop.view;
+      await owner.waitForCleanup(() => !view.isPersistenceBusy(), "formula popout persistence settled");
+      await closeOwnedPopout(owner,c.pop);
+    }
   }
   if (c.previous?.view.containerEl.isConnected && c.previous !== c.pop) app.workspace.setActiveLeaf(c.previous, { focus: true });
   delete globalThis[control];
