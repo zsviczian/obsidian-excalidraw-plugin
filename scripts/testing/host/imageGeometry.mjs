@@ -52,13 +52,26 @@ async function exercise(control, drawingPath, popout, realRenderer) {
   c.results = [];
   for (const formula of ["V \\in \\mathbb R^{n_{seq} \\times d}", "V"]) {
     const before = { width: element().width, height: element().height, version: element().version, bounds: bounds() };
-    await view.openLaTeXEditor(id);
     const doc = view.ownerDocument;
-    await waitFor(() => doc.querySelector(".excalidraw-LatexPrompt .cm-content"), "formula editor");
-    const content = doc.querySelector(".excalidraw-LatexPrompt .cm-content");
-    const cm = content.cmTile?.view ?? content.cmView?.rootView?.view;
-    cm.dispatch({ changes: { from: 0, to: cm.state.doc.length, insert: formula } });
-    content.closest(".excalidraw-LatexPrompt").querySelector("button.mod-cta").click();
+    const prompt = () => doc.querySelector(".excalidraw-LatexPrompt");
+    if (prompt()) throw Error("A LaTeX dialog already belongs to this document");
+    let editError;
+    // The edit resolves after the dialog is submitted or cancelled.
+    const edit = view.openLaTeXEditor(id).catch(error => { editError = error; });
+    try {
+      await waitFor(() => {
+        if (editError) throw editError;
+        return prompt()?.querySelector(".cm-content");
+      }, "formula editor");
+      const content = prompt().querySelector(".cm-content");
+      const cm = content.cmTile?.view ?? content.cmView?.rootView?.view;
+      cm.dispatch({ changes: { from: 0, to: cm.state.doc.length, insert: formula } });
+      prompt().querySelector("button.mod-cta").click();
+    } finally {
+      prompt()?.querySelector("button:not(.mod-cta)")?.click();
+      await edit;
+    }
+    if (editError) throw editError;
     await waitFor(() => Math.abs(element().width - before.width) > 1, "updated formula dimensions");
     const after = { width: element().width, height: element().height, version: element().version, bounds: bounds() };
     if (Math.abs(after.width - after.bounds.width) > 0.001 || Math.abs(after.height - after.bounds.height) > 0.001) throw Error(`cached bounds differ from displayed formula geometry: ${JSON.stringify({before,after})}`);

@@ -63,10 +63,20 @@ function snapshot(control) {
       error: tooltip?.querySelector(".temml-error, .katex-error, mjx-merror, merror")?.textContent } };
 }
 
-async function open(control) {
+function open(control) {
   const c = globalThis[control];
+  if (c.edit) throw Error("Previous LaTeX edit has not settled");
   app.workspace.setActiveLeaf(c.current, { focus: true });
-  await c.current.view.openLaTeXEditor(c.elementId);
+  c.edit = c.current.view.openLaTeXEditor(c.elementId).catch(error => {
+    c.error = String(error);
+  });
+}
+
+async function settleEdit(control) {
+  const c = globalThis[control];
+  await c.edit;
+  c.edit = null;
+  if (c.error) throw Error(c.error);
 }
 
 function cancel(control) {
@@ -100,12 +110,13 @@ async function saveAndReopen(control) {
 async function cleanup(control) {
   const c = globalThis[control];
   if (!c) return;
+  cancel(control);
+  await c.edit;
   const gateway = c.plugin.extrasGateway;
   if (!c.realRenderer) {
     if (c.hadOwn) gateway.getMathJax = c.original;
     else delete gateway.getMathJax;
   }
-  cancel(control);
   if (c.pop) {const win=c.pop.view.containerEl.ownerDocument.defaultView;if(win===app.workspace.containerEl.ownerDocument.defaultView)throw Error('LaTeX popout owner changed');if(c.pop.view.isDirty?.())await c.pop.view.saveWithOutcome();win.close();const end=Date.now()+10000;while(!win.closed){if(Date.now()>end)throw Error('LaTeX popout did not close');await new Promise(resolve=>setTimeout(resolve,25));}}
   if (c.previous?.view.containerEl.isConnected && c.previous !== c.pop) app.workspace.setActiveLeaf(c.previous, { focus: true });
   delete globalThis[control];
@@ -193,6 +204,7 @@ export async function runLatexInputScenario({ cli, drawingPath, realRenderer = f
       assert.equal(current().tool, opened.tool, `${mode}: typing does not activate canvas tools`);
       key("Enter", "Enter", 13, modifier);
       await poll(v => !v.modal && v.formula === "abXdef", "Mod-Enter submission");
+      await act(settleEdit);
       await act(saveAndReopen);
       await poll(v => v.formula === "abXdef", "saved source");
       await act(open);
@@ -202,6 +214,7 @@ export async function runLatexInputScenario({ cli, drawingPath, realRenderer = f
       await poll(v => v.text === "cancelled", "cancelled edit");
       invoke(cancel);
       await poll(v => !v.modal && v.destroyed && v.formula === "abXdef", "cancel and editor destruction");
+      await act(settleEdit);
       // Restore fixture text for the next independent window case.
       await act(open);
       await poll(v => v.modal, "restore editor");
@@ -209,6 +222,7 @@ export async function runLatexInputScenario({ cli, drawingPath, realRenderer = f
       await poll(v => v.text === "abcdef", "restore text");
       key("Enter", "Enter", 13, modifier);
       await poll(v => !v.modal && v.formula === "abcdef", "restore source");
+      await act(settleEdit);
       await act(saveAndReopen);
       await poll(v => v.formula === "abcdef", "restore saved source");
       cases.push(mode);
