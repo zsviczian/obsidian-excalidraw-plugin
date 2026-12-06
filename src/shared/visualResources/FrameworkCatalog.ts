@@ -1,4 +1,4 @@
-import { Modal, Notice, Setting, normalizePath, requestUrl } from "obsidian";
+import { Modal, Setting, normalizePath, requestUrl } from "obsidian";
 import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
 import type { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types";
 import { restoreLibraryItems } from "src/constants/constants";
@@ -6,8 +6,14 @@ import { URLs } from "src/constants/safeUrls";
 import type ExcalidrawPlugin from "src/core/main";
 import { t } from "src/lang/helpers";
 import type { FrameworkRemote } from "src/types/visualResourceTypes";
+import { errorlog } from "src/utils/coreUtils";
 
-const DAY = 24 * 60 * 60 * 1000;
+/** Minimum interval between automatic checks for a newer library revision. */
+export const FRAMEWORK_CATALOG_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
+
+export type FrameworkLibraryEntry = FrameworkRemote & {
+  status: "download" | "update" | "installed" | "local";
+};
 
 /** Read standard v2 libraries with unique stable item IDs and editable geometry. */
 export function parseFrameworkLibrary(raw: string): LibraryItem[] {
@@ -32,21 +38,25 @@ export function parseFrameworkLibrary(raw: string): LibraryItem[] {
 
 function parseCatalog(raw: string): FrameworkRemote[] {
   if (raw.length > 64 * 1024) throw Error("Framework catalog is too large");
-  const data = JSON.parse(raw) as FrameworkRemote[];
+  const data: unknown = JSON.parse(raw);
+  if (!isCatalog(data)) throw Error("Invalid framework catalog");
+  return data;
+}
+
+function isCatalog(data: unknown): data is FrameworkRemote[] {
   const names = new Set<string>();
-  if (!Array.isArray(data) || data.length > 100 || data.some(entry => {
+  return Array.isArray(data) && data.length <= 100 && !data.some((entry: FrameworkRemote) => {
     if (!entry || typeof entry.fname !== "string" || !/^[a-z0-9][a-z0-9_ &-]{0,100}\.excalidrawlib$/i.test(entry.fname) ||
         !Number.isSafeInteger(entry.mtime) || entry.mtime <= 0 || names.has(entry.fname.toLowerCase())) return true;
     names.add(entry.fname.toLowerCase());
     return false;
-  })) throw Error("Invalid framework catalog");
-  return data;
+  });
 }
 
 /** Local framework provider and explicit, validated catalog installation. */
 export class FrameworkCatalog {
   private checking: Promise<FrameworkRemote[]> | null = null;
-  private installing: Promise<void> | null = null;
+  private installing = false;
   private confirmation: Modal | null = null;
   private disposed = false;
   private readonly cache = new Map<string, { mtime: number; items: LibraryItem[] }>();
@@ -97,16 +107,41 @@ export class FrameworkCatalog {
     } catch { return []; }
   }
 
-  /** Check on picker open under the shared version/script update policy. */
+  /** Check for newer versions of managed files under the plugin update preference. */
   public async updates(): Promise<FrameworkRemote[]> {
-    if (this.disposed || !this.plugin.settings.showNewVersionNotification) return [];
-    const catalog = await this.remote(false);
+    const { vault } = this.plugin.app;
+    const folder = this.folder;
+    if (this.disposed || !this.plugin.settings.showNewVersionNotification ||
+        !Object.keys(this.plugin.settings.frameworkInstalls).some(path => vault.getFileByPath(path)?.parent?.path === folder)) return [];
+    const catalog = await this.remote(false).catch(() => this.cachedCatalog());
     if (this.disposed) return [];
-    return catalog.filter(entry => {
-      const path = this.folder + "/" + entry.fname;
-      const installed = this.plugin.settings.frameworkInstalls[path];
-      return !!installed && installed.mtime < entry.mtime && !!this.plugin.app.vault.getFileByPath(path);
+    return catalog.filter(entry => this.status(entry) === "update");
+  }
+
+  /** Browse the published catalog explicitly, even when automatic checks are off. */
+  public async available(): Promise<FrameworkLibraryEntry[]> {
+    const catalog = await this.remote(true).catch((error: unknown) => {
+      const cached = this.cachedCatalog();
+      if (!cached.length) {
+        if (!this.disposed) errorlog({ where: "FrameworkCatalog.available", error });
+        throw error;
+      }
+      return cached;
     });
+    return this.disposed ? [] : catalog.map(entry => ({ ...entry, status: this.status(entry) }));
+  }
+
+  private cachedCatalog(): FrameworkRemote[] {
+    const catalog = this.plugin.settings.frameworkCatalog;
+    return isCatalog(catalog) ? catalog : [];
+  }
+
+  private status(entry: FrameworkRemote, folder = this.folder): FrameworkLibraryEntry["status"] {
+    const path = normalizePath(`${folder}/${entry.fname}`);
+    if (!this.plugin.app.vault.getFileByPath(path)) return "download";
+    const installed = this.plugin.settings.frameworkInstalls[path];
+    if (!installed) return "local";
+    return installed.mtime < entry.mtime ? "update" : "installed";
   }
 
   private remote(explicit: boolean): Promise<FrameworkRemote[]> {
@@ -114,8 +149,10 @@ export class FrameworkCatalog {
     if (this.checking !== null) return this.checking;
     const settings = this.plugin.settings;
     const now = Date.now();
-    if ((!explicit || settings.frameworkCatalog.length) && now - settings.frameworkCatalogCheckedAt < DAY) {
-      return Promise.resolve(settings.frameworkCatalog);
+    const elapsed = now - settings.frameworkCatalogCheckedAt;
+    const cached = this.cachedCatalog();
+    if ((!explicit || cached.length) && elapsed >= 0 && elapsed < FRAMEWORK_CATALOG_CHECK_INTERVAL) {
+      return Promise.resolve(cached);
     }
     settings.frameworkCatalogCheckedAt = now;
     const current = () => !this.disposed && this.plugin.settings === settings;
@@ -125,9 +162,6 @@ export class FrameworkCatalog {
         if (!current()) return [];
         settings.frameworkCatalog = parseCatalog(response.text);
         return settings.frameworkCatalog;
-      } catch (error) {
-        if (explicit) throw error;
-        return settings.frameworkCatalog;
       } finally {
         if (current()) await this.plugin.saveSettings();
       }
@@ -135,52 +169,65 @@ export class FrameworkCatalog {
     return this.checking;
   }
 
-  /** Install or update only after the user invokes this action. */
-  public async install(): Promise<void> {
-    this.installing ??= this.download().finally(() => { this.installing = null; });
-    return this.installing;
+  /** Apply selected revisions. Report failed files and continue with the other selections. */
+  public async install(entries: readonly FrameworkRemote[], isOpen: () => boolean): Promise<string[]> {
+    if (this.installing) throw Error("Framework installation is already running");
+    const folder = this.folder;
+    const settings = this.plugin.settings;
+    const current = () => isOpen() && !this.disposed && this.folder === folder && this.plugin.settings === settings;
+    const selected = new Map(entries.map(entry => [entry.fname, entry.mtime]));
+    const failures: string[] = [];
+    this.installing = true;
+    try {
+      for (const entry of this.cachedCatalog()) {
+        if (!current()) break;
+        if (selected.get(entry.fname) !== entry.mtime) continue;
+        selected.delete(entry.fname);
+        if (this.status(entry, folder) === "installed") continue;
+        try { await this.download(entry, folder, current); }
+        catch (error: unknown) {
+          if (!current()) break;
+          errorlog({ where: "FrameworkCatalog.install", library: entry.fname, error });
+          failures.push(entry.fname);
+        }
+      }
+      return [...failures, ...selected.keys()];
+    } finally { this.installing = false; }
   }
 
-  private async download(): Promise<void> {
-    const catalog = await this.remote(true);
-    if (!catalog.length) throw Error("Framework catalog is empty");
+  private async download(entry: FrameworkRemote, folder: string, isCurrent: () => boolean): Promise<void> {
     const vault = this.plugin.app.vault;
-    const folder = this.folder;
-    for (const entry of catalog) {
-      if (this.disposed || this.folder !== folder) throw Error("Framework catalog target retired");
-      const path = folder + "/" + entry.fname;
-      const file = vault.getFileByPath(path);
-      const validate = () => {
-        if (this.disposed || this.folder !== folder || vault.getFileByPath(path) !== file)
-          throw Error("Framework folder changed during installation");
-      };
-      const previous = this.plugin.settings.frameworkInstalls[path];
-      if (file && previous?.mtime === entry.mtime) continue;
-      const content = (await requestUrl({ url: URLs.VISUAL_FRAMEWORKS_DIRECTORY + "/" + encodeURIComponent(entry.fname) })).text;
+    const path = normalizePath(`${folder}/${entry.fname}`);
+    const file = vault.getFileByPath(path);
+    const validate = () => {
+      if (!isCurrent() || vault.getFileByPath(path) !== file)
+        throw Error("Framework folder changed during installation");
+    };
+    const previous = this.plugin.settings.frameworkInstalls[path];
+    const content = (await requestUrl({ url: URLs.VISUAL_FRAMEWORKS_DIRECTORY + "/" + encodeURIComponent(entry.fname) })).text;
+    validate();
+    parseFrameworkLibrary(content);
+    const before = file ? await vault.read(file) : null;
+    const digest = await this.digest(content);
+    if (before !== null && before !== content && previous?.digest !== await this.digest(before)) {
       validate();
-      parseFrameworkLibrary(content);
-      const before = file ? await vault.read(file) : null;
-      const digest = await this.digest(content);
-      if (before !== null && previous?.digest !== await this.digest(before)) {
-        validate();
-        if (!await this.confirmReplace(entry.fname)) continue;
-      }
-      validate();
-      if (file) await vault.process(file, current => {
-        validate();
-        if (current !== before) throw Error("Framework library changed during installation");
-        return content;
-      });
-      else {
-        if (!vault.getFolderByPath(folder)) await vault.createFolder(folder);
-        validate();
-        await vault.create(path, content);
-      }
-      if (this.disposed) return;
-      this.plugin.settings.frameworkInstalls[path] = { mtime: entry.mtime, digest };
-      this.cache.delete(path);
-      await this.plugin.saveSettings();
+      if (!await this.confirmReplace(entry.fname)) return;
     }
+    validate();
+    if (file) await vault.process(file, current => {
+      validate();
+      if (current !== before) throw Error("Framework library changed during installation");
+      return content;
+    });
+    else {
+      if (!vault.getFolderByPath(folder)) await vault.createFolder(folder);
+      validate();
+      await vault.create(path, content);
+    }
+    if (this.disposed) return;
+    this.plugin.settings.frameworkInstalls[path] = { mtime: entry.mtime, digest };
+    this.cache.delete(path);
+    await this.plugin.saveSettings();
   }
 
   private async digest(content: string): Promise<string> {
@@ -196,14 +243,13 @@ export class FrameworkCatalog {
       modal.contentEl.createEl("p", { text: name });
       this.confirmation = modal;
       modal.onClose = () => { this.confirmation = null; resolve(false); };
-      new Setting(modal.contentEl).addButton(button => button.setWarning().setButtonText(t("VR_REPLACE_FRAMEWORK")).onClick(() => {
-        resolve(true);
-        modal.close();
-      }));
+      new Setting(modal.contentEl)
+        .addButton(button => button.setButtonText(t("PROMPT_BUTTON_CANCEL")).onClick(() => modal.close()))
+        .addButton(button => button.setWarning().setButtonText(t("VR_REPLACE_FRAMEWORK_ACTION")).onClick(() => {
+          resolve(true);
+          modal.close();
+        }));
       modal.open();
     });
   }
-
-  /** Report an actionable catalog failure without blocking blank drawing creation. */
-  public notifyFailure(): void { new Notice(t("VR_DOWNLOAD_FAILED")); }
 }

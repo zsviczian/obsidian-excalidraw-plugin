@@ -15,7 +15,7 @@ const defaults = {
     border: { enabled: false, color: "#000000" }, css: "", transclusion: { border: {} } } },
   markdownImageDeletionPreference: "keep", pasteCodeBlockAs: "ask", previewImageType: "SVGIMG",
   oEmbedAllowed: false, zoomMax: 3, allowWheelZoom: false, pinnedScripts: [], scriptEngineSettings: {},
-  visualResources: {}, frameworkFolder: "", frameworksOnBlank: true, frameworksSnoozedUntil: 0,
+  visualResources: {}, frameworkFolder: "", frameworksOnBlank: true,
   frameworkCatalogCheckedAt: 0, frameworkCatalog: [], frameworkInstalls: {},
   additionalFonts: [], legacyVaultFontPath: null,
 };
@@ -68,18 +68,21 @@ async function fixture(t, options = {}) {
 }
 
 test("the obsolete thumbnail default is migrated without overwriting explicit colors or other preferences", async (t) => {
-  const { manager, host, state } = await fixture(t);
-  state.disk.visualResources.darkBackground = "#ffffff60";
-  assert.equal(await manager.loadSettings(), true);
-  assert.equal(host.settings.visualResources.darkBackground, undefined);
-  assert.equal(state.disk.visualResources.darkBackground, undefined);
-  assert.equal(state.disk.visualResources.futureBrowserKey, true);
+  for (const stockColor of ["#ffffff60", "#ffffff80", "#ffffffa0"]) {
+    const { manager, host, state } = await fixture(t);
+    state.disk.visualResources.darkBackground = stockColor;
+    assert.equal(await manager.loadSettings(), true);
+    assert.equal(host.settings.visualResources.darkBackground, undefined);
+    assert.equal(state.disk.visualResources.darkBackground, undefined);
+    assert.equal(state.disk.visualResources.futureBrowserKey, true);
+  }
 
-  host.settings.visualResources.darkBackground = "#FFFFFF60";
+  const { manager, host } = await fixture(t);
+  host.settings.visualResources.darkBackground = "#ffffffa0";
   host.settings.visualResources.darkBackgroundCustomized = true;
   await manager.saveSettings();
   assert.equal(await manager.loadSettings(), true);
-  assert.equal(host.settings.visualResources.darkBackground, "#FFFFFF60");
+  assert.equal(host.settings.visualResources.darkBackground, "#ffffffa0");
 });
 
 test("late save after settings teardown cannot replace a custom configuration with an empty record", async (t) => {

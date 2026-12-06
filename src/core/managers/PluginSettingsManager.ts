@@ -26,7 +26,7 @@ import {
 } from "src/core/settings/settingsDataValidation";
 import { t } from "src/lang/helpers";
 import { normalizeUserFontSettings } from "src/core/settings/userFontSettings";
-import { LEGACY_THUMBNAIL_BACKGROUND } from "src/shared/visualResources/visualResourceModel";
+import { isLegacyDarkThumbnailBackground } from "src/shared/visualResources/visualResourceModel";
 
 type PersistedExcalidrawSettings = Partial<ExcalidrawSettings> &
   Record<string, unknown>;
@@ -214,9 +214,7 @@ export class PluginSettingsManager {
     // normal settings writer. Give each loaded instance its own records.
     this.host.settings.visualResources = { ...this.host.settings.visualResources };
     const visualResources = this.host.settings.visualResources;
-    if (!visualResources.darkBackgroundCustomized &&
-        typeof visualResources.darkBackground === "string" &&
-        visualResources.darkBackground.toUpperCase() === LEGACY_THUMBNAIL_BACKGROUND) {
+    if (!visualResources.darkBackgroundCustomized && isLegacyDarkThumbnailBackground(visualResources.darkBackground)) {
       delete visualResources.darkBackground;
       didSettingsMigration = true;
     }

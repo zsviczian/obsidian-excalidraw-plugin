@@ -12,12 +12,13 @@ import { getExcalidrawEmbeddedFilesFiletree, getIMGFilename } from "src/utils/fi
 import { blobToDataURL } from "src/utils/coreUtils";
 import type { VisualDiscoveryRule, VisualResource, VisualResourceLocator } from "src/types/visualResourceTypes";
 import type ExcalidrawView from "src/view/ExcalidrawView";
+import { FrameworkLibraryModal } from "../Dialogs/FrameworkLibraryModal";
 import { EmbeddedFilesLoader } from "../EmbeddedFileLoader";
 import { getLucideIcons, prepareLucideIcon } from "../lucideIcons";
-import { FrameworkCatalog } from "./FrameworkCatalog";
+import { FRAMEWORK_CATALOG_CHECK_INTERVAL, FrameworkCatalog } from "./FrameworkCatalog";
 import { ResourceCollections } from "./ResourceCollections";
 import { addCanvasResource, drawingTarget, writableDocument } from "./VisualResourceTargets";
-import { compileVisualExclusions, compileVisualRules, DRAWING_PREVIEW_SCENE_LENGTH, DRAWING_PREVIEW_SOURCE_BYTES,
+import { compileVisualExclusions, compileVisualRules, DEFAULT_DARK_THUMBNAIL_BACKGROUND, DRAWING_PREVIEW_SCENE_LENGTH, DRAWING_PREVIEW_SOURCE_BYTES,
   frameworkResource,
   MAX_THUMBNAIL_ELEMENTS, readIconLibrarySettings, visualResourceKey } from "./visualResourceModel";
 import { indexedVisualFrameNames, readVisualResourceCandidate } from "./visualResourceDiscovery";
@@ -44,6 +45,7 @@ type MindMapBuilder = {
 export class VisualResources {
   public readonly collections: ResourceCollections;
   public readonly frameworks: FrameworkCatalog;
+  private frameworkLibrary: { dialog: FrameworkLibraryModal; closed: Promise<void> } | null = null;
   private drag: { token: string; resource: VisualResource; file: TFile | null } | null = null;
   private disposed = false;
   private readonly previews = new Map<string, string>();
@@ -58,6 +60,9 @@ export class VisualResources {
   constructor(private readonly plugin: ExcalidrawPlugin) {
     this.collections = plugin.addChild(new ResourceCollections(plugin));
     this.frameworks = new FrameworkCatalog(plugin);
+    const checkForFrameworkUpdates = () => { void this.frameworks.updates().catch(() => {}); };
+    checkForFrameworkUpdates();
+    plugin.registerInterval(window.setInterval(checkForFrameworkUpdates, FRAMEWORK_CATALOG_CHECK_INTERVAL));
     const owner = plugin.app.workspace.containerEl.ownerDocument.defaultView;
     this.thumbnailCache = new DrawingThumbnailCache(owner, "Excalidraw Visual Resources " + plugin.app.appId,
       () => plugin.settings.imageCacheRetentionDays ?? 30);
@@ -65,12 +70,28 @@ export class VisualResources {
     plugin.register(() => {
       this.disposed = true;
       this.frameworks.destroy();
+      this.frameworkLibrary?.dialog.close();
       this.thumbnailCache.destroy();
       this.endDrag();
       this.previews.clear();
       this.framePreviews.clear();
       this.previewScene = null;
     });
+  }
+
+  /** Open the shared catalog dialog and settle when the user returns to the picker or workspace. */
+  public openFrameworkLibrary(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    if (this.frameworkLibrary) return this.frameworkLibrary.closed;
+    let finish: () => void;
+    const closed = new Promise<void>(resolve => { finish = resolve; });
+    const dialog = new FrameworkLibraryModal(this.plugin.app, this.frameworks, () => {
+      this.frameworkLibrary = null;
+      finish();
+    });
+    this.frameworkLibrary = { dialog, closed };
+    dialog.open();
+    return closed;
   }
 
   /** Read compatible script settings as defaults without altering the installed script. */
@@ -88,7 +109,7 @@ export class VisualResources {
     return {
       list: preferences.list,
       size: preferences.thumbnailSize ?? defaults.thumbnailSize,
-      background: dark ? preferences.darkBackground ?? defaults.darkBackground : preferences.lightBackground ?? defaults.lightBackground,
+      background: dark ? preferences.darkBackground ?? DEFAULT_DARK_THUMBNAIL_BACKGROUND : preferences.lightBackground ?? defaults.lightBackground,
     };
   }
 

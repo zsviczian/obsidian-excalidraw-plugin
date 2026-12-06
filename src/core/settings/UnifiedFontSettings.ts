@@ -1,4 +1,4 @@
-import { ButtonComponent, Modal, Notice, normalizePath, Platform, Setting, type TFolder } from "obsidian";
+import { ButtonComponent, Modal, Notice, normalizePath, Setting, type TFolder } from "obsidian";
 import type ExcalidrawPlugin from "src/core/main";
 import type { FontNetworkPolicy, VaultFontChange } from "src/types/fontRegistry";
 import { t } from "src/lang/helpers";
@@ -302,20 +302,24 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
   };
 
   const openFontFolder = async () => {
-    const leaf = app.workspace.getLeavesOfType("file-explorer")[0];
-    const explorer = leaf?.view as {revealInFolder?: (folder: TFolder) => void} | undefined;
-    const canReveal = leaf && typeof explorer?.revealInFolder === "function";
-    const canShow = Platform.isDesktopApp && typeof app.showInFolder === "function";
-    if (!canReveal && !canShow) throw Error("No file explorer is available");
+    const {workspace} = app;
+    const viewType = "file-explorer";
+    let leaf = workspace.getLeavesOfType(viewType)[0];
+    if (!leaf && app.internalPlugins?.getPluginById?.(viewType)?._loaded) {
+      leaf = workspace.getLeftLeaf(true);
+      if (leaf) await leaf.setViewState({type: viewType});
+    }
+    if (!leaf || !live) throw Error("No file explorer is available");
+    // revealLeaf loads a deferred sidebar before its view can be used.
+    await workspace.revealLeaf(leaf);
+    const explorer = leaf.view as {revealInFolder?: (folder: TFolder) => void};
+    if (typeof explorer.revealInFolder !== "function") throw Error("No file explorer is available");
+    if (!live) return;
     const path = registry.folder;
     const folder = app.vault.getFolderByPath(path) ?? await app.vault.createFolder(path);
     if (!live || path !== registry.folder) return;
-    if (canReveal) {
-      await app.workspace.revealLeaf(leaf);
-      if (!live) return;
-      explorer.revealInFolder(folder);
-      app.setting.close?.();
-    } else app.showInFolder(folder.path);
+    explorer.revealInFolder(folder);
+    app.setting.close?.();
   };
 
   function management() {

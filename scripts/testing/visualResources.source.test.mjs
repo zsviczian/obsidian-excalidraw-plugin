@@ -36,6 +36,11 @@ test("visual discovery combines AND rules, OR groups and the independent Images 
   assert.equal(old.iconWidth, 123);
   assert.deepEqual(old.groups, []);
   assert.equal(old.rules[0].maxKb, "", "preserve the distributed script's effective size handling");
+  for (const darkBgColor of [undefined, "#ffffff60", "#FFFFFF80", "#ffffffa0", "#263547"]) {
+    const appearance = model.readIconLibrarySettings({ lightBgColor: "#f4eedc", darkBgColor });
+    assert.equal(appearance.lightBackground, "#f4eedc");
+    assert.equal(appearance.darkBackground, undefined, "the script's dark color is scoped to the script");
+  }
 });
 
 test("frame keywords surface only the parent and provider identities remain independent", () => {
@@ -273,16 +278,18 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     const encoded = encodeURIComponent(fname);
     return ["files/" + encoded, readFileSync(new URL(encoded, folder), "utf8")];
   }));
-  const [remote] = entries;
+  const [remote, second, third] = entries;
   const asset = downloads.get("files/" + encodeURIComponent(remote.fname));
-  let requested = [], shutdown = false, current = directory, pendingAsset;
+  const requested = [];
+  const diagnostics = [];
+  let shutdown = false, current = directory, pendingAsset, rejectedUrl;
   let now = 1800000000000;
   const dateNow = Date.now;
   Date.now = () => now;
   const harness = sourceHarness({
     obsidian: { ...obsidian, Modal: class {}, Setting: class {}, requestUrl: async ({ url }) => {
       requested.push(url);
-      if (shutdown) throw Error("Offline");
+      if (shutdown || url === rejectedUrl) throw Error("Offline");
       if (url !== "catalog" && pendingAsset) return { text: await pendingAsset };
       if (url === "catalog") return { text: current };
       assert.ok(downloads.has(url), `Unexpected library request ${url}`);
@@ -291,10 +298,11 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     "src/constants/constants": { restoreLibraryItems: items => items },
     "src/constants/safeUrls": { URLs: { VISUAL_FRAMEWORKS_CATALOG: "catalog", VISUAL_FRAMEWORKS_DIRECTORY: "files" } },
     "src/lang/helpers": t,
+    "src/utils/coreUtils": { errorlog: detail => diagnostics.push(detail) },
   });
   try {
     const { FrameworkCatalog, parseFrameworkLibrary } = await harness.importModule(base + "FrameworkCatalog.ts");
-    const frameworkCount = [...downloads.values()].reduce((count, library) => count + parseFrameworkLibrary(library).length, 0);
+    for (const library of downloads.values()) assert.ok(parseFrameworkLibrary(library).length);
     const custom = JSON.parse(asset);
     const { name, ...first } = custom.libraryItems[0];
     custom.libraryItems = [first, { ...first, id: "two", name }, { ...first, id: "three", name }];
@@ -306,60 +314,81 @@ test("framework catalog is local-first and coalesces checks for 24 hours", async
     assert.deepEqual(await catalog.list(), []);
     assert.deepEqual(await catalog.updates(), []);
     assert.deepEqual(requested, []);
-    plugin.settings.showNewVersionNotification = true;
-    await Promise.all([catalog.updates(), catalog.updates()]);
+    const [available, sameCatalog] = await Promise.all([catalog.available(), catalog.available()]);
+    assert.deepEqual(available, sameCatalog);
+    assert.deepEqual(available, entries.map(entry => ({ ...entry, status: "download" })));
     assert.deepEqual(requested, ["catalog"]);
-    await catalog.install();
-    const downloadUrls = entries.map(({ fname }) => "files/" + encodeURIComponent(fname));
-    assert.deepEqual(requested, ["catalog", ...downloadUrls]);
+    const url = fname => "files/" + encodeURIComponent(fname);
+    const install = (...selection) => catalog.install(selection, () => true);
+    rejectedUrl = url(second.fname);
+    assert.deepEqual(await install(remote, second, third), [second.fname]);
+    assert.deepEqual(requested, ["catalog", url(remote.fname), url(second.fname), url(third.fname)]);
+    assert.deepEqual(diagnostics.map(({ where, library, error }) => [where, library, error.message]),
+      [["FrameworkCatalog.install", second.fname, "Offline"]]);
+    rejectedUrl = undefined;
     const installed = await catalog.list();
-    assert.equal(installed.length, frameworkCount);
-    assert.deepEqual([...new Set(installed.map(({ path }) => path))].sort(), files.map(fname => "Frameworks/" + fname));
-    for (const { fname, mtime } of entries) {
+    assert.deepEqual([...new Set(installed.map(({ path }) => path))].sort(), [remote, third].map(({ fname }) => "Frameworks/" + fname).sort());
+    for (const { fname, mtime } of [remote, third]) {
       const path = "Frameworks/" + fname;
-      assert.equal(await vault.read(vault.getFileByPath(path)), downloads.get("files/" + encodeURIComponent(fname)));
+      assert.equal(await vault.read(vault.getFileByPath(path)), downloads.get(url(fname)));
       assert.equal(plugin.settings.frameworkInstalls[path].mtime, mtime);
       assert.ok(plugin.settings.frameworkInstalls[path].digest);
     }
-    current = JSON.stringify([{ ...remote, mtime: remote.mtime + 1 }]);
+    assert.deepEqual((await catalog.available()).slice(0, 3).map(entry => entry.status), ["installed", "download", "installed"]);
+    const localPath = "Frameworks/" + second.fname;
+    const local = await vault.create(localPath, asset);
+    assert.equal((await catalog.available())[1].status, "local");
+    const update = { ...remote, mtime: remote.mtime + 1 };
+    current = JSON.stringify([update, ...entries.slice(1)]);
+    plugin.settings.showNewVersionNotification = true;
     now += 24 * 60 * 60 * 1000 - 1;
     assert.deepEqual(await catalog.updates(), []);
     now++;
-    assert.equal((await catalog.updates()).length, 1);
-    assert.deepEqual(requested, ["catalog", ...downloadUrls, "catalog"], "the update check never downloads a library");
+    const beforeCheck = requested.length;
+    const updates = await Promise.all([catalog.updates(), catalog.updates()]);
+    assert.deepEqual(updates, [[update], [update]]);
+    assert.deepEqual(requested.slice(beforeCheck), ["catalog"], "daily checks coalesce and never download a library");
+    assert.equal((await catalog.available())[0].status, "update");
+    assert.deepEqual(await install(remote), [remote.fname], "an outdated selection cannot apply a revision the user has not selected");
     const path = "Frameworks/" + remote.fname;
     const file = vault.getFileByPath(path);
     const modified = asset + "\n";
     await vault.modify(file, modified);
     catalog.confirmReplace = async () => false;
-    await catalog.install();
+    assert.deepEqual(await install(update, second), []);
     assert.equal(await vault.read(file), modified, "declining replacement keeps local edits");
+    assert.equal(await vault.read(local), asset, "an unmanaged copy is also protected");
     assert.equal(plugin.settings.frameworkInstalls[path].mtime, remote.mtime);
+    assert.equal(plugin.settings.frameworkInstalls[localPath], undefined);
     catalog.confirmReplace = async () => true;
-    await catalog.install();
+    assert.deepEqual(await install(update), []);
     assert.equal(await vault.read(file), asset, "accepting replacement installs the validated revision");
     assert.equal(plugin.settings.frameworkInstalls[path].mtime, remote.mtime + 1);
     shutdown = true;
     now += 24 * 60 * 60 * 1000;
     assert.deepEqual(await catalog.updates(), []);
-    assert.equal((await catalog.list()).length, frameworkCount);
+    assert.ok((await catalog.list()).length >= installed.length, "local frameworks remain available offline");
+    assert.equal((await catalog.available())[0].status, "installed", "a failed check leaves the cached catalog usable");
     shutdown = false;
     let finishAsset;
     pendingAsset = new Promise(resolve => { finishAsset = resolve; });
     const retired = new FrameworkCatalog(plugin);
     await vault.trash(file);
-    const install = retired.install();
     const previousRequests = requested.length;
+    const download = retired.install([update], () => true);
     for (let turn = 0; turn < 12 && requested.length === previousRequests; turn++) await Promise.resolve();
     assert.ok(requested.length > previousRequests, "library download is in flight");
     retired.destroy();
     finishAsset(asset);
-    await assert.rejects(install, /changed during installation/);
+    await download;
     assert.equal(vault.getFileByPath(path), null, "a completed download cannot recreate a library after unload");
     const rejected = new FrameworkCatalog(makePlugin(vaultSetup()));
     current = JSON.stringify([{ ...remote, fname: "../outside.excalidrawlib" }]);
     const before = requested.length;
-    await assert.rejects(rejected.install(), /Invalid framework catalog/);
+    await assert.rejects(rejected.available(), /Invalid framework catalog/);
     assert.deepEqual(requested.slice(before), ["catalog"]);
+    assert.deepEqual(diagnostics.slice(1).map(({ where, error }) => [where, error.message]),
+      [["FrameworkCatalog.available", "Invalid framework catalog"]],
+      "report an unusable catalog and keep cached offline reads and canceled downloads quiet");
   } finally { Date.now = dateNow; harness.close(); }
 });
