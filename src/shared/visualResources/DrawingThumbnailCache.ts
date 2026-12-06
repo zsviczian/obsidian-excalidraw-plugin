@@ -46,7 +46,8 @@ export class DrawingThumbnailCache {
         db.createObjectStore(ENTRIES).createIndex(ACCESS, ACCESS);
         db.createObjectStore(TOTALS);
       };
-      request.onerror = () => reject(request.error);
+      request.onerror = () =>
+        reject(new Error("Failed to open the drawing thumbnail cache.", { cause: request.error }));
       request.onblocked = () => { blocked = true; resolve(null); };
       request.onsuccess = () => {
         const db = request.result;
@@ -81,7 +82,8 @@ export class DrawingThumbnailCache {
         const tx = db.transaction([PNGS, ENTRIES, TOTALS], "readwrite");
         let result: T | null = null;
         tx.oncomplete = () => resolve(result);
-        tx.onabort = () => reject(tx.error);
+        tx.onabort = () =>
+          reject(new Error("Drawing thumbnail cache transaction aborted.", { cause: tx.error }));
         queue(tx, value => { result = value; });
       });
     } catch {
