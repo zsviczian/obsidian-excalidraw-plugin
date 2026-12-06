@@ -1,4 +1,4 @@
-import { Component, Modal, Setting, type Menu } from "obsidian";
+import { Component, Modal, Notice, Setting, setTooltip, type Menu } from "obsidian";
 import type ExcalidrawPlugin from "src/core/main";
 import { t } from "src/lang/helpers";
 import type { VisualResource } from "src/types/visualResourceTypes";
@@ -11,7 +11,6 @@ import { VisualResourceSettings } from "../visualResources/VisualResourceSetting
 import { showResourceMenu } from "../visualResources/resourceDialogs";
 
 export type FrameworkChoice = { kind: "framework"; item: LibraryItem } | { kind: "blank" } | { kind: "cancel" };
-const SNOOZE = 7 * 24 * 60 * 60 * 1000;
 
 /** Centered new-drawing chooser. The result is settled before any file or leaf is created. */
 export class ThinkingFrameworksPicker extends Modal {
@@ -20,7 +19,7 @@ export class ThinkingFrameworksPicker extends Modal {
   private readonly lifetime = new Component();
   private openPicker = false;
 
-  constructor(private readonly plugin: ExcalidrawPlugin, private readonly automatic = true) {
+  constructor(private readonly plugin: ExcalidrawPlugin) {
     super(plugin.app);
     this.result = new Promise(resolve => { this.finish = resolve; });
   }
@@ -41,8 +40,9 @@ export class ThinkingFrameworksPicker extends Modal {
     collections.setAttribute("aria-haspopup", "menu");
     const layout = visualResourceButton(tools, "list", t("VR_LAYOUT"), !!this.plugin.settings.visualResources.list);
     const settings = visualResourceButton(tools, "settings", t("VR_SETTINGS"));
-    const update = visualResourceButton(tools, "download", t("VR_UPDATE_FRAMEWORK"));
-    setElementHidden(update, true);
+    const library = visualResourceButton(tools, "download", t("VR_FRAMEWORK_LIBRARY"));
+    library.setAttribute("aria-haspopup", "dialog");
+    for (const button of tools.querySelectorAll("button")) setTooltip(button, button.getAttribute("aria-label"));
     let activeMenu: Menu | null = null;
     let collection = "";
     const show = (menu: Menu, anchor: HTMLElement) => {
@@ -51,25 +51,17 @@ export class ThinkingFrameworksPicker extends Modal {
       showResourceMenu(menu, anchor);
     };
     this.lifetime.register(() => activeMenu?.hide());
-    const actions = root.createDiv({ cls: "excalidraw-framework-actions" });
-    const download = actions.createEl("button", { text: t("VR_DOWNLOAD_FRAMEWORK"), attr: { type: "button" } });
-    setElementHidden(download, true);
-    setElementHidden(actions, !this.automatic);
-    if (this.automatic) {
-      const later = actions.createEl("button", { text: t("VR_SHOW_LATER"), attr: { type: "button" } });
-      later.onclick = () => {
-        this.plugin.settings.frameworksSnoozedUntil = Date.now() + SNOOZE;
-        void this.plugin.saveSettings();
-        this.choose({ kind: "blank" });
-      };
-    }
+    const firstRun = new Setting(root).setName(t("VR_FRAMEWORK_LIBRARY"))
+      .setDesc(t("VR_FRAMEWORK_FIRST_RUN"))
+      .addButton(button => button.setButtonText(t("VR_BROWSE_FRAMEWORK_LIBRARIES")).onClick(() => openLibrary()));
+    setElementHidden(firstRun.settingEl, true);
     let resources: VisualResource[] = [];
     const gallery = this.lifetime.addChild(new VisualResourceGallery(root, service, {
       activate: resource => {
         void service.libraryItem(resource.locator).then(item => {
           if (!this.openPicker || !item) return;
           this.choose({ kind: "framework", item });
-        }).catch(() => catalog.notifyFailure());
+        }).catch(() => { if (this.openPicker) new Notice(t("VR_INSERT_FAILED")); });
       },
       collections: (resource, button) => show(collectionMenus.memberships([resource]), button),
     }, { label: t("VR_EMPTY_CANVAS"), activate: () => this.choose({ kind: "blank" }) }));
@@ -87,36 +79,40 @@ export class ThinkingFrameworksPicker extends Modal {
       redraw();
     };
     settings.onclick = () => new VisualResourceSettings(this.plugin, redraw).open();
+    let loadId = 0;
     const load = async () => {
+      const id = ++loadId;
       const local = await catalog.list();
-      if (!this.openPicker) return;
+      if (!this.openPicker || id !== loadId) return;
       resources = local.map(({ path, item }) => frameworkResource(path, item));
-      setElementHidden(download, !!resources.length);
-      setElementHidden(actions, !this.automatic && !!resources.length);
+      setElementHidden(firstRun.settingEl, !!resources.length);
+      setElementHidden(library, !resources.length);
       redraw();
+      const updates = await catalog.updates();
+      if (!this.openPicker || id !== loadId) return;
+      const label = t(updates.length ? "VR_FRAMEWORK_UPDATES_AVAILABLE" : "VR_FRAMEWORK_LIBRARY");
+      library.toggleClass("is-active", !!updates.length);
+      library.setAttribute("aria-label", label);
+      setTooltip(library, label);
     };
-    const install = async () => {
-      update.disabled = download.disabled = true;
-      try { await catalog.install(); await load(); setElementHidden(update, !(await catalog.updates()).length); }
-      catch { if (this.openPicker) catalog.notifyFailure(); }
-      finally { update.disabled = download.disabled = false; }
+    const loadGallery = () => load().catch(() => { if (this.openPicker) new Notice(t("VR_ACTION_FAILED")); });
+    const openLibrary = async () => {
+      await service.openFrameworkLibrary();
+      if (this.openPicker) await loadGallery();
     };
-    update.onclick = download.onclick = () => { void install(); };
+    library.onclick = () => { void openLibrary(); };
     search.oninput = redraw;
     search.onkeydown = event => { if (event.key === "ArrowDown") { event.preventDefault(); gallery.focusFirst(); } };
     new Setting(root).setName(t("VR_DONT_SHOW")).addToggle(toggle => toggle
       .setValue(!this.plugin.settings.frameworksOnBlank).onChange(value => {
         this.plugin.settings.frameworksOnBlank = !value;
-        this.plugin.settings.frameworksSnoozedUntil = 0;
         void this.plugin.saveSettings();
       }));
     this.lifetime.register(service.collections.subscribe(redraw));
     this.lifetime.registerEvent(this.plugin.app.workspace.on("css-change", redraw));
     void service.collections.refresh().catch(() => {});
-    void load().catch(() => catalog.notifyFailure());
-    void catalog.updates().then(updates => {
-      if (this.openPicker) setElementHidden(update, !updates.length);
-    }).catch(() => {});
+    redraw();
+    void loadGallery();
   }
 
   private choose(choice: FrameworkChoice): void {

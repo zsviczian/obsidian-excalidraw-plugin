@@ -579,6 +579,7 @@ async function exercise(c, env, template, modifier, context, font) {
       check(panel().querySelector(".excalidraw-font-policies legend")?.textContent === "Download mode after setup",
         "the ongoing policy does not have a separate label");
       check(panel().querySelector("[data-font-policy]:checked").value === "manual", "explicit download is not the recommended policy");
+      check(panel().textContent.includes("Download fonts in Advance"), "setup does not explain that fonts can be downloaded in advance");
       check(panel().querySelectorAll("[data-font-policy]").length === 4, "setup must explain four download modes");
       await c.waitFor(() => settingsButtonByName("Finish setup and save 9 fonts"), "setup names its planned downloads on the finish action");
       check(panel().textContent.includes("Your local font will stay in its current folder."),
@@ -1166,23 +1167,30 @@ async function exercise(c, env, template, modifier, context, font) {
           "the font move did not relocate built-in CJK subsets");
         check(manager.registry.find(recovered.id)?.aliases.includes(oldWoff2Path) && manager.google.isLocal(compatible[0]),
           "moving the folder changed a managed font identity or broke offline Google fonts");
-        const explorerLeaf = app.workspace.getLeavesOfType("file-explorer")[0];
-        check(explorerLeaf, "the isolated vault file explorer leaf is missing");
-        // The seed keeps the left sidebar collapsed, so Obsidian can defer
-        // creating this view. The reveal check needs the actual File Explorer.
-        await explorerLeaf.loadIfDeferred();
-        const explorer = explorerLeaf.view;
-        check(typeof explorer?.revealInFolder === "function", "the isolated vault file explorer is unavailable");
-        const revealFolder = explorer.revealInFolder;
-        let revealed;
-        explorer.revealInFolder = function (folder) {
-          revealed = folder.path;
-          return revealFolder.call(this, folder);
+        const revealLeaf = app.workspace.revealLeaf;
+        const showInFolder = app.showInFolder;
+        let revealed, explorer, revealFolder, externalPath;
+        app.showInFolder = path => { externalPath = path; };
+        app.workspace.revealLeaf = async function (leaf) {
+          await revealLeaf.call(this, leaf);
+          if (leaf.getViewState().type !== "file-explorer" || explorer) return;
+          explorer = leaf.view;
+          revealFolder = explorer.revealInFolder;
+          check(typeof revealFolder === "function", "Obsidian did not load the File Navigator");
+          explorer.revealInFolder = function (folder) {
+            revealed = folder.path;
+            return revealFolder.call(this, folder);
+          };
         };
         try {
           await pressSettings("Open fonts folder");
-          await c.waitFor(() => revealed === manager.registry.folder, "font folder shortcut reveals the managed folder");
-        } finally { explorer.revealInFolder = revealFolder; }
+          await c.waitFor(() => revealed === manager.registry.folder || externalPath, "font folder shortcut reveals the managed folder");
+          check(!externalPath && revealed === manager.registry.folder, "the font folder shortcut must use Obsidian's File Navigator");
+        } finally {
+          app.workspace.revealLeaf = revealLeaf;
+          app.showInFolder = showInFolder;
+          if (explorer) explorer.revealInFolder = revealFolder;
+        }
       } finally {
         window.fetch = originalFetch;
         closeChooser()?.click();

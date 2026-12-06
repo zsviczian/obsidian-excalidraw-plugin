@@ -227,7 +227,6 @@ export interface ExcalidrawSettings {
   visualResources: VisualResourcePreferences;
   frameworkFolder: string;
   frameworksOnBlank: boolean;
-  frameworksSnoozedUntil: number;
   frameworkCatalogCheckedAt: number;
   frameworkCatalog: FrameworkRemote[];
   frameworkInstalls: Record<string, FrameworkInstallState>;
@@ -592,7 +591,6 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   visualResources: {},
   frameworkFolder: "",
   frameworksOnBlank: true,
-  frameworksSnoozedUntil: 0,
   frameworkCatalogCheckedAt: 0,
   frameworkCatalog: [],
   frameworkInstalls: {},

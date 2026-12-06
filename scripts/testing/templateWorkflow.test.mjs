@@ -64,12 +64,8 @@ test('both interactive entry points run the framework picker after regular templ
   let selection = { kind: 'template', file: template };
   let choice = { kind: 'framework', item };
   const calls = [];
-  let automatic;
   class ThinkingFrameworksPicker {
-    constructor(plugin, automaticPrompt) {
-      automatic = automaticPrompt;
-      this.result = Promise.resolve(choice);
-    }
+    constructor() { this.result = Promise.resolve(choice); }
     open() { calls.push('framework'); }
   }
   vm.runInNewContext(compile(`export class Manager {${methods('src/core/managers/FileManager.ts', [
@@ -78,17 +74,16 @@ test('both interactive entry points run the framework picker after regular templ
   const manager = new module.exports.Manager();
   manager.plugin = { visualResources: {} };
   manager.frameworkPickers = new Set();
-  manager.settings = { frameworksOnBlank: true, frameworksSnoozedUntil: 0 };
+  manager.settings = { frameworksOnBlank: true, frameworksSnoozedUntil: Date.now() + 100_000 };
   manager.selectTemplate = async () => { calls.push('template'); return selection; };
   manager.getDrawingContent = async (...args) => { calls.push(args); return 'prepared'; };
   for (const force of [false, true]) {
     calls.length = 0;
     assert.equal((await manager.prepareInteractiveDrawing(force)).data, 'prepared');
     assert.deepEqual(calls, ['template', 'framework', [template, item]]);
-    assert.equal(automatic, !force);
   }
 
-  manager.settings.frameworksSnoozedUntil = Date.now() + 100_000;
+  manager.settings.frameworksOnBlank = false;
   calls.length = 0;
   await manager.prepareInteractiveDrawing();
   assert.deepEqual(calls, ['template', [template, undefined]]);

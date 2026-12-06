@@ -82,329 +82,334 @@
       "line": 568
     },
     {
+      "name": "thinking-frameworks-library",
+      "path": "src/core/managers/CommandManager.ts",
+      "line": 576
+    },
+    {
       "name": "excalidraw-open",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 577
+      "line": 582
     },
     {
       "name": "excalidraw-open-on-current",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 585
+      "line": 590
     },
     {
       "name": "excalidraw-insert-transclusion",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 593
+      "line": 598
     },
     {
       "name": "excalidraw-insert-last-active-transclusion",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 605
+      "line": 610
     },
     {
       "name": "excalidraw-autocreate",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 626
+      "line": 631
     },
     {
       "name": "excalidraw-autocreate-newtab",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 637
+      "line": 642
     },
     {
       "name": "excalidraw-autocreate-on-current",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 648
+      "line": 653
     },
     {
       "name": "excalidraw-autocreate-popout",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 659
+      "line": 664
     },
     {
       "name": "excalidraw-autocreate-and-embed",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 698
+      "line": 703
     },
     {
       "name": "excalidraw-autocreate-and-embed-new-tab",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 710
+      "line": 715
     },
     {
       "name": "excalidraw-autocreate-and-embed-on-current",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 722
+      "line": 727
     },
     {
       "name": "excalidraw-autocreate-and-embed-popout",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 734
+      "line": 739
     },
     {
       "name": "run-ocr",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 749
+      "line": 754
     },
     {
       "name": "rerun-ocr",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 769
+      "line": 774
     },
     {
       "name": "run-ocr-selectedelements",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 789
+      "line": 794
     },
     {
       "name": "search-text",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 813
+      "line": 818
     },
     {
       "name": "navigate-to-frame",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 831
+      "line": 836
     },
     {
       "name": "fullscreen",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 842
+      "line": 847
     },
     {
       "name": "disable-binding",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 864
+      "line": 869
     },
     {
       "name": "disable-framerendering",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 882
+      "line": 887
     },
     {
       "name": "frame-settings",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 900
+      "line": 905
     },
     {
       "name": "copy-link-to-drawing",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 918
+      "line": 923
     },
     {
       "name": "copy-selection-for-agent",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 936
+      "line": 941
     },
     {
       "name": "disable-frameclipping",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 947
+      "line": 952
     },
     {
       "name": "export-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 965
+      "line": 970
     },
     {
       "name": "save",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 986
+      "line": 991
     },
     {
       "name": "toggle-lock",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 999
+      "line": 1004
     },
     {
       "name": "scriptengine-store",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1020
+      "line": 1025
     },
     {
       "name": "delete-file",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1034
+      "line": 1039
     },
     {
       "name": "convert-text2MD",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1065
+      "line": 1070
     },
     {
       "name": "insert-link",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1096
+      "line": 1101
     },
     {
       "name": "insert-cmd",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1119
+      "line": 1124
     },
     {
       "name": "insert-link-to-element",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1141
+      "line": 1146
     },
     {
       "name": "insert-link-to-element-group",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1159
+      "line": 1164
     },
     {
       "name": "insert-link-to-element-frame",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1177
+      "line": 1182
     },
     {
       "name": "insert-link-to-element-frame-clipped",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1195
+      "line": 1200
     },
     {
       "name": "insert-link-to-element-area",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1213
+      "line": 1218
     },
     {
       "name": "toggle-lefthanded-mode",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1231
+      "line": 1236
     },
     {
       "name": "toggle-enable-context-menu",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1260
+      "line": 1265
     },
     {
       "name": "flip-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1275
+      "line": 1280
     },
     {
       "name": "duplicate-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1335
+      "line": 1340
     },
     {
       "name": "reset-image-to-100",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1400
+      "line": 1405
     },
     {
       "name": "reset-image-ar",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1455
+      "line": 1460
     },
     {
       "name": "open-link-props",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1498
+      "line": 1503
     },
     {
       "name": "convert-card-to-file",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1541
+      "line": 1546
     },
     {
       "name": "insert-active-pdfpage",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1578
+      "line": 1583
     },
     {
       "name": "crop-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1644
+      "line": 1649
     },
     {
       "name": "annotate-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1979
+      "line": 1984
     },
     {
       "name": "insert-editable-markdown-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2275
+      "line": 2280
     },
     {
       "name": "edit-selected-markdown-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2290
+      "line": 2295
     },
     {
       "name": "refresh-scene-images",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2313
+      "line": 2318
     },
     {
       "name": "insert-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2339
+      "line": 2344
     },
     {
       "name": "import-svg",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2357
+      "line": 2362
     },
     {
       "name": "release-notes",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2375
+      "line": 2380
     },
     {
       "name": "view-autostart-scripts",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2389
+      "line": 2394
     },
     {
       "name": "tray-mode",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2397
+      "line": 2402
     },
     {
       "name": "insert-md",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2422
+      "line": 2427
     },
     {
       "name": "insert-pdf",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2440
+      "line": 2445
     },
     {
       "name": "insert-pdf",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2459
+      "line": 2464
     },
     {
       "name": "universal-add-file",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2490
+      "line": 2495
     },
     {
       "name": "universal-card",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2512
+      "line": 2517
     },
     {
       "name": "insert-LaTeX-symbol",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2530
+      "line": 2535
     },
     {
       "name": "toggle-excalidraw-view",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2548
+      "line": 2553
     },
     {
       "name": "convert-to-excalidraw",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2581
+      "line": 2586
     },
     {
       "name": "convert-excalidraw",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2613
+      "line": 2618
     }
   ],
   "publicEA": [
@@ -2036,229 +2041,224 @@
       "line": 229
     },
     {
-      "name": "frameworksSnoozedUntil",
+      "name": "frameworkCatalogCheckedAt",
       "path": "src/core/settingsDefaults.ts",
       "line": 230
     },
     {
-      "name": "frameworkCatalogCheckedAt",
+      "name": "frameworkCatalog",
       "path": "src/core/settingsDefaults.ts",
       "line": 231
     },
     {
-      "name": "frameworkCatalog",
+      "name": "frameworkInstalls",
       "path": "src/core/settingsDefaults.ts",
       "line": 232
     },
     {
-      "name": "frameworkInstalls",
+      "name": "sidepanelTabs",
       "path": "src/core/settingsDefaults.ts",
       "line": 233
     },
     {
-      "name": "sidepanelTabs",
+      "name": "sidepanelOpenInPopout",
       "path": "src/core/settingsDefaults.ts",
       "line": 234
     },
     {
-      "name": "sidepanelOpenInPopout",
+      "name": "customPens",
       "path": "src/core/settingsDefaults.ts",
       "line": 235
     },
     {
-      "name": "customPens",
+      "name": "numberOfCustomPens",
       "path": "src/core/settingsDefaults.ts",
       "line": 236
     },
     {
-      "name": "numberOfCustomPens",
+      "name": "pdfScale",
       "path": "src/core/settingsDefaults.ts",
       "line": 237
     },
     {
-      "name": "pdfScale",
+      "name": "pdfBorderBox",
       "path": "src/core/settingsDefaults.ts",
       "line": 238
     },
     {
-      "name": "pdfBorderBox",
+      "name": "pdfFrame",
       "path": "src/core/settingsDefaults.ts",
       "line": 239
     },
     {
-      "name": "pdfFrame",
+      "name": "pdfGapSize",
       "path": "src/core/settingsDefaults.ts",
       "line": 240
     },
     {
-      "name": "pdfGapSize",
+      "name": "pdfGroupPages",
       "path": "src/core/settingsDefaults.ts",
       "line": 241
     },
     {
-      "name": "pdfGroupPages",
+      "name": "pdfLockAfterImport",
       "path": "src/core/settingsDefaults.ts",
       "line": 242
     },
     {
-      "name": "pdfLockAfterImport",
+      "name": "pdfNumColumns",
       "path": "src/core/settingsDefaults.ts",
       "line": 243
     },
     {
-      "name": "pdfNumColumns",
+      "name": "pdfNumRows",
       "path": "src/core/settingsDefaults.ts",
       "line": 244
     },
     {
-      "name": "pdfNumRows",
+      "name": "pdfDirection",
       "path": "src/core/settingsDefaults.ts",
       "line": 245
     },
     {
-      "name": "pdfDirection",
+      "name": "pdfImportScale",
       "path": "src/core/settingsDefaults.ts",
       "line": 246
     },
     {
-      "name": "pdfImportScale",
+      "name": "gridSettings",
       "path": "src/core/settingsDefaults.ts",
       "line": 247
     },
     {
-      "name": "gridSettings",
+      "name": "laserSettings",
       "path": "src/core/settingsDefaults.ts",
       "line": 248
     },
     {
-      "name": "laserSettings",
-      "path": "src/core/settingsDefaults.ts",
-      "line": 249
-    },
-    {
       "name": "embeddableMarkdownDefaults",
       "path": "src/core/settingsDefaults.ts",
-      "line": 254
+      "line": 253
     },
     {
       "name": "markdownNodeOneClickEditing",
       "path": "src/core/settingsDefaults.ts",
-      "line": 255
+      "line": 254
     },
     {
       "name": "canvasImmersiveEmbed",
       "path": "src/core/settingsDefaults.ts",
-      "line": 256
+      "line": 255
     },
     {
       "name": "startupScriptPath",
       "path": "src/core/settingsDefaults.ts",
-      "line": 257
+      "line": 256
     },
     {
       "name": "aiEnabled",
       "path": "src/core/settingsDefaults.ts",
-      "line": 258
+      "line": 257
     },
     {
       "name": "aiVerboseLogging",
       "path": "src/core/settingsDefaults.ts",
-      "line": 259
+      "line": 258
     },
     {
       "name": "aiProviderProfiles",
       "path": "src/core/settingsDefaults.ts",
-      "line": 260
+      "line": 259
     },
     {
       "name": "aiTextModelConfigs",
       "path": "src/core/settingsDefaults.ts",
-      "line": 261
+      "line": 260
     },
     {
       "name": "aiImageModelConfigs",
       "path": "src/core/settingsDefaults.ts",
-      "line": 262
+      "line": 261
     },
     {
       "name": "aiDefaultTextModel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 263
+      "line": 262
     },
     {
       "name": "aiDefaultMultimodalModel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 264
+      "line": 263
     },
     {
       "name": "aiDefaultImageGenerationModel",
       "path": "src/core/settingsDefaults.ts",
-      "line": 265
+      "line": 264
     },
     {
       "name": "aiDefaultMaxOutgoingTokens",
       "path": "src/core/settingsDefaults.ts",
-      "line": 266
+      "line": 265
     },
     {
       "name": "aiDefaultMaxResponseTokens",
       "path": "src/core/settingsDefaults.ts",
-      "line": 267
+      "line": 266
     },
     {
       "name": "modifierKeyConfig",
       "path": "src/core/settingsDefaults.ts",
-      "line": 268
+      "line": 267
     },
     {
       "name": "slidingPanesSupport",
       "path": "src/core/settingsDefaults.ts",
-      "line": 272
+      "line": 271
     },
     {
       "name": "areaZoomLimit",
       "path": "src/core/settingsDefaults.ts",
-      "line": 273
+      "line": 272
     },
     {
       "name": "longPressDesktop",
       "path": "src/core/settingsDefaults.ts",
-      "line": 274
+      "line": 273
     },
     {
       "name": "longPressMobile",
       "path": "src/core/settingsDefaults.ts",
-      "line": 275
+      "line": 274
     },
     {
       "name": "doubleClickLinkOpenViewMode",
       "path": "src/core/settingsDefaults.ts",
-      "line": 276
+      "line": 275
     },
     {
       "name": "rank",
       "path": "src/core/settingsDefaults.ts",
-      "line": 277
+      "line": 276
     },
     {
       "name": "modifierKeyOverrides",
       "path": "src/core/settingsDefaults.ts",
-      "line": 278
+      "line": 277
     },
     {
       "name": "showSplashscreen",
       "path": "src/core/settingsDefaults.ts",
-      "line": 279
+      "line": 278
     },
     {
       "name": "pdfSettings",
       "path": "src/core/settingsDefaults.ts",
-      "line": 280
+      "line": 279
     },
     {
       "name": "disableContextMenu",
       "path": "src/core/settingsDefaults.ts",
-      "line": 281
+      "line": 280
     }
   ],
   "frontmatter": [

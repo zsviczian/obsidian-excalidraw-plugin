@@ -21,7 +21,7 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 ## New and improved
 - **Unlimited custom fonts.** Open **Configure fonts** at the bottom of the font picker in the scene to preview and manage vault fonts, filter and save Google Fonts for offline use, and download the CJK handwriting extension. The **Custom** tag identifies fonts that may fall back to default fonts on Excalidraw.com.
 - **Visual Resource Manager.** Browse thumbnails of icons, excalidraw drawings, named frames, stencils, Lucide icons, thinking frameworks, and raster images (png, jpg, gif, etc.). Organize items with Collections and insert visual assets into Excalidraw, Markdown, or Obsidian Canvas.
-- Don't start your thinking with a blank canvas. Add an editable **Thinking Framework** when creating a drawing.
+- Add an editable **Thinking Framework** when creating a drawing. Browse the **Thinking Framework Library** to download and update the collections you choose.
 - **Insert Any File** now inserts files with a single available format directly, no more unnecessary confirmation clicks. For nested excalidraw drawings, if available,choose a named frame from the insert dialog.
 - Edit a selected LaTeX formula with its pencil button. Set its default ink from the stroke color picker. New formulas use the current stroke color.
 - Hide the drawing embed toolbar in Markdown Reading view and Live Preview from the plugin embed settings. [#3070](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3070)

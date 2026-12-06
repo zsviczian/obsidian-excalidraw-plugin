@@ -572,6 +572,11 @@ export class CommandManager {
         if (prepared.kind === "ready") await this.plugin.createAndOpenDrawing(getDrawingFilename(this.settings), "new-tab", undefined, prepared.data);
       },
     });
+    this.addCommand({
+      id: "thinking-frameworks-library",
+      name: t("VR_BROWSE_FRAMEWORK_LIBRARIES"),
+      callback: () => { void this.plugin.visualResources.openFrameworkLibrary(); },
+    });
 
     this.addCommand({
       id: "excalidraw-open",

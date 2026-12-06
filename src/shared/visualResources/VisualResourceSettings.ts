@@ -2,7 +2,7 @@ import { Modal, Notice, Setting, setTooltip } from "obsidian";
 import type ExcalidrawPlugin from "src/core/main";
 import { t } from "src/lang/helpers";
 import type { VisualDiscoveryRule } from "src/types/visualResourceTypes";
-import { compileVisualExclusions, compileVisualRules } from "./visualResourceModel";
+import { compileVisualExclusions, compileVisualRules, DEFAULT_DARK_THUMBNAIL_BACKGROUND } from "./visualResourceModel";
 import { indexedVisualFrameNames, readVisualResourceCandidate } from "./visualResourceDiscovery";
 import { visualResourceButton } from "./VisualResourceGallery";
 
@@ -21,7 +21,7 @@ export class VisualResourceSettings extends Modal {
     const old = plugin.visualResources.iconSettings(scriptName);
     this.draft = {
       iconWidth: old.iconWidth, thumbnailSize: old.thumbnailSize,
-      lightBackground: old.lightBackground, darkBackground: old.darkBackground, excludeFolders: old.exclusion,
+      lightBackground: old.lightBackground, darkBackground: DEFAULT_DARK_THUMBNAIL_BACKGROUND, excludeFolders: old.exclusion,
       ...plugin.settings.visualResources, rules: structuredClone(plugin.visualResources.rules(scriptName)),
     };
     for (const [kind] of RULE_KINDS) for (const rule of this.draft.rules[kind]) this.originalNames.set(rule, kind + ":" + rule.name);

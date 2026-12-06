@@ -2924,8 +2924,7 @@ button.excalidraw-font-picker {
   height: 100%;
 }
 
-.excalidraw-resource-toolbar,
-.excalidraw-framework-actions {
+.excalidraw-resource-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

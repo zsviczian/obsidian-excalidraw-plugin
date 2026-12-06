@@ -5,7 +5,9 @@ import type { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/
 import type { LibraryItem } from "@zsviczian/excalidraw/types/excalidraw/types";
 
 const ICON_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "svg", "webp"];
-export const LEGACY_THUMBNAIL_BACKGROUND = "#FFFFFF60";
+const DEFAULT_LIGHT_THUMBNAIL_BACKGROUND = "#FFFFFF60";
+/** Dark preview background for the Visual Resource Manager and framework picker. */
+export const DEFAULT_DARK_THUMBNAIL_BACKGROUND = "#00000080";
 export const MAX_THUMBNAIL_ELEMENTS = 2400;
 export const DRAWING_PREVIEW_SOURCE_BYTES = 1024 * 1024;
 export const DRAWING_PREVIEW_SCENE_LENGTH = 6 * 1024 * 1024;
@@ -46,6 +48,11 @@ export function visualResourceKey(locator: VisualResourceLocator): string {
   }
 }
 
+/** Recognize bright overlays older versions could copy from Icon Library. */
+export function isLegacyDarkThumbnailBackground(value: unknown): boolean {
+  return typeof value === "string" && /^#ffffff(?:60|80|a0)$/i.test(value);
+}
+
 /** Read the installed script's data without modifying its file or settings. */
 export function readIconLibrarySettings(saved: Record<string, unknown> = {}) {
   const rules = Array.isArray(saved.filters) ? saved.filters.flatMap((value: unknown) => {
@@ -65,9 +72,7 @@ export function readIconLibrarySettings(saved: Record<string, unknown> = {}) {
     exclusion: typeof saved.excludeFolders === "string" ? saved.excludeFolders : "",
     iconWidth: typeof saved.defaultIconWidth === "number" && saved.defaultIconWidth > 0 ? saved.defaultIconWidth : 180,
     thumbnailSize: typeof saved.thumbSize === "number" && saved.thumbSize > 0 ? saved.thumbSize : 100,
-    lightBackground: typeof saved.lightBgColor === "string" ? saved.lightBgColor : LEGACY_THUMBNAIL_BACKGROUND,
-    darkBackground: typeof saved.darkBgColor === "string" && saved.darkBgColor.toUpperCase() !== LEGACY_THUMBNAIL_BACKGROUND
-      ? saved.darkBgColor : "#00000040",
+    lightBackground: typeof saved.lightBgColor === "string" ? saved.lightBgColor : DEFAULT_LIGHT_THUMBNAIL_BACKGROUND,
   };
 }
 

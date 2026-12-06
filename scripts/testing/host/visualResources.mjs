@@ -18,9 +18,10 @@ export const visualResourceCaseIds = [
 
 export async function runVisualResourcesScenario({ cli, drawingPath, reportDir }) {
   const library = JSON.parse(readFileSync(new URL("../../../visual-frameworks/Ideation%20%26%20Brainstorming.excalidrawlib", import.meta.url), "utf8"));
+  const catalog = JSON.parse(readFileSync(new URL("../../../visual-frameworks/directory-info.json", import.meta.url), "utf8"));
   library.libraryItems = library.libraryItems.slice(0, 1);
   const input = behaviorInputDriver(cli);
-  const result = await runInAppTask({ cli, execute: exercise, args: [drawingPath, library], timeoutMs: 150000, cleanupMs: 60000,
+  const result = await runInAppTask({ cli, execute: exercise, args: [drawingPath, library, catalog], timeoutMs: 150000, cleanupMs: 60000,
     onRequest: request => {
       if (request.method !== "resource-settings-screenshot") return input(request);
       cli("dev:screenshot", "path=" + join(reportDir, "visual-resource-settings.png"));
@@ -31,7 +32,7 @@ export async function runVisualResourcesScenario({ cli, drawingPath, reportDir }
   return { id: "visual-resources-3074", status: "passed", ...result };
 }
 
-async function exercise(c, drawingPath, library) {
+async function exercise(c, drawingPath, library, catalog) {
   const id = "obsidian-excalidraw-plugin";
   let plugin = app.plugins.plugins[id];
   const workspace = app.workspace, vault = app.vault;
@@ -43,8 +44,16 @@ async function exercise(c, drawingPath, library) {
     return c.case(testId, ["P08"], action);
   };
   check(root.startsWith("__excalidraw_cli_smoke_") && !vault.getAbstractFileByPath(root), "Unowned visual resources fixture root");
+  const retireFixtureDrawings = async () => {
+    for (const fixtureLeaf of workspace.getLeavesOfType("excalidraw")) {
+      const path = fixtureLeaf.view.file?.path;
+      if (path !== drawingPath && !path?.startsWith(root + "/")) continue;
+      await fixtureLeaf.setViewState({ type: "empty", state: {} });
+      fixtureLeaf.detach();
+    }
+  };
   const saved = {};
-  for (const key of ["folder", "visualResources", "frameworkFolder", "frameworksOnBlank", "frameworksSnoozedUntil", "sidepanelOpenInPopout", "showNewVersionNotification", "templateFilePath", "libraryFolderPath", "libraryStorageMode", "libraryMigrationStatus"]) {
+  for (const key of ["folder", "visualResources", "frameworkFolder", "frameworksOnBlank", "frameworkCatalog", "frameworkCatalogCheckedAt", "sidepanelOpenInPopout", "showNewVersionNotification", "templateFilePath", "libraryFolderPath", "libraryStorageMode", "libraryMigrationStatus"]) {
     saved[key] = plugin.settings[key];
   }
   c.defer(async () => {
@@ -53,10 +62,7 @@ async function exercise(c, drawingPath, library) {
     plugin = app.plugins.plugins[id];
     plugin.visualResourcePanel.tab?.close();
     for (const leaf of workspace.getLeavesOfType("excalidraw-sidepanel")) leaf.detach();
-    for (const leaf of workspace.getLeavesOfType("excalidraw").filter(leaf => leaf.view.file?.path.startsWith(root + "/"))) {
-      await leaf.setViewState({ type: "empty", state: {} });
-      leaf.detach();
-    }
+    await retireFixtureDrawings();
     Object.assign(plugin.settings, saved);
     plugin.stencilLibraryManager.invalidate();
     await plugin.saveSettings();
@@ -69,7 +75,7 @@ async function exercise(c, drawingPath, library) {
   const svg = await vault.create(root + "/icon - Resource probe.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32"><rect width="64" height="32" fill="#22aa66"/></svg>');
   await vault.create(frameworkFolder + "/Probe.excalidrawlib", JSON.stringify(library));
   Object.assign(plugin.settings, { folder: root, frameworkFolder, templateFilePath: "",
-    frameworksOnBlank: true, frameworksSnoozedUntil: 0, sidepanelOpenInPopout: false,
+    frameworksOnBlank: true, sidepanelOpenInPopout: false,
     showNewVersionNotification: false, visualResources: { filters: ["icon", "lucide", "image", "drawing", "framework"] } });
   await plugin.saveSettings();
   const drawingData = await vault.read(vault.getFileByPath(drawingPath));
@@ -753,16 +759,26 @@ async function exercise(c, drawingPath, library) {
       editor.getValue().endsWith("Below"), "Markdown drop did not insert the embed at the pointed-to position");
     const iconPreview = () => card()?.querySelector(".excalidraw-resource-preview");
     const darkBody = doc.body.hasClass("theme-dark"), lightBody = doc.body.hasClass("theme-light");
+    const scriptSettings = plugin.settings.scriptEngineSettings;
+    const resourceSettings = plugin.settings.visualResources;
     try {
+      plugin.settings.scriptEngineSettings = { ...scriptSettings,
+        "Icon Library": { ...scriptSettings["Icon Library"], darkBgColor: "#ffffffa0" } };
       doc.body.toggleClass("theme-dark", true);
       doc.body.toggleClass("theme-light", false);
       workspace.trigger("css-change");
       await c.waitFor(() => {
         const preview = iconPreview(), image = preview?.querySelector("img");
-        return image && win.getComputedStyle(image).filter.includes("invert") &&
-          win.getComputedStyle(preview).backgroundColor.startsWith("rgba(0, 0, 0,");
-      }, "dark mode applies the dark thumbnail background and icon treatment");
+        const color = preview && /^rgba\(0, 0, 0, ([\d.]+)\)$/.exec(win.getComputedStyle(preview).backgroundColor);
+        return image && win.getComputedStyle(image).filter.includes("invert") && color && Number(color[1]) >= 0.49;
+      }, "dark thumbnails ignore the bright color from the Icon Library script");
+      plugin.settings.visualResources = { ...resourceSettings, darkBackground: "#263547", darkBackgroundCustomized: true };
+      workspace.trigger("css-change");
+      await c.waitFor(() => iconPreview() && win.getComputedStyle(iconPreview()).backgroundColor === "rgb(38, 53, 71)",
+        "an explicit dark thumbnail color set in Visual Resource Manager still applies");
     } finally {
+      plugin.settings.scriptEngineSettings = scriptSettings;
+      plugin.settings.visualResources = resourceSettings;
       doc.body.toggleClass("theme-dark", darkBody);
       doc.body.toggleClass("theme-light", lightBody);
       workspace.trigger("css-change");
@@ -969,6 +985,41 @@ async function exercise(c, drawingPath, library) {
   await runCase("native:visual-resources:framework-picker", async () => {
     workspace.setActiveLeaf(leaf, { focus: true });
     const doc = view.ownerDocument;
+    const firstUseFolder = root + "/First run frameworks";
+    Object.assign(plugin.settings, { frameworkFolder: firstUseFolder, frameworkCatalog: catalog, frameworkCatalogCheckedAt: Date.now() });
+    const firstDrawing = plugin.prepareInteractiveDrawing();
+    let browse;
+    const findButton = (parent, key) => [...parent.querySelectorAll("button")]
+      .find(button => button.textContent === plugin.getLabel(key));
+    await c.waitFor(() => {
+      const current = doc.querySelector(".excalidraw-framework-picker");
+      return current && (browse = findButton(current, "VR_BROWSE_FRAMEWORK_LIBRARIES"))?.getClientRects().length;
+    }, "first-use download offer in the framework picker");
+    check(browse.closest(".setting-item"), "The first-use action does not use a native Obsidian setting row");
+    browse.click();
+    let store;
+    const dismissCatalog = async () => {
+      const close = store.closest(".modal").querySelector(".modal-close-button, .modal-header-button");
+      if (close) close.click();
+      else await c.requestHost("behavior-input", {
+        contentsId: doc.defaultView.require("@electron/remote").getCurrentWebContents().id,
+        method: "Input.dispatchKeyEvent",
+        params: [{ type: "keyDown", key: "Escape", code: "Escape" }, { type: "keyUp", key: "Escape", code: "Escape" }],
+      });
+      await c.waitFor(() => !store.isConnected, "framework catalog dismissal completes");
+    };
+    await c.waitFor(() => (store = doc.querySelector(".excalidraw-framework-library"))?.querySelectorAll(".checkbox-container").length === catalog.length,
+      "published libraries are individually selectable in the catalog");
+    const apply = findButton(store, "VR_FRAMEWORK_APPLY_SELECTED");
+    check(apply?.disabled && apply.classList.contains("mod-cta"), "The native apply button should require a selection");
+    store.querySelector(".checkbox-container").click();
+    check(!apply.disabled && !vault.getFolderByPath(firstUseFolder), "Selecting a catalog row wrote to the vault or did not enable the action");
+    await dismissCatalog();
+    const empty = doc.querySelector(".excalidraw-framework-picker .excalidraw-resource-body");
+    empty.click();
+    check((await firstDrawing).kind === "ready" && !vault.getFolderByPath(firstUseFolder), "The first-use catalog interfered with a blank drawing");
+    plugin.settings.frameworkFolder = frameworkFolder;
+
     const templateFolder = await vault.createFolder(root + "/Templates");
     const templateBody = (await vault.read(view.file)).replace(/^---\r?\n/, "---\nframework-test: alpha\n");
     const alpha = await vault.create(templateFolder.path + "/Alpha.excalidraw.md", templateBody);
@@ -1023,8 +1074,10 @@ async function exercise(c, drawingPath, library) {
     const toolbar = picker.querySelector(".excalidraw-resource-search-tools");
     const collectionButton = pickerButton("VR_COLLECTIONS", toolbar);
     check(collectionButton && pickerButton("VR_SETTINGS", toolbar) && pickerButton("VR_LAYOUT", toolbar) &&
-      !pickerButton("VR_FILTER", toolbar) && ![...picker.querySelectorAll("button")].some(button => button.textContent === plugin.getLabel("VR_SHOW_LATER")),
-      "Framework picker toolbar or explicit-command snooze differs from the intended controls");
+      pickerButton("VR_FRAMEWORK_LIBRARY", toolbar) && !pickerButton("VR_FILTER", toolbar),
+      "The picker with local frameworks did not offer the expected toolbar controls");
+    check(!findButton(picker, "VR_BROWSE_FRAMEWORK_LIBRARIES")?.getClientRects().length,
+      "The first-use download offer was visible alongside installed frameworks");
     const listButton = pickerButton("VR_LAYOUT", toolbar);
     const wasList = picker.querySelector(".excalidraw-resource-grid").classList.contains("is-list");
     listButton.click();
@@ -1067,38 +1120,45 @@ async function exercise(c, drawingPath, library) {
     const close = picker.closest(".modal")?.querySelector(".modal-close-button");
     close?.click();
     check(await cancelled === "" && vault.getFiles().length === before, "Dismissal created a drawing");
-    const snoozed = plugin.prepareInteractiveDrawing();
-    await c.waitFor(() => (picker = doc.querySelector(".excalidraw-framework-picker")), "picker before snoozing");
-    const later = [...picker.querySelectorAll("button")].find(button => button.textContent === plugin.getLabel("VR_SHOW_LATER"));
-    check(later, "Seven-day snooze action unavailable");
-    const clickedAt = Date.now();
-    later.click();
-    check((await snoozed).kind === "ready", "Snoozing did not continue with a blank drawing");
-    check(plugin.settings.frameworksSnoozedUntil >= clickedAt + 7 * 86400000, "Snooze did not last seven days");
+    const beforeDisable = plugin.prepareInteractiveDrawing();
+    await c.waitFor(() => (picker = doc.querySelector(".excalidraw-framework-picker")) && tiles().length > 1, "picker before turning off automatic prompts");
+    const promptSetting = [...picker.querySelectorAll(".setting-item-name")].find(el => el.textContent === plugin.getLabel("VR_DONT_SHOW"));
+    promptSetting.closest(".setting-item").querySelector(".checkbox-container").click();
+    tiles()[0].click();
+    check((await beforeDisable).kind === "ready", "Changing the preference did not allow the current blank drawing");
     check((await plugin.prepareInteractiveDrawing()).kind === "ready" && !doc.querySelector(".excalidraw-framework-picker"),
-      "The automatic picker opened during the snooze");
+      "The picker still opened after disabling automatic prompts");
+    check(app.commands.executeCommandById(id + ":thinking-frameworks-library"), "The command could not browse the catalog independently");
+    await c.waitFor(() => (store = doc.querySelector(".excalidraw-framework-library")), "standalone framework catalog");
+    await dismissCatalog();
     return { assertions: ["the automatic framework picker follows a single template", "the explicit command offers regular templates",
       "template properties and elements survive adding an editable framework",
-      "dismissal writes nothing", "automatic prompt snoozes for seven days",
+      "dismissal writes nothing", "one preference controls automatic prompts",
+      "first-use setup offers the selectable catalog and native button controls without writing to the vault",
       "framework library collections retain unnamed items and duplicate names",
       "Favorites, gallery layout, and full-width collection input work inside the picker"],
-      item: library.libraryItems[0].id, cancelledWithoutFile: true, sevenDaySnooze: true };
+      item: library.libraryItems[0].id, cancelledWithoutFile: true, catalogEntries: catalog.length };
   });
   await runCase("native:visual-resources:reload", async () => {
+    // The scene assertions are complete. Reload with the resource dialogs as the active fixtures.
+    await retireFixtureDrawings();
     plugin.settings.visualResources = { ...plugin.settings.visualResources, filters: ["lucide", "other"],
-      darkBackground: "#ffffff60", unknownPreference: "retain" };
+      darkBackground: "#ffffffa0", unknownPreference: "retain" };
     await plugin.saveSettings();
     const settingsPath = plugin.manifest.dir + "/data.json";
     const disk = JSON.parse(await vault.adapter.read(settingsPath));
-    check(disk.visualResources.unknownPreference === "retain" && disk.frameworksSnoozedUntil > Date.now(),
+    check(disk.visualResources.unknownPreference === "retain" && disk.frameworksOnBlank === false,
       "New preferences did not persist on disk");
     const previous = plugin;
     const pendingFramework = plugin.prepareInteractiveDrawing(true);
     const owner = workspace.containerEl.ownerDocument;
     await c.waitFor(() => owner.querySelector(".excalidraw-framework-picker"), "framework picker present before unloading the plugin");
+    const pendingCatalog = plugin.visualResources.openFrameworkLibrary();
+    await c.waitFor(() => owner.querySelector(".excalidraw-framework-library"), "framework catalog present before unloading the plugin");
     await app.plugins.disablePlugin(id);
-    check((await pendingFramework).kind === "cancel" && !owner.querySelector(".excalidraw-framework-picker"),
-      "Plugin unload did not close and settle the pending framework picker");
+    await pendingCatalog;
+    check((await pendingFramework).kind === "cancel" && !owner.querySelector(".excalidraw-framework-picker, .excalidraw-framework-library"),
+      "Plugin unload did not close and settle both framework dialogs");
     await app.plugins.enablePlugin(id);
     await c.waitFor(() => app.plugins.plugins[id]?.isReady && app.plugins.plugins[id] !== previous, "fresh plugin startup");
     plugin = app.plugins.plugins[id];
@@ -1107,8 +1167,8 @@ async function exercise(c, drawingPath, library) {
     check(plugin.visualResourcePanel.filters.includes("image") && !plugin.visualResourcePanel.filters.includes("other"),
       "Legacy Other visuals preferences did not enable the Images facet");
     check(plugin.settings.visualResources.darkBackground === undefined, "The old light thumbnail default survived migration");
-    check(plugin.settings.visualResources.unknownPreference === "retain" && plugin.settings.frameworksSnoozedUntil === disk.frameworksSnoozedUntil,
-      "Snooze or unknown preferences were lost during startup");
+    check(plugin.settings.visualResources.unknownPreference === "retain" && plugin.settings.frameworksOnBlank === false,
+      "The automatic prompt preference or unknown preferences were lost during startup");
     check(plugin.visualResources.collections.state(locator).favorite, "Vault-wide favorite was lost after plugin reload");
     const service = plugin.visualResources;
     const thumbnail = (await service.list()).find(resource => resource.source === persistedThumbnail?.drawing.path);
@@ -1173,7 +1233,8 @@ async function exercise(c, drawingPath, library) {
       probe.destroy();
       await idb(win.indexedDB.deleteDatabase(name));
     }
-    return { assertions: ["settings and unknown keys survive full plugin reload", "vault collection reload restores favorites",
+    return { assertions: ["both framework dialogs close and settle on plugin unload",
+      "settings and unknown keys survive full plugin reload", "vault collection reload restores favorites",
       "binary PNGs survive plugin reload without reading the source, purge cleanly and rebuild on demand",
       "timed retention removes both records and least-recently-used eviction enforces the 100 MiB budget"] };
   });

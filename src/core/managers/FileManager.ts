@@ -209,11 +209,10 @@ export class PluginFileManager {
     const selection = await this.selectTemplate();
     if (selection.kind === "cancel") return selection;
     const template = selection.kind === "template" ? selection.file : undefined;
-    if (!this.plugin.visualResources ||
-        (!forceFramework && (!this.settings.frameworksOnBlank || this.settings.frameworksSnoozedUntil > Date.now()))) {
+    if (!this.plugin.visualResources || (!forceFramework && !this.settings.frameworksOnBlank)) {
       return this.finishInteractiveDrawing(template);
     }
-    const picker = new ThinkingFrameworksPicker(this.plugin, !forceFramework);
+    const picker = new ThinkingFrameworksPicker(this.plugin);
     this.frameworkPickers.add(picker);
     try {
       picker.open();
