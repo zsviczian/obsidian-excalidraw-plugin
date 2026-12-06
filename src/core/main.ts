@@ -703,11 +703,10 @@ export default class ExcalidrawPlugin extends Plugin {
     if (!this.settings.loadPropertySuggestions) {
       return;
     }
-    const registerPropertyType = this.registerPropertyType;
     for (const { name, type, depricated } of Object.values(FRONTMATTER_KEYS)) {
       if (depricated) continue;
-      if (typeof registerPropertyType === "function") {
-        registerPropertyType.call(this, name, type);
+      if (typeof this.registerPropertyType === "function") {
+        this.registerPropertyType(name, type);
       } else {
         // Older hosts only offer the existing vault-level assignment API.
         this.app.metadataTypeManager.setType(name, type);

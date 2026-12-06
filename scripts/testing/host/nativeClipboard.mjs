@@ -28,11 +28,14 @@ export async function preserveNativeClipboard(c, win) {
   }
   const originalFormatKey = [...originalFormats].sort().join("\n");
   let isOwned;
-  c.defer(async () => {
+  const release = async () => {
     if (isOwned?.(await readText())) await restore();
-  });
+    isOwned = undefined;
+  };
+  c.defer(release);
   return {
     readText,
+    release,
     async claim(matches) {
       const text = await readText();
       const unchanged = isOwned

@@ -28,6 +28,7 @@ test("legacy clipboard restores plain text only while the clipboard is still tes
   await first.claim(value => value === "test");
   text = "test";
   await first.claim(value => value === "test");
+  await first.release();
   await cleanup();
   assert.equal(text, "original");
   const second = await preserveNativeClipboard(c, win);

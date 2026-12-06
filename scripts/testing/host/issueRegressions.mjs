@@ -579,9 +579,10 @@ async function exerciseLatexInk(c, env, template, modifier) {
 async function exerciseLatex(c, env, template, modifier) {
   const { p, leaf, doc, win, check, create, openDrawing, input, click, key } = env;
   let target;
+  let clip;
   await c.case("native:latex-cross-drawing-paste", ["P02", "P05"], async () => {
     check(await p.extrasGateway.getMathJax(), "The owned Extras MathJax renderer is unavailable");
-    const clip = await preserveNativeClipboard(c, win);
+    clip = await preserveNativeClipboard(c, win);
     let a = await openDrawing("Formula A", {}, template);
     const fileA = a.file;
     const fileB = await create("Formula B.excalidraw.md", template);
@@ -613,7 +614,10 @@ async function exerciseLatex(c, env, template, modifier) {
       a.excalidrawAPI.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
       await c.waitFor(() => a.excalidrawAPI.getAppState().selectedElementIds[id], "source formula selection");
       const ownsScene = text => {
-        try { return JSON.parse(text).elements?.some(el => el.id === id); }
+        try {
+          const scene = JSON.parse(text);
+          return scene.type === "excalidraw/clipboard" && scene.elements?.some(el => el.id === id);
+        }
         catch { return false; }
       };
       await clip.claim(ownsScene);
@@ -740,6 +744,7 @@ async function exerciseLatex(c, env, template, modifier) {
     check(a.file === fileA && b.file === fileB && leaf === a.leaf, "Fixture identities changed");
     return { assertions: ["trusted cross-drawing copy and paste before and after editing with real MathJax", "independent formula data and decoded render", "resized formula and both drawings survive save/reopen", "repeated paste, duplicate, Alt-drag and undo/redo retain equation data"] };
   }).finally(async () => {
+    await clip?.release();
     const view = target?.view;
     if (!view?.containerEl.isConnected) return;
     if (view.excalidrawAPI && view.isDirty()) {
