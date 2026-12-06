@@ -1665,10 +1665,8 @@ export default {
   EXCALIDRAW_PROPERTIES_NAME:
     "Cargar propiedades de Excalidraw en el sugeridor de Obsidian",
   EXCALIDRAW_PROPERTIES_DESC:
-    "Activa esta configuración para cargar las propiedades de los documentos de Excalidraw en el sugeridor de propiedades de Obsidian al iniciar el complemento. " +
-    "Habilitar esta función simplifica el uso de las propiedades de frontmatter de Excalidraw, permitiéndote aprovechar muchas configuraciones poderosas. Si prefieres no cargar estas propiedades automáticamente, " +
-    "puedes deshabilitar esta función, pero tendrás que eliminar manualmente cualquier propiedad no deseada del sugeridor. " +
-    "Ten en cuenta que activar esta configuración requiere reiniciar el complemento, ya que las propiedades se cargan al inicio.",
+    "Muestra las propiedades de Excalidraw en las sugerencias de propiedades de Obsidian. Reinicia el complemento después de cambiar este ajuste. " +
+    "En Obsidian 1.16 o posterior, el registro dura hasta que se descarga el complemento. Se conservan los tipos de propiedades ya guardados en la bóveda.",
   FONTS_HEAD: "Fuentes",
   FONTS_DESC:
     "Gestiona las fuentes de la bóveda, Google Fonts, los favoritos y los paquetes CJK sin conexión.",

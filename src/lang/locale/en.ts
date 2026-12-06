@@ -1694,10 +1694,8 @@ export default {
   EXCALIDRAW_PROPERTIES_NAME:
     "Load Excalidraw Properties into Obsidian Suggester",
   EXCALIDRAW_PROPERTIES_DESC:
-    "Toggle this setting to load Excalidraw document properties into Obsidian's property suggester at plugin startup. " +
-    "Enabling this feature simplifies the use of Excalidraw front matter properties, allowing you to leverage many powerful settings. If you prefer not to load these properties automatically, " +
-    "you can disable this feature, but you will need to manually remove any unwanted properties from the suggester. " +
-    "Note that turning on this setting requires restarting the plugin as properties are loaded at startup.",
+    "Show Excalidraw properties in Obsidian’s property suggester. Restart the plugin after changing this setting. " +
+    "On Obsidian 1.16 or later, registrations last until the plugin unloads. Property types already saved in the vault are kept.",
   FONTS_HEAD: "Fonts",
   FONTS_DESC:
     "Manage vault fonts, Google Fonts, favorites, and offline CJK packs.",

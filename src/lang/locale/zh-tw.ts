@@ -1596,10 +1596,8 @@ export default {
     "如果您想編輯 Excalidraw Markdown 指令碼，只需切換至 Markdown 檢視模式並暫時刪除 %% 註釋。",
   EXCALIDRAW_PROPERTIES_NAME: "將 Excalidraw 屬性載入到 Obsidian 的自動提示中",
   EXCALIDRAW_PROPERTIES_DESC:
-    "在外掛啟動時將 Excalidraw 筆記屬性載入到 Obsidian 的屬性自動提示中。" +
-    "啟用此功能簡化了 Excalidraw 前置屬性的使用，以便您利用許多強大設定。如果您不希望自動載入這些屬性，" +
-    "您可以停用此功能，但您將需要手動從自動提示中移除任何不需要的屬性。" +
-    "請注意，啟用該項需要重啟外掛，因為屬性是在啟動時載入的。",
+    "在 Obsidian 的屬性建議中顯示 Excalidraw 屬性。變更這項設定後請重新啟動外掛。" +
+    "在 Obsidian 1.16 或更新版本中，註冊在外掛卸載時失效。儲存庫中已儲存的屬性類型會保留。",
   FONTS_HEAD: "字型",
   FONTS_DESC: "管理儲存庫字型、Google 字型、收藏和離線 CJK 字型套件。",
   CUSTOM_FONT_HEAD: "本地字型",

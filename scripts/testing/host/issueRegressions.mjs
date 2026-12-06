@@ -8,6 +8,7 @@ import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs"
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { classifyCLIErrorText, settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 import { waitForNativeReady } from "./hostReadiness.mjs";
+import { preserveNativeClipboard } from "./nativeClipboard.mjs";
 
 export const issueRegressionCaseIds = [
   "native:embed-toolbar:main", "native:embed-toolbar-settings-reload",
@@ -37,6 +38,7 @@ export async function runIssueRegressionsScenario({
     "const env = await (" + behaviorEnvironment.toString() + ")(c, path, context, template," +
     completeConsoleErrors.toString() + "," + settleBrowserDiagnostics.toString() + ");" +
     "(" + collectBehaviorCases.toString() + ")(c); c.diagnostics = env.diagnostics;" +
+    "const preserveNativeClipboard = " + preserveNativeClipboard.toString() + ";" +
     "const window = env.win.require('@electron/remote').getCurrentWindow();" +
     "if (window.isMinimized()) { window.restore(); c.defer(() => window.minimize()); }" +
     "window.show(); window.focus();" +
@@ -579,12 +581,7 @@ async function exerciseLatex(c, env, template, modifier) {
   let target;
   await c.case("native:latex-cross-drawing-paste", ["P02", "P05"], async () => {
     check(await p.extrasGateway.getMathJax(), "The owned Extras MathJax renderer is unavailable");
-    const clip = win.require("@electron/remote").clipboard;
-    const previousClipboard = { text: clip.readText(), html: clip.readHTML(), rtf: clip.readRTF(), image: clip.readImage(), bookmark: clip.readBookmark() };
-    c.defer(() => {
-      const { image, bookmark, ...text } = previousClipboard;
-      clip.write({ ...text, ...(image.isEmpty() ? {} : { image }), ...(bookmark.title ? { bookmark: bookmark.title } : {}) });
-    });
+    const clip = await preserveNativeClipboard(c, win);
     let a = await openDrawing("Formula A", {}, template);
     const fileA = a.file;
     const fileB = await create("Formula B.excalidraw.md", template);
@@ -615,11 +612,13 @@ async function exerciseLatex(c, env, template, modifier) {
       focus(a);
       a.excalidrawAPI.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
       await c.waitFor(() => a.excalidrawAPI.getAppState().selectedElementIds[id], "source formula selection");
-      await key("c", "KeyC", 67, modifier);
-      await c.waitFor(() => {
-        try { return JSON.parse(clip.readText()).elements?.some(el => el.id === id); }
+      const ownsScene = text => {
+        try { return JSON.parse(text).elements?.some(el => el.id === id); }
         catch { return false; }
-      }, "trusted copy wrote Excalidraw scene clipboard");
+      };
+      await clip.claim(ownsScene);
+      await key("c", "KeyC", 67, modifier);
+      await c.waitFor(async () => ownsScene(await clip.readText()), "trusted copy wrote Excalidraw scene clipboard");
       focus(b);
       const rect = b.contentEl.querySelector("canvas.interactive").getBoundingClientRect();
       const x = rect.x + rect.width * (count % 2 ? 0.35 : 0.65);
@@ -776,13 +775,8 @@ async function exerciseSVG(c, env, _template, modifier) {
     await key("Enter", "Enter", 13);
     await c.waitFor(() => doc.activeElement?.matches("textarea.excalidraw-wysiwyg"), "drawing text editor opens");
     const url = "http://google.com/search?q=<p>hello</p>";
-    const clip = win.require("@electron/remote").clipboard;
-    const previousClipboard = { text: clip.readText(), html: clip.readHTML(), rtf: clip.readRTF(), image: clip.readImage(), bookmark: clip.readBookmark() };
-    c.defer(() => {
-      const { image, bookmark, ...text } = previousClipboard;
-      clip.write({ ...text, ...(image.isEmpty() ? {} : { image }), ...(bookmark.title ? { bookmark: bookmark.title } : {}) });
-    });
-    clip.writeText(url);
+    const clip = await preserveNativeClipboard(c, win);
+    await clip.writeText(url);
     await key("a", "KeyA", 65, modifier);
     await key("v", "KeyV", 86, modifier);
     await c.waitFor(() => doc.activeElement?.value === url, "the exact URL was pasted into drawing text");

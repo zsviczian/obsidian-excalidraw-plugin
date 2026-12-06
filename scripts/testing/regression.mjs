@@ -28,6 +28,7 @@ import { embedRegressionCaseIds } from "./host/embedRegressions.mjs";
 import { embedReliabilityCaseIds } from "./host/embedReliability.mjs";
 import { frameSemanticsCaseIds, frameSemanticsDeviceCaseIds } from "./host/frameSemantics.mjs";
 import { issueRegressionCaseIds, issueRegressionDeviceCaseIds } from "./host/issueRegressions.mjs";
+import { obsidianCompatibilityCaseIds } from "./host/obsidianCompatibility.mjs";
 import { kplexOntologyCaseIds, kplexOntologyDeviceCaseIds } from "./host/kplexOntology.mjs";
 import { runtimeCompactionCaseIds } from "./host/runtimeCompaction.mjs";
 import { sidepanelPopoutCaseIds } from "./host/sidepanelPopout.mjs";
@@ -51,6 +52,7 @@ export const requiredNativeCases = [
   ...embedRegressionCaseIds,
   ...embedReliabilityCaseIds,
   ...issueRegressionCaseIds,
+  ...obsidianCompatibilityCaseIds,
   ...frameSemanticsCaseIds,
   ...kplexOntologyCaseIds,
   ...behavioralCases().map((row) => row.testId),

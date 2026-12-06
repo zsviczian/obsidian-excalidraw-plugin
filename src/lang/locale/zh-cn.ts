@@ -1677,10 +1677,8 @@ export default {
     "如果您想编辑 Excalidraw Markdown 脚本，只需切换至 Markdown 视图模式并暂时删除 %% 注释。",
   EXCALIDRAW_PROPERTIES_NAME: "将 Excalidraw 属性加载到 Obsidian 的自动提示中",
   EXCALIDRAW_PROPERTIES_DESC:
-    "在插件启动时将 Excalidraw 笔记属性加载到 Obsidian 的属性自动提示中。" +
-    "启用此功能简化了 Excalidraw 前置属性的使用，以便您利用许多强大设置。如果您不希望自动加载这些属性，" +
-    "您可以禁用此功能，但您将需要手动从自动提示中移除任何不需要的属性。" +
-    "请注意，启用该项需要重启插件，因为属性是在启动时加载的。",
+    "在 Obsidian 的属性建议中显示 Excalidraw 属性。修改此设置后请重启插件。" +
+    "在 Obsidian 1.16 或更高版本中，注册在插件卸载时失效。仓库中已保存的属性类型会保留。",
   FONTS_HEAD: "字体",
   FONTS_DESC: "管理仓库字体、Google 字体、收藏和离线 CJK 字体包。",
   CUSTOM_FONT_HEAD: "本地字体",
