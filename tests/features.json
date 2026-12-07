@@ -92,6 +92,13 @@
           "cases": [
             "node:scripts/testing/floatingModal.source.test.mjs::closing a floating modal before deferred setup cancels its listeners and positioning"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/obsidianCompatibility.mjs",
+          "cases": [
+            "native:obsidian-property-registration"
+          ]
         }
       ],
       "fixtures": [],
@@ -334,6 +341,13 @@
             "native:embed-toolbar:main",
             "native:latex-cross-drawing-paste",
             "native:latex-ink"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/obsidianCompatibility.mjs",
+          "cases": [
+            "native:obsidian-more-options"
           ]
         }
       ],
@@ -1567,6 +1581,13 @@
           "cases": [
             "native:embed-toolbar-settings-reload"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/obsidianCompatibility.mjs",
+          "cases": [
+            "native:obsidian-property-registration"
+          ]
         }
       ],
       "fixtures": [
@@ -1762,6 +1783,13 @@
             "native:mobile-active-leaf-reload:drawing",
             "native:mobile-active-leaf-reload:markdown"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/obsidianCompatibility.mjs",
+          "cases": [
+            "native:obsidian-more-options"
+          ]
         }
       ],
       "fixtures": [],
@@ -1942,6 +1970,13 @@
           "path": "scripts/testing/host/issueRegressions.mjs",
           "cases": [
             "native:tray-vertical-panes"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/obsidianCompatibility.mjs",
+          "cases": [
+            "native:color-picker-owner-document"
           ]
         }
       ],

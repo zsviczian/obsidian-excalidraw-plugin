@@ -9,7 +9,8 @@ export async function runNativeCLIScenario({ cli, drawingPath, reportDir }) {
   assert.ok(prefix.split('/').at(-1).startsWith('__excalidraw_cli_smoke_'));
   const idPrefix = prefix.split('/').at(-1).slice(-40);
   const paths = { drawing: `${prefix}.excalidraw.md`, request: `${prefix}.json`, png: `${prefix}.png`, svg: `${prefix}.svg`, disk: `${prefix}_disk.png`,
-    script: `${prefix}_script.md`, template: `${prefix}_template.excalidraw.md`, invalid: `${prefix}_invalid.excalidraw.md` };
+    script: `${prefix}_script.md`, template: `${prefix}_template.excalidraw.md`, invalid: `${prefix}_invalid.excalidraw.md`,
+    transport: `${prefix}.árvíz.漢字.🧪.excalidraw.md`, raw: `${prefix}.raw.md` };
   const evaluate = code => JSON.parse(cli('eval', `code=${code}`).trim().replace(/^=>\s*/, ''));
   const { action, recoveries } = createNativeCLIActions(cli);
   const ok = (result) => { assert.equal(result.ok, true, JSON.stringify(result)); return result; };
@@ -18,7 +19,7 @@ export async function runNativeCLIScenario({ cli, drawingPath, reportDir }) {
   const control = '__excalidrawNativeCLIRegression';
   const extrasControl = '__excalidrawCLIMermaidDependency';
   let cleanup = false;
-  const artifacts = []; let imagePreviews, authoringExtensions;
+  const artifacts = []; let imagePreviews, authoringExtensions, hostRawChecked = false;
   try {
     for (const command of ['help', 'status', 'skill', 'list']) ok(action(command));
     const status = ok(action('status')).data;
@@ -26,6 +27,21 @@ export async function runNativeCLIScenario({ cli, drawingPath, reportDir }) {
     assert.equal(typeof status.extras.components.mermaid.compatible, 'boolean');
     assert.equal(ok(action('schema', { action: 'apply' })).data.command, 'apply');
     assert.equal(ok(action('api', { name: 'executeCLI' })).data.entries[0].name, 'executeCLI');
+    const literal = String.raw`árvíztűrő 漢字 🧪 \frac{a}{b} \n \t C:\Vault`;
+    if (/\braw\b.+backslashes/i.test(cli('help', 'create'))) {
+      cli('create', `path=${paths.raw}`, `content=${literal}`, 'raw');
+      assert.equal(evaluate(`(async()=>JSON.stringify(await app.vault.read(app.vault.getFileByPath(${JSON.stringify(paths.raw)}))))()`), literal);
+      hostRawChecked = true;
+    }
+    const longText = Array(112).fill(literal).join(' ');
+    assert.ok(Buffer.byteLength(longText) > 4096);
+    write(paths.request, JSON.stringify({
+      apiVersion: 1, requestId: `${idPrefix}-transport`, path: paths.transport,
+      elements: [{ id: 'transport', type: 'text', text: longText, x: 0, y: 0 }],
+    }));
+    assert.equal(ok(action('create', {}, paths.request)).persistence, 'saved');
+    const transported = ok(action('read', { path: paths.transport, source: 'disk', detail: 'elements' }));
+    assert.equal(transported.data.elements[0].rawText, longText, 'Native CLI changed the Unicode and literal backslashes in a >4 KB drawing request');
     const create = { apiVersion: 1, requestId: `${idPrefix}-create`, path: paths.drawing, elements: [
       { id: 'a', type: 'rectangle', x: 0, y: 0, width: 180, height: 80, label: { text: 'Start' } },
       { id: 'b', type: 'rectangle', x: 280, y: 0, width: 180, height: 80, label: { text: '[[Link]]' } },
@@ -131,5 +147,5 @@ export async function runNativeCLIScenario({ cli, drawingPath, reportDir }) {
     cleanup = result.clean;
   }
   assert.equal(cleanup, true);
-  return { id: 'native-cli-authoring', status: 'passed', assertions: ['native discovery/file input', 'stable labels, bindings and frames', 'template prose', 'collision and invalid-batch refusal', 'guarded text save/read-back', 'idempotent receipts', 'competing write BUSY', 'stale async text leaves metadata intact', 'failed save preserves recoverable edit', 'add/connect/group/ungroup/delete and frame child guard', 'live/disk SVG/PNG', 'vault image metadata round-trip', 'trusted script context/source identity/prompt refusal', 'save/reopen', 'owned fixture cleanup'], artifacts, imagePreviews, authoringExtensions, transportRecoveries: recoveries };
+  return { id: 'native-cli-authoring', status: 'passed', assertions: ['native discovery/file input', 'dotted Unicode path and >4 KB file transport preserve literal backslashes', 'stable labels, bindings and frames', 'template prose', 'collision and invalid-batch refusal', 'guarded text save/read-back', 'idempotent receipts', 'competing write BUSY', 'stale async text leaves metadata intact', 'failed save preserves recoverable edit', 'add/connect/group/ungroup/delete and frame child guard', 'live/disk SVG/PNG', 'vault image metadata round-trip', 'trusted script context/source identity/prompt refusal', 'save/reopen', 'owned fixture cleanup'], hostRawChecked, artifacts, imagePreviews, authoringExtensions, transportRecoveries: recoveries };
 }

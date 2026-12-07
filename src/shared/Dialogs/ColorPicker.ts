@@ -35,7 +35,7 @@ const getColors = (
 
 const positionPopup = (popup: HTMLElement, anchor: HTMLElement) => {
   const rect = anchor.getBoundingClientRect();
-  const { innerWidth, innerHeight } = window;
+  const { innerWidth, innerHeight } = anchor.win;
   const popupWidth =
     popup.offsetWidth ||
     GRID_COLUMNS * (CELL_SIZE + CELL_GAP) + POPUP_PADDING * 2;
@@ -60,6 +60,7 @@ const attachOutsideHandlers = (
   popup: HTMLElement,
   resolve: (color: string | null) => void,
 ) => {
+  const doc = overlay.doc;
   const stopPropagation = (evt: Event) => evt.stopPropagation();
 
   const onKeyDown = (evt: KeyboardEvent) => {
@@ -72,14 +73,14 @@ const attachOutsideHandlers = (
   const onOverlayClick = () => cleanup(null);
 
   const cleanup = (color: string | null) => {
-    activeDocument.removeEventListener("keydown", onKeyDown, true);
+    doc.removeEventListener("keydown", onKeyDown, true);
     overlay.removeEventListener("click", onOverlayClick);
     popup.removeEventListener("click", stopPropagation);
     overlay.remove();
     resolve(color);
   };
 
-  activeDocument.addEventListener("keydown", onKeyDown, true);
+  doc.addEventListener("keydown", onKeyDown, true);
   overlay.addEventListener("click", onOverlayClick);
   popup.addEventListener("click", stopPropagation);
 
@@ -99,7 +100,7 @@ export const showColorPicker = async (
   }
 
   return new Promise((resolve) => {
-    const overlay = activeDocument.body.createDiv();
+    const overlay = anchorElement.doc.body.createDiv();
     overlay.classList.add("excalidraw-colorpicker-overlay");
 
     const popup = overlay.createDiv();

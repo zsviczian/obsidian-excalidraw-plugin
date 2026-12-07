@@ -15,6 +15,7 @@ import { runEmbedRegressionsScenario } from "./embedRegressions.mjs";
 import { runEmbedReliabilityScenario } from "./embedReliability.mjs";
 import { runFrameSemanticsScenario } from "./frameSemantics.mjs";
 import { runIssueRegressionsScenario } from "./issueRegressions.mjs";
+import { runObsidianCompatibilityScenario } from "./obsidianCompatibility.mjs";
 import { runGroupedLinkClickScenario } from "./groupedLinkClick.mjs";
 import { runLatexInputScenario } from "./latexInput.mjs";
 import { runImageGeometryScenario } from "./imageGeometry.mjs";
@@ -106,6 +107,7 @@ const embedReliability = coreScenarios || process.argv.includes("--embed-reliabi
 const frameSemantics = coreScenarios || process.argv.includes("--frame-semantics");
 const issueInvestigations = process.argv.includes("--issue-investigations");
 const issueRegressions = coreScenarios || issueInvestigations || process.argv.includes("--issue-regressions");
+const obsidianCompatibility = coreScenarios || process.argv.includes("--obsidian-compatibility");
 const groupedLinkClick =
   coreScenarios || process.argv.includes("--grouped-link-click");
 const latexInput = coreScenarios || process.argv.includes("--latex-input");
@@ -195,6 +197,7 @@ const flags = [
   "--embed-reliability",
   "--frame-semantics",
   "--issue-regressions",
+  "--obsidian-compatibility",
   "--issue-investigations",
   "--grouped-link-click",
   "--latex-input",
@@ -393,6 +396,7 @@ try {
         ...(embedRegressions ? [runEmbedRegressionsScenario] : []),
         ...(embedReliability ? [runEmbedReliabilityScenario] : []),
         ...(frameSemantics ? [runFrameSemanticsScenario] : []),
+        ...(obsidianCompatibility ? [runObsidianCompatibilityScenario] : []),
         ...(issueRegressions ? [context => runIssueRegressionsScenario({ ...context, investigateTray: issueInvestigations })] : []),
         ...(groupedLinkClick ? [runGroupedLinkClickScenario] : []),
         ...(latexInput ? [runLatexInputScenario] : []),

@@ -669,7 +669,7 @@ export default class ExcalidrawPlugin extends Plugin {
     this.logStartupEvent("Editor suggester registered");
 
     try {
-      void this.setPropertyTypes();
+      this.setPropertyTypes();
     } catch (e) {
       new Notice("Error setting up property types", 6000);
       console.error("Error setting up property types", e);
@@ -696,24 +696,22 @@ export default class ExcalidrawPlugin extends Plugin {
   }
 
   /**
-   * Loads the Excalidraw frontmatter tags to Obsidian property suggester so people can more easily find relevant front matter switches
-   * Must run after the workspace is ready
-   * @returns
+   * Loads Excalidraw properties into Obsidian's suggester after layout is ready.
+   * On newer hosts the registrations last until this plugin unloads.
    */
-  private async setPropertyTypes() {
+  private setPropertyTypes(): void {
     if (!this.settings.loadPropertySuggestions) {
       return;
     }
-    const app = this.app;
-    Object.keys(FRONTMATTER_KEYS).forEach(
-      (key: keyof typeof FRONTMATTER_KEYS) => {
-        if (FRONTMATTER_KEYS[key].depricated === true) {
-          return;
-        }
-        const { name, type } = FRONTMATTER_KEYS[key];
-        app.metadataTypeManager.setType(name, type);
-      },
-    );
+    for (const { name, type, depricated } of Object.values(FRONTMATTER_KEYS)) {
+      if (depricated) continue;
+      if (typeof this.registerPropertyType === "function") {
+        this.registerPropertyType(name, type);
+      } else {
+        // Older hosts only offer the existing vault-level assignment API.
+        this.app.metadataTypeManager.setType(name, type);
+      }
+    }
   }
 
   /** Initializes configured CJK and custom fonts across open documents. */

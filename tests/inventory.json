@@ -2776,6 +2776,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/host/nativeClipboard.test.mjs",
+      "mode": "direct-module-or-tooling"
+    },
+    {
       "path": "scripts/testing/host/nativeKeyboard.test.mjs",
       "mode": "direct-module-or-tooling"
     },

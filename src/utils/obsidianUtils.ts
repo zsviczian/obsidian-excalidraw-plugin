@@ -578,6 +578,8 @@ export const foldExcalidrawSection = (view: MarkdownView) => {
       { from: foldStart.ed, to: lineCount - 1 },
     ];
 
+    // CodeMirror applies the fold ranges in the order supplied by Obsidian.
+    foldPositions.sort((a, b) => a.from - b.from);
     view.currentMode.applyFoldInfo({ folds: foldPositions, lines: lineCount });
   }
 };
