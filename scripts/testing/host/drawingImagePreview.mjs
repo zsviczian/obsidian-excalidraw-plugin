@@ -49,10 +49,26 @@ export async function exerciseDrawingImagePreview(c, env, template, drawing, con
     await c.waitFor(()=>!doc.querySelector(".excalidraw-drawing-preview-popover"),"image settings commit closes popover");
   };
   let popup=await open();
+  const pickWholeScene = async () => {
+    let select;
+    await c.waitFor(() => (select = doc.querySelector('.excalidraw-modal select')), "drawing insertion offers a frame selector");
+    const option = [...select.options].find(item => item.label === p.getLabel("FRAME_WHOLE"));
+    check(option?.value === "#^frame=", "drawing insertion is missing the explicit Whole scene choice");
+    check([...select.options].some(item => item.value === "#^frame=frame-marker"), "named frame choice was lost");
+    select.value = option.value;
+    select.dispatchEvent(new win.Event("change", { bubbles: true }));
+    const before = new Set(view.getViewElements().map(element => element.id));
+    await click([...select.closest(".modal").querySelectorAll("button")].find(button => button.textContent === p.getLabel("UIFM_BTN_IMAGE")));
+    let added;
+    await c.waitFor(() => (added = view.getViewElements().find(element => !before.has(element.id) && element.type === "image")), "whole scene inserted as an image");
+    check(link(added.id).endsWith("#^frame=") && added.width / added.height > 2, "insertion applied the thumbnail crop to the whole-scene image");
+  };
   await c.waitFor(()=>popup.closest(".mod-excalidraw-draggable"),"shared floating modal initialized");
   check(win.getComputedStyle(popup).position === "absolute", "preview configuration is not a floating modal");
   check(win.getComputedStyle(popup.parentElement).pointerEvents === "none", "floating modal blocks the workspace");
-  const start = popup.getBoundingClientRect(), x = start.left + 8, y = start.top + 8;
+  const start = popup.getBoundingClientRect(), title = popup.querySelector(".modal-title"), range = doc.createRange();
+  range.selectNodeContents(title);
+  const bounds = range.getBoundingClientRect(), x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
   await env.input("Input.dispatchMouseEvent", {type:"mousePressed",x,y,button:"left",buttons:1,clickCount:1});
   await env.input("Input.dispatchMouseEvent", {type:"mouseMoved",x:x+32,y:y+24,button:"left",buttons:1});
   await env.input("Input.dispatchMouseEvent", {type:"mouseReleased",x:x+32,y:y+24,button:"left",buttons:0,clickCount:1});
@@ -121,5 +137,18 @@ export async function exerciseDrawingImagePreview(c, env, template, drawing, con
   check(JSON.stringify([first,"shared-copy",variant].map(link))===JSON.stringify(savedLinks),"reopen lost image preview links or anchoring");
   for(const id of [first,"shared-copy",variant])check(view.excalidrawData.getFile(get(id).fileId).file===drawing&&get(id).customData.isAnchored,"reopen changed image source or anchoring");
   check(view.getViewElements().filter(el=>el.type==='image').length===3,"settings created duplicate image elements");
-  return { assertions: ["selected drawing image opens owner-window configuration", "native frame/padding controls prompt once for all three source copies", "only-this-image isolates its link and preserves image area/center", "one native undo/redo restores references and geometry", "apply-all changes only edited fields across shared and distinct references", "100% persists in links and uses intrinsic dimensions", "floating modal drags without blocking workspace or closing on blur", "live preview preserves dragged position", "Escape and close button cancel drafts", "quick close cancels deferred modal setup", "save/reopen preserves all links and three scene elements"] };
+  check(app.commands.executeCommandById("obsidian-excalidraw-plugin:universal-add-file"), "Insert Any File command unavailable");
+  let suggestion;
+  await c.waitFor(() => (suggestion = [...doc.querySelectorAll(".prompt .suggestion-item")].find(item => item.textContent.includes(drawing.basename))),
+    "Insert Any File offers the thumbnail drawing");
+  await click(suggestion);
+  await pickWholeScene();
+  const previousDrag = app.dragManager.draggable;
+  try {
+    const event = new win.DragEvent("drop", { dataTransfer: new win.DataTransfer(), clientX: 300, clientY: 300, cancelable: true, shiftKey: true });
+    app.dragManager.draggable = app.dragManager.dragFile(event, drawing);
+    check(view.dropManager.onDrop(event) === false, "drawing drop was not consumed");
+  } finally { app.dragManager.draggable = previousDrag; }
+  await pickWholeScene();
+  return { assertions: ["selected drawing image opens owner-window configuration", "native frame/padding controls prompt once for all three source copies", "only-this-image isolates its link and preserves image area/center", "one native undo/redo restores references and geometry", "apply-all changes only edited fields across shared and distinct references", "100% persists in links and uses intrinsic dimensions", "floating modal drags by its title without blocking workspace or closing on blur", "live preview preserves dragged position", "Escape and close button cancel drafts", "quick close cancels deferred modal setup", "save/reopen preserves all links and three scene elements", "Insert Any File and File Explorer drops insert the whole scene in one step"] };
 }

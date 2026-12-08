@@ -695,7 +695,7 @@ async function exercise(c, drawingPath, library, catalog) {
     };
     const linked = await vault.create(root + "/Preview linked frame.excalidraw.md", savedDrawing([
       previewFrame, makeImage("preview-inside", "inside", 0), makeImage("preview-outside", "outside", 700),
-    ], "excalidraw-thumbnail: Thumbnail\n", "## Embedded Files\ninside: [[" + inside.path + "]]\n\noutside: [[" + outside.path + "]]\n"));
+    ], "excalidraw-thumbnail: Thumbnail\nexcalidraw-anchors: [Thumbnail]\n", "## Embedded Files\ninside: [[" + inside.path + "]]\n\noutside: [[" + outside.path + "]]\n"));
     const rectangle = library.libraryItems[0].elements.find(el => el.type === "rectangle");
     const tile = (id, x, width, color) => ({ ...rectangle, id, x, y: 0, width, height: 300, angle: 0,
       opacity: 100, frameId: null, index: null, groupIds: [], backgroundColor: color, strokeColor: color, fillStyle: "solid", roughness: 0 });
@@ -916,6 +916,14 @@ async function exercise(c, drawingPath, library, catalog) {
         persistedFrame = { drawing: nested, child, resource: namedFrame, url: frameUrl };
         check((await resources.preview(detailedResource, false))?.startsWith("data:image/png"),
           "The detailed cold drawing with 1,734 elements and 52,020 stroke points did not produce a PNG");
+        const [whole, thumbnailFrame] = await resources.frames(linkedResource);
+        check(whole?.title === plugin.getLabel("FRAME_WHOLE") && whole.locator.frame === "" && thumbnailFrame?.title === "Thumbnail",
+          "A drawing with a custom thumbnail must offer Whole scene before its named frames");
+        const wholeUrl = await resources.preview(whole, false);
+        check(wholeUrl?.startsWith("data:image/png") && wholeUrl !== changed, "The whole-scene preview reused the thumbnail crop");
+        image.src = wholeUrl;
+        await image.decode();
+        check(image.naturalWidth / image.naturalHeight > 3, "The whole-scene PNG omitted content outside the thumbnail frame");
       } finally { vault.readBinary = readBinary; }
       check(await resources.preview(descriptor, false) === null, "Cold large drawing was rendered");
       const frame = (await resources.frames(descriptor))[0];
@@ -943,9 +951,23 @@ async function exercise(c, drawingPath, library, catalog) {
     workspace.setActiveLeaf(leaf, { focus: true });
     await plugin.visualResourcePanel.open(view);
     check(doc === panel.ownerDocument, "document insertion changed the panel's owning document");
+    search(linked.basename);
+    let linkedBrowse;
+    await c.waitFor(() => (linkedBrowse = panel.querySelector(`.excalidraw-resource-main button[aria-label="${plugin.getLabel("VR_BROWSE_FRAMES")} (1)"]`)),
+      "thumbnail drawing offers its named frame without counting Whole scene as a frame");
+    linkedBrowse.click();
+    const wholeCard = () => panel.querySelector(`.excalidraw-resource-frames .excalidraw-resource-body[aria-label="${plugin.getLabel("FRAME_WHOLE")}"]`);
+    await c.waitFor(wholeCard, "Whole scene appears in Visual Resource Manager");
+    wholeCard().click();
+    await c.waitFor(() => view.getViewElements().some(element => {
+      if (element.type !== "image") return false;
+      const source = view.excalidrawData.getFile(element.fileId);
+      return source?.file === linked && source.linkParts.original.endsWith("#^frame=") && element.width / element.height > 3;
+    }), "Whole scene card inserts the uncropped drawing");
     return { assertions: ["Markdown receives linked SVG and named-frame embeds, including drop at the pointer",
       "Canvas saves a native file node with its frame subpath",
       "low-resolution drawing and frame PNGs retain linked JPEGs and linked drawing frames, and skip out-of-frame assets",
+      "Whole scene previews and inserts content outside the configured thumbnail without changing the named-frame count",
       "detailed vector scenes produce a PNG and over-budget cold files use the ribbon icon without reading the scene"] };
   });
   await runCase("native:visual-resources:popout-drop", async () => {

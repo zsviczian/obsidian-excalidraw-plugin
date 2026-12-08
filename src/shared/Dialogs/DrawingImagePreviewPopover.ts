@@ -12,6 +12,7 @@ export class DrawingImagePreviewPopover extends FloatingModal {
   private events: Component | null = null;
   private popup: HTMLElement;
   private image: HTMLImageElement;
+  private readonly previewWindow: Window;
   private timer: number | null = null;
   private generation = 0;
   private active = false;
@@ -24,10 +25,13 @@ export class DrawingImagePreviewPopover extends FloatingModal {
     private readonly isCurrent: () => boolean,
     private readonly render: (link: string) => Promise<{ image: { dataURL: string } }>,
     private readonly commit: (changes: DrawingPreviewChanges) => Promise<boolean>, private readonly closed: () => void) {
-    super(view.app); this.original = source.linkParts.original;
+    super(view.app);
+    this.original = source.linkParts.original;
+    this.previewWindow = view.ownerWindow;
   }
 
   protected shouldNotStartDrag(target: HTMLElement, event: PointerEvent | TouchEvent): boolean {
+    if (this.titleEl.contains(target)) return false;
     return !!target.closest(".setting-item-control") || super.shouldNotStartDrag(target, event);
   }
 
@@ -114,8 +118,8 @@ export class DrawingImagePreviewPopover extends FloatingModal {
 
   private queuePreview(): void {
     const generation = ++this.generation;
-    if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => { this.timer = null; void (async () => {
+    if (this.timer !== null) this.previewWindow.clearTimeout(this.timer);
+    this.timer = this.previewWindow.setTimeout(() => { this.timer = null; void (async () => {
       const link = rewriteDrawingPreviewLink(this.original, this.changes);
       if (!link || !this.current()) return;
       try {
@@ -129,7 +133,7 @@ export class DrawingImagePreviewPopover extends FloatingModal {
   onClose(): void {
     if (!this.active) return;
     this.active = false; this.generation++;
-    if (this.timer !== null) window.clearTimeout(this.timer);
+    if (this.timer !== null) this.previewWindow.clearTimeout(this.timer);
     this.timer = null; this.events?.unload(); this.events = null;
     this.contentEl.empty(); this.closed();
   }
