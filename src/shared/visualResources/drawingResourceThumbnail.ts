@@ -70,7 +70,7 @@ async function reduceDrawing(context: RenderContext, file: TFile, reference: str
       file.stat.size > DRAWING_PREVIEW_SOURCE_BYTES || context.sceneLengthLeft <= 0) return null;
   const parts = getEmbeddedFilenameParts(reference);
   const frameId = parts.hasFrameref || parts.hasClippedFrameref ? parts.blockref ?? parts.sectionref : undefined;
-  if (!frameId && (parts.hasSectionref || parts.hasBlockref && parts.blockref !== "as-image")) return null;
+  if (!frameId && !parts.hasFrameref && (parts.hasSectionref || parts.hasBlockref && parts.blockref !== "as-image")) return null;
   const app = context.plugin.app;
   const scene = await readDrawingPreviewScene(app.vault, file, context.sceneLengthLeft);
   if (!context.active()) return null;
@@ -129,7 +129,8 @@ async function loadVisibleImages(context: RenderContext, drawing: TFile, source:
 async function renderDrawingThumbnail(context: RenderContext, drawing: TFile, scene: PreviewScene,
   frameId: string | undefined, thumbnail: unknown): Promise<PNGThumbnail | null> {
   const { elements, source } = scene;
-  const frame = frameId ? getFrameBasedOnFrameNameOrId(frameId, elements) : resolveThumbnailFrame(elements, thumbnail);
+  const frame = frameId === undefined ? resolveThumbnailFrame(elements, thumbnail)
+    : frameId ? getFrameBasedOnFrameNameOrId(frameId, elements) : null;
   if (frameId && !frame) return null;
   const content = frame ? getElementsInArea(elements, frame, { includeBoundElements: true }).filter(element => element.id !== frame.id) : elements;
   if (!content.length || !admitDrawingPreview(content, context.geometry)) return null;

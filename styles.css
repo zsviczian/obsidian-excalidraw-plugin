@@ -2676,6 +2676,10 @@ button.excalidraw-font-picker {
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
 }
+.excalidraw-drawing-preview-popover .modal-title {
+  cursor: grab;
+  user-select: none;
+}
 .excalidraw-drawing-preview-image {
   display: flex;
   align-items: center;

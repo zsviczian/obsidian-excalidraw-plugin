@@ -161,14 +161,17 @@ export class UniversalInsertFileModal extends Modal {
         .setDesc(frames.length ? t("UIFM_FRAME_DESC") : "")
         .addDropdown(dropdown => {
           if (!self) dropdown.addOption("", t(drawing ? "FRAME_DEFAULT" : "SHOW_ENTIRE_FILE"));
+          const addFrame = (id: string, label: string) => {
+            const reference = rewriteDrawingPreviewLink(file.path, { frame: id })?.slice(file.path.length);
+            if (reference) dropdown.addOption(reference, label);
+          };
+          if (frames.length) addFrame("", t("FRAME_WHOLE"));
           for (const heading of headings) dropdown.addOption(heading.subpath, heading.display);
           const counts = new Map<string, number>();
           for (const frame of frames) counts.set(frame.name, (counts.get(frame.name) ?? 0) + 1);
           for (const frame of frames) {
-            const reference = rewriteDrawingPreviewLink(file.path, { frame: frame.id })?.slice(file.path.length);
-            if (!reference) continue;
             const label = counts.get(frame.name) > 1 ? `${frame.name} (${frame.id})` : frame.name;
-            dropdown.addOption(reference, label);
+            addFrame(frame.id, label);
           }
           targetPicker = dropdown;
           dropdown.onChange(target => embeddableButton?.setDisabled(target.startsWith("#^frame=")));

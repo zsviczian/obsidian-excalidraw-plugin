@@ -2117,7 +2117,7 @@ export default {
   //UniversalInsertFileModal.ts
   UIFM_TITLE: "從倉庫中嵌入檔案",
   UIFM_SECTION_HEAD: "選擇章節標題",
-  UIFM_FRAME_DESC: "選擇具名畫框以將其插入為圖片。選擇預設選項以將繪圖插入為可嵌入元素。",
+  UIFM_FRAME_DESC: "選擇完整場景或具名畫框以插入為圖片。選擇預設選項以將繪圖插入為可嵌入元素。",
   UIFM_ANCHOR: "錨定為原始大小的 100%",
   UIFM_ANCHOR_DESC:
     "這是一個專業功能，請在瞭解其作用的情況下再使用。啟用後，即使你在 Excalidraw 中調整了匯入影像的大小，下次開啟繪圖時，該影像仍會恢復為原始大小的 100%。當你將一個獨立的 Excalidraw 點子嵌入到另一份筆記中，並希望保持文字和圖示的相對尺寸時，這會很有用。",

@@ -183,9 +183,12 @@ export class VisualResources {
     if (resource.locator.provider !== "vault") return [];
     const file = this.sourceFile(resource);
     if (!file || !this.plugin.isExcalidrawFile(file)) return [];
-    if (file.stat.size > COLD_DRAWING_BYTES && resource.frames?.length) return resource.frames;
-    if (file.stat.size > DRAWING_PREVIEW_SOURCE_BYTES) return [];
-    return this.inspectFrames(file, scriptName);
+    const frames = file.stat.size > COLD_DRAWING_BYTES && resource.frames?.length
+      ? resource.frames
+      : file.stat.size <= DRAWING_PREVIEW_SOURCE_BYTES ? await this.inspectFrames(file, scriptName) : [];
+    return frames.length && this.thumbnailFrameName(file)?.trim()
+      ? [this.frameResource(file, "", t("FRAME_WHOLE"), []), ...frames]
+      : frames;
   }
 
   private async inspectFrames(file: TFile, scriptName?: string): Promise<VisualResource[]> {
@@ -227,7 +230,7 @@ export class VisualResources {
   public async curatedFrames(scriptName?: string): Promise<VisualResource[]> {
     const grouped = new Map<string, Set<string>>();
     for (const { locator } of this.collections.curated) {
-      if (locator.provider !== "vault" || !locator.frame) continue;
+      if (locator.provider !== "vault" || locator.frame === undefined) continue;
       const frames = grouped.get(locator.path) ?? new Set<string>();
       frames.add(locator.frame);
       grouped.set(locator.path, frames);
@@ -236,6 +239,7 @@ export class VisualResources {
     for (const [path, ids] of grouped) {
       const file = this.plugin.app.vault.getFileByPath(path);
       if (!file || !this.plugin.isExcalidrawFile(file)) continue;
+      if (ids.delete("")) results.push(this.frameResource(file, "", t("FRAME_WHOLE"), []));
       // Large drawings can supply named references from metadata. Preserve
       // those saved curation keys even if the drawing later becomes smaller.
       for (const name of indexedVisualFrameNames(readVisualResourceCandidate(this.plugin, file))) {
@@ -274,8 +278,12 @@ export class VisualResources {
     if (file) await this.plugin.app.workspace.openLinkText(this.link(resource, file), "", "tab");
   }
 
+  private frameSubpath(resource: VisualResource): string | undefined {
+    if (resource.locator.provider === "vault" && resource.locator.frame !== undefined) return "#^frame=" + resource.locator.frame;
+  }
+
   private link(resource: VisualResource, file: TFile): string {
-    return file.path + (resource.locator.provider === "vault" && resource.locator.frame ? "#^frame=" + resource.locator.frame : "");
+    return file.path + (this.frameSubpath(resource) ?? "");
   }
 
   /** Route eligible gallery cards through Obsidian's Page Preview and its modifier settings. */
@@ -330,7 +338,7 @@ export class VisualResources {
     const path = target.path;
     const valid = () => !this.disposed && active() && view.file === target && target.path === path &&
       vault.getFileByPath(path) === target && writableDocument(view);
-    const subpath = resource.locator.provider === "vault" && resource.locator.frame ? "#^frame=" + resource.locator.frame : undefined;
+    const subpath = this.frameSubpath(resource);
     try {
       const source = this.sourceFile(resource);
       if (!source || !valid()) return;
@@ -409,7 +417,7 @@ export class VisualResources {
       }
       if (!isNote && !this.plugin.isExcalidrawFile(source) && !IMAGE_TYPES.includes(source.extension.toLowerCase())) return [];
       const id = isNote ? ea.addText(center.x, center.y, "[[" + link + "]]") :
-        await ea.addImage(0, 0, resource.locator.frame ? link : source, true);
+        await ea.addImage(0, 0, frameId === undefined ? source : link, true);
       const element = ea.getElement(id);
       if (!element) return [];
       if ((resource.kind === "icon" || !!scriptName) && !isNote) {
@@ -513,8 +521,7 @@ export class VisualResources {
     if (!this.canDropInMarkdown(transfer, target) || transfer.getData(DRAG_TYPE) !== this.drag.token) return null;
     const { resource, file } = this.drag;
     this.endDrag();
-    const frame = resource.locator.provider === "vault" && resource.locator.frame;
-    return this.markdownLink(file, target, frame ? "#^frame=" + frame : undefined);
+    return this.markdownLink(file, target, this.frameSubpath(resource));
   }
 
   /** Consume a drop once in the receiving drawing. */
@@ -545,16 +552,20 @@ export class VisualResources {
         .map(source => [source.path, source.stat.mtime, source.stat.size]);
       memo?.set(file, dependencies);
     }
-    const rendition = drawing && resource.locator.provider === "vault" && !resource.locator.frame ? this.exportedPreview(file, dark) : null;
-    const thumbnail: unknown = drawing ? this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[FRAME_THUMBNAIL_PROPERTY] : null;
+    const rendition = drawing && resource.locator.provider === "vault" && resource.locator.frame === undefined ? this.exportedPreview(file, dark) : null;
+    const thumbnail = drawing ? this.thumbnailFrameName(file) : undefined;
     return JSON.stringify([visualResourceKey(resource.locator), !!drawing, file?.stat.mtime, file?.stat.size, dark, dependencies ?? [],
-      rendition?.path, rendition?.stat.mtime, typeof thumbnail === "string" ? thumbnail : null]);
+      rendition?.path, rendition?.stat.mtime, thumbnail ?? null]);
+  }
+
+  private thumbnailFrameName(file: TFile): string | undefined {
+    const value: unknown = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[FRAME_THUMBNAIL_PROPERTY];
+    return typeof value === "string" ? value : undefined;
   }
 
   private exportedPreview(file: TFile, dark: boolean): TFile | null {
     const vault = this.plugin.app.vault;
-    const thumbnail: unknown = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[FRAME_THUMBNAIL_PROPERTY];
-    if (typeof thumbnail === "string" && thumbnail.trim()) return null;
+    if (this.thumbnailFrameName(file)?.trim()) return null;
     const theme = dark ? "dark" : "light";
     const extensions = [theme + ".png", theme + ".svg"];
     if (!dark) extensions.push("png", "svg");
@@ -584,7 +595,7 @@ export class VisualResources {
       const epoch = this.previewEpoch;
       const pending = this.drawingPreviewQueue.then(async () => {
         if (this.disposed || !active() || this.sourceFile(resource) !== file || file.path !== path || file.stat.mtime !== mtime) return null;
-        const rendition = !frame && this.exportedPreview(file, dark);
+        const rendition = frame === undefined && this.exportedPreview(file, dark);
         if (rendition) return this.plugin.app.vault.getResourcePath(rendition);
         const current = () => !this.disposed && active() && this.sourceFile(resource) === file && file.path === path && file.stat.mtime === mtime;
         const persistent = () => epoch === this.previewEpoch && this.plugin.settings.allowImageCache;
@@ -594,7 +605,7 @@ export class VisualResources {
         if (!current()) return null;
         let image = png && persistent() ? await blobToDataURL(png) : null;
         // The shared embed cache can contain a light export under a dark-canvas key.
-        if (!image && !frame && !dark) {
+        if (!image && frame === undefined && !dark) {
           const loader = new EmbeddedFilesLoader(this.plugin, dark);
           const result = await loader.getObsidianImage(file, 0, {
             cachedExcalidrawMaxBytes: DRAWING_PREVIEW_BYTES,
@@ -611,7 +622,7 @@ export class VisualResources {
             ? previous.scene : await readDrawingPreviewScene(this.plugin.app.vault, file, DRAWING_PREVIEW_SCENE_LENGTH);
           if (!current()) return null;
           if (scene.elements.length <= MAX_THUMBNAIL_ELEMENTS) this.previewScene = { file, path, mtime, scene };
-          const thumbnail: unknown = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[FRAME_THUMBNAIL_PROPERTY];
+          const thumbnail = this.thumbnailFrameName(file);
           rendered = await rasterizeDrawingResource(this.plugin, file, scene, frame, thumbnail, dark, current);
           if (rendered && current()) image = await blobToDataURL(rendered);
         }

@@ -2197,7 +2197,7 @@ export default {
   //UniversalInsertFileModal.ts
   UIFM_TITLE: "Insertar archivo desde la bóveda",
   UIFM_SECTION_HEAD: "Seleccionar encabezado de sección",
-  UIFM_FRAME_DESC: "Elige un marco con nombre para insertarlo como imagen. Selecciona la opción predeterminada para insertar el dibujo como elemento incrustable.",
+  UIFM_FRAME_DESC: "Elige la escena completa o un marco con nombre para insertarlo como imagen. Selecciona la opción predeterminada para insertar el dibujo como elemento incrustable.",
   UIFM_ANCHOR: "Anclar al 100% del tamaño original",
   UIFM_ANCHOR_DESC:
     "Esta es una función Pro, úsala solo si entiendes cómo funciona. Si se activa, incluso si cambias el tamaño de la imagen importada en Excalidraw, la próxima vez que abras el dibujo, la imagen volverá al 100% de su tamaño. Esto es útil para incrustar una idea atómica de Excalidraw en otra nota y preservar el tamaño relativo del texto y los íconos.",
