@@ -566,7 +566,7 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
               events,
             };
             selectAll = doc.querySelector(
-              '.context-menu [data-testid="selectAll"] button',
+              '.context-menu button[data-testid="selectAll"], .context-menu [data-testid="selectAll"] button',
             );
             return selectAll;
           }, "trusted context-menu selection action");

@@ -367,7 +367,7 @@ async function exerciseContextMenu(c, env) {
         y: bounds.top + bounds.height * 0.35,
       })).find(point => {
         const hit = doc.elementFromPoint(point.x, point.y);
-        return hit && view.contentEl.contains(hit) && !hit.closest(".context-menu-popover");
+        return hit && view.contentEl.contains(hit) && !hit.closest(".context-menu, .context-menu-popover");
       });
       check(far, "No interaction target outside the context menu");
       if (touch) {

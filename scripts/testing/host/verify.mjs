@@ -14,6 +14,7 @@ import { runEmbedControlsScenario } from "./embedControls.mjs";
 import { runEmbedRegressionsScenario } from "./embedRegressions.mjs";
 import { runEmbedReliabilityScenario } from "./embedReliability.mjs";
 import { runFrameSemanticsScenario } from "./frameSemantics.mjs";
+import { runContextMenuScenario } from "./contextMenu.mjs";
 import { runIssueRegressionsScenario } from "./issueRegressions.mjs";
 import { runObsidianCompatibilityScenario } from "./obsidianCompatibility.mjs";
 import { runGroupedLinkClickScenario } from "./groupedLinkClick.mjs";
@@ -105,6 +106,7 @@ const embedControls = coreScenarios || process.argv.includes("--embed-controls")
 const embedRegressions = coreScenarios || process.argv.includes("--embed-regressions");
 const embedReliability = coreScenarios || process.argv.includes("--embed-reliability");
 const frameSemantics = coreScenarios || process.argv.includes("--frame-semantics");
+const contextMenu = coreScenarios || process.argv.includes("--context-menu");
 const issueInvestigations = process.argv.includes("--issue-investigations");
 const issueRegressions = coreScenarios || issueInvestigations || process.argv.includes("--issue-regressions");
 const obsidianCompatibility = coreScenarios || process.argv.includes("--obsidian-compatibility");
@@ -196,6 +198,7 @@ const flags = [
   "--embed-regressions",
   "--embed-reliability",
   "--frame-semantics",
+  "--context-menu",
   "--issue-regressions",
   "--obsidian-compatibility",
   "--issue-investigations",
@@ -396,6 +399,7 @@ try {
         ...(embedRegressions ? [runEmbedRegressionsScenario] : []),
         ...(embedReliability ? [runEmbedReliabilityScenario] : []),
         ...(frameSemantics ? [runFrameSemanticsScenario] : []),
+        ...(contextMenu ? [runContextMenuScenario] : []),
         ...(obsidianCompatibility ? [runObsidianCompatibilityScenario] : []),
         ...(issueRegressions ? [context => runIssueRegressionsScenario({ ...context, investigateTray: issueInvestigations })] : []),
         ...(groupedLinkClick ? [runGroupedLinkClickScenario] : []),

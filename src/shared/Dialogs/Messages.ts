@@ -18,12 +18,17 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 <div class="ex-coffee-div"><a href="${URLs.KO_FI_COM_ZSOLT}"><img src="${URLs.CDN_KO_FI_COM_CDN_KOFI3_PNG}" border="0" alt="Buy Me a Coffee at ko-fi.com"  height=45></a></div>
 `,
 "2.30.0": `
+${getYouTubeDiv("ocZ42aXcBMg")}
+
 ## New and improved
 - **Unlimited custom fonts.** Open **Configure fonts** at the bottom of the font picker in the scene to preview and manage vault fonts, filter and save Google Fonts for offline use, and download the CJK handwriting extension. The **Custom** tag identifies fonts that may fall back to default fonts on Excalidraw.com.
 - **Visual Resource Manager.** Browse thumbnails of icons, excalidraw drawings, named frames, stencils, Lucide icons, and raster images (png, jpg, gif, etc.). Organize items with Collections and insert visual assets into Excalidraw, Markdown, or Obsidian Canvas.
 - **Insert Any File** now inserts files with a single available format directly, no more unnecessary confirmation clicks. For nested excalidraw drawings, if available,choose a named frame from the insert dialog.
 - Edit a selected LaTeX formula with its pencil button. Set its default ink from the stroke color picker. New formulas use the current stroke color.
 - Hide the drawing embed toolbar in Markdown Reading view and Live Preview from the plugin embed settings. [#3070](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3070)
+
+## New from Excalidraw.com
+- **Pie wedges.** Select an ellipse and choose **Convert to pie slice** from the context menu or command palette, then drag the slice’s straight edges to rotate it or adjust how much of the ellipse it covers. [#12849](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/12849)
 
 ## New in ExcalidrawAutomate
 - Excalidraw Automate scripts can render saved Markdown drawing embeds as SVG or PNG with the same thumbnail, frame, and sizing rules as Obsidian.
