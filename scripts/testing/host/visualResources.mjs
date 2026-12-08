@@ -96,10 +96,18 @@ async function exercise(c, drawingPath, library, catalog) {
     .find(button => button.getAttribute("aria-label") === "Resource probe");
   const count = () => api.getSceneElements().length;
   const locator = { provider: "vault", path: svg.path };
+  const frameworkCommands = ["thinking-frameworks-new-drawing", "thinking-frameworks-library"].map(name => id + ":" + name);
+  const frameworkSettings = () => plugin.settingsTab.getGeneralDrawingFolderSpecs()
+    .map(spec => spec.control?.key).filter(key => key === "frameworkFolder" || key === "frameworksOnBlank");
   let persistedThumbnail;
   let persistedFrame;
   await runCase("native:visual-resources:palette-and-insertion", async () => {
     const indexedResources = await plugin.visualResources.list();
+    check(!plugin.frameworksEnabled && !indexedResources.some(resource => resource.locator.provider === "framework") &&
+      !frameworkSettings().length && frameworkCommands.every(command => !app.commands.commands[command]),
+      "Frameworks appeared in settings, discovery or the command palette by default");
+    check((await plugin.prepareInteractiveDrawing()).kind === "ready" && !view.ownerDocument.querySelector(".excalidraw-framework-picker"),
+      "Creating a drawing with the feature hidden should skip the picker");
     const indexed = indexedResources.find(resource => resource.source === svg.path);
     check(indexed?.kind === "icon", "Vault icon is absent from discovery results");
     const initial = count();
@@ -192,6 +200,11 @@ async function exercise(c, drawingPath, library, catalog) {
     const filterButton = panel.querySelector('button[aria-label="' + plugin.getLabel("VR_FILTER") + '"]');
     filterButton.click();
     const presetTypes = () => [...panel.querySelectorAll(".excalidraw-resource-filter-popover input")];
+    check(!presetTypes().some(input => input.dataset.filter === "framework"), "Frameworks appeared in the filter by default");
+    plugin.ea.plugin.enableFrameworks(true);
+    check(frameworkSettings().length === 2 && frameworkCommands.every(command => app.commands.commands[command]),
+      "The console switch did not restore framework settings and commands");
+    filterButton.click();
     check(presetTypes().some(input => input.dataset.filter === "lucide") &&
       presetTypes().some(input => input.dataset.filter === "framework") &&
       presetTypes().filter(input => !input.dataset.filter.includes(":") && input.checked).map(input => input.dataset.filter).join(",") === "icon",
@@ -204,7 +217,8 @@ async function exercise(c, drawingPath, library, catalog) {
     const image = api.getSceneElements().find(element => element.type === "image");
     check(image && image.width === 180, "Vault icon did not keep the existing width");
     return { assertions: ["vault icon discovered and rendered", "native modifier hover previews vault SVG and drawing, and skips Lucide", "double-click opens without inserting",
-      "changing target cancels pending insertion", "one panel serves both presets", "linked icon keeps its configured width"],
+      "changing target cancels pending insertion", "one panel serves both presets", "linked icon keeps its configured width",
+      "frameworks stay hidden until enabled through ea.plugin"],
       linkedImage: image.id, samePanel: true, doubleClickInsertions: 0 };
   });
   await runCase("native:visual-resources:panel-controls", async () => {
@@ -1162,6 +1176,11 @@ async function exercise(c, drawingPath, library, catalog) {
     await app.plugins.enablePlugin(id);
     await c.waitFor(() => app.plugins.plugins[id]?.isReady && app.plugins.plugins[id] !== previous, "fresh plugin startup");
     plugin = app.plugins.plugins[id];
+    check(!plugin.frameworksEnabled && !frameworkSettings().length && frameworkCommands.every(command => !app.commands.commands[command]),
+      "The console switch persisted across plugin reload");
+    plugin.ea.plugin.enableFrameworks(true);
+    plugin.ea.plugin.enableFrameworks(false);
+    check(frameworkCommands.every(command => !app.commands.commands[command]), "Disabling frameworks left commands registered");
     await plugin.visualResources.collections.refresh();
     check(plugin.settings.visualResources.filters.join(",") === "lucide,other", "General browser filters changed after startup");
     check(plugin.visualResourcePanel.filters.includes("image") && !plugin.visualResourcePanel.filters.includes("other"),

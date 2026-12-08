@@ -31,7 +31,7 @@ export class VisualResourcePanel {
   private disposed = false;
   private revealing = 0;
   private refresh = () => {};
-  private reload = () => {};
+  private reload: (frameworksChanged?: boolean) => void = () => {};
   private search: HTMLInputElement | null = null;
   private menu: Menu | null = null;
   private readonly menus: VisualResourceMenus;
@@ -45,7 +45,8 @@ export class VisualResourcePanel {
   private get preferences() { return this.plugin.settings.visualResources; }
   private get script() { return this.mode.kind === "icon" ? this.mode.scriptName : undefined; }
   private get availableFilters(): readonly VisualResourceFilter[] {
-    return isDocumentTarget(this.target) ? ["icon", "image", "drawing"] : VISUAL_RESOURCE_FILTERS;
+    if (isDocumentTarget(this.target)) return ["icon", "image", "drawing"];
+    return this.plugin.frameworksEnabled ? VISUAL_RESOURCE_FILTERS : VISUAL_RESOURCE_FILTERS.filter(key => key !== "framework");
   }
   private get filters(): readonly VisualResourceFilter[] {
     const saved = this.script ? this.iconFilters : this.preferences.filters ?? VISUAL_RESOURCE_FILTERS;
@@ -53,6 +54,11 @@ export class VisualResourcePanel {
   }
   private get groups(): string[] | undefined {
     return this.script ? this.preferences.iconGroups?.[this.script] ?? this.service.iconSettings(this.script).groups : this.preferences.groups;
+  }
+
+  /** Reconcile an open filter menu, collection and gallery after the console switch changes. */
+  public refreshFrameworkAvailability(): void {
+    this.reload(true);
   }
 
   public openFromWorkspace(scriptName?: string): Promise<void> {
@@ -297,7 +303,19 @@ export class VisualResourcePanel {
       if (!reset) main.scrollTop = scroll;
     };
     this.refresh = () => refresh(false);
-    const reload = () => {
+    const reload = (frameworksChanged = false) => {
+      if (frameworksChanged) {
+        closeFilters();
+        this.menu?.hide();
+        if (!this.plugin.frameworksEnabled) {
+          if (this.collection.startsWith("library:") && data.some(resource => resource.locator.provider === "framework" &&
+              this.menus.collections.includes(resource, this.collection))) this.collection = "";
+          for (const [key, resource] of this.selection ?? []) {
+            if (resource.locator.provider === "framework") this.selection.delete(key);
+          }
+        }
+        refresh(false);
+      }
       const revision = ++load;
       loading = true;
       status.setText(t("VR_LOADING"));

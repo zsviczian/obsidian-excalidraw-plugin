@@ -11,7 +11,7 @@ Open **Visual Resource Manager** from the Excalidraw command palette or use the 
 | Insert an SVG into a drawing | Choose **Insert linked SVG** or **Insert as editable strokes**. | Stroke insertion asks whether to record a source link. Pick a document property or use `excalidraw-svg-sources`. With K-Plex enabled, choose a relationship direction and one of its configured fields. **SVG stroke options** lets you set defaults while browsing. |
 | Add a visual to a note or Canvas | Open **Visual Resource Manager** from an editable Markdown note or Canvas, then select an image, drawing, or frame. | The browser shows vault resources in these editors. Markdown accepts a click or a drop at the pointer. Canvas adds a file node with the frame reference. |
 | Work with several results at once | Choose **Select multiple resources**, check items, then choose **Actions for selected resources**. | Add items to collections, move eligible stencils, or insert the selection into the current drawing in a single undo step. |
-| Switch collections or adjust the gallery | Use **Collections** beside Search to browse, or use **Collections** on a card to change the item's membership. | **Favorites** is built in. Stencil and framework files appear as collections when their resource type is selected. Their names come from the filenames. |
+| Switch collections or adjust the gallery | Use **Collections** beside Search to browse, or use **Collections** on a card to change the item's membership. | **Favorites** is built in. Stencil files appear as collections when **Stencils** is selected. Their names come from the filenames. |
 
 Drag the divider to resize the gallery and frame selector, or focus it and use the Up and Down arrow keys. On desktop, double-click a vault resource to open its source, or drag it to an Excalidraw drawing to insert it at the drop position. Hold Ctrl (Cmd on macOS) and hover over a vault image or drawing to open Obsidian’s Page Preview. The Page Preview settings control whether the modifier is required.
 
@@ -20,12 +20,6 @@ Drawings reuse fresh exports and suitable cached previews. Otherwise, the browse
 With image caching enabled, Excalidraw keeps the generated drawing and frame PNGs in a device-local IndexedDB cache with a 100 MiB budget. It evicts the least recently used entries when full, follows the local image cache retention setting, and refreshes previews when their sources change. Use **Purge Cache** under image caching settings to clear it.
 
 Open **Visual Resource Manager settings** to edit one discovery rule at a time, page through rules, and test them against vault filenames. Frame search rules add search keywords without hiding frames from the selected drawing. The options below the tester control excluded folders, size, and light and dark thumbnail backgrounds.
-
-When **Offer Thinking Frameworks when creating a drawing** is enabled, new drawings start with the regular template selection, then offer a framework. A single configured template is applied automatically. The picker shares the browser's **Collections**, grid or list, and settings controls. Select a framework to place its editable elements beside the template content. **Empty canvas** continues without a framework and still applies your regular drawing template. Use the toggle at the bottom to turn off future prompts. The **Create drawing with a Thinking Framework** command opens the picker at any time.
-
-Open the **Thinking Framework Library** from the picker or run **Browse Thinking Framework Libraries**. When the configured folder has no usable frameworks, the picker offers the catalog directly. Select the libraries you want and choose **Download or update selected**. The plugin downloads the selected files from its GitHub repository into the configured **Thinking Frameworks folder**. Installed files work offline. If you select a local copy that differs from the published or previously installed version, Excalidraw asks before replacing it.
-
-With the plugin's version-update preference enabled, Excalidraw checks for newer revisions of catalog-managed libraries at most once every 24 hours. Updates are marked in the catalog and applied when you select them.
 
 ## Vault data
 
