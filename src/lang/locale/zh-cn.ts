@@ -1302,7 +1302,7 @@ export default {
     `<b>关闭：</b>鼠标悬停在 <code>[[内部链接]]</code> 上，并且按住 ${labelCTRL()} 才能预览。`,
   LINKOPACITY_NAME: "链接标识的不透明度",
   LINKOPACITY_DESC:
-    "含有链接的元素，其右上角的链接标识的不透明度。0 为完全透明，1 为完全不透明。",
+    "含有链接的元素，其右上角的链接标识的不透明度。0 全透明 ⟺ 1 不透明。",
   LINK_CTRL_CLICK_NAME: `按住 ${labelCTRL()} 并点击含有 [[链接]] 或 [别名](链接) 的文本来打开链接`,
   LINK_CTRL_CLICK_DESC:
     "如果此功能影响到您使用某些原版 Excalidraw 功能，可将其关闭。" +
