@@ -109,6 +109,7 @@ export class CommandManager {
   public insertMDDialog: InsertMDDialog;
   public taskbone: Taskbone;
   public forceSaveCommand: Command;
+  private frameworkCommandsRegistered = false;
 
   get settings(): ExcalidrawSettings {
     return this.plugin.settings;
@@ -151,6 +152,7 @@ export class CommandManager {
     try {
       this.taskbone = new Taskbone(this.plugin);
       this.registerCommands();
+      this.setFrameworkCommands(this.plugin.frameworksEnabled);
     } catch (e) {
       new Notice("Error registering commands", 6000);
       console.error("Error registering commands", e);
@@ -184,6 +186,30 @@ export class CommandManager {
 
   private addCommand(command: Command): Command {
     return this.plugin.addCommand(command);
+  }
+
+  /** Register commands only while the experimental framework UI is available. */
+  public setFrameworkCommands(enabled: boolean): void {
+    if (this.frameworkCommandsRegistered === enabled) return;
+    this.frameworkCommandsRegistered = enabled;
+    if (!enabled) {
+      this.plugin.removeCommand("thinking-frameworks-new-drawing");
+      this.plugin.removeCommand("thinking-frameworks-library");
+      return;
+    }
+    this.addCommand({
+      id: "thinking-frameworks-new-drawing",
+      name: t("VR_NEW_WITH_FRAMEWORK"),
+      callback: async () => {
+        const prepared = await this.plugin.prepareInteractiveDrawing(true);
+        if (prepared.kind === "ready") await this.plugin.createAndOpenDrawing(getDrawingFilename(this.settings), "new-tab", undefined, prepared.data);
+      },
+    });
+    this.addCommand({
+      id: "thinking-frameworks-library",
+      name: t("VR_BROWSE_FRAMEWORK_LIBRARIES"),
+      callback: () => { void this.plugin.visualResources.openFrameworkLibrary(); },
+    });
   }
 
   private registerCommands() {
@@ -564,20 +590,6 @@ export class CommandManager {
       name: t("VR_ICON_LIBRARY"),
       callback: () => { void this.plugin.visualResourcePanel.openFromWorkspace("Icon Library"); },
     });
-    this.addCommand({
-      id: "thinking-frameworks-new-drawing",
-      name: t("VR_NEW_WITH_FRAMEWORK"),
-      callback: async () => {
-        const prepared = await this.plugin.prepareInteractiveDrawing(true);
-        if (prepared.kind === "ready") await this.plugin.createAndOpenDrawing(getDrawingFilename(this.settings), "new-tab", undefined, prepared.data);
-      },
-    });
-    this.addCommand({
-      id: "thinking-frameworks-library",
-      name: t("VR_BROWSE_FRAMEWORK_LIBRARIES"),
-      callback: () => { void this.plugin.visualResources.openFrameworkLibrary(); },
-    });
-
     this.addCommand({
       id: "excalidraw-open",
       name: t("OPEN_EXISTING_NEW_PANE"),

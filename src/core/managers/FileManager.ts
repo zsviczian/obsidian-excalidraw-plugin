@@ -144,9 +144,14 @@ export class PluginFileManager {
 
   public destroy() {
     this.disposed = true;
+    this.closeFrameworkPickers();
+    this.excalidrawFiles.clear();
+  }
+
+  /** Dismiss pending framework choices when the feature is hidden or the manager unloads. */
+  public closeFrameworkPickers(): void {
     for (const picker of this.frameworkPickers) picker.close();
     this.frameworkPickers.clear();
-    this.excalidrawFiles.clear();
   }
 
   public async createDrawing(
@@ -209,7 +214,7 @@ export class PluginFileManager {
     const selection = await this.selectTemplate();
     if (selection.kind === "cancel") return selection;
     const template = selection.kind === "template" ? selection.file : undefined;
-    if (!this.plugin.visualResources || (!forceFramework && !this.settings.frameworksOnBlank)) {
+    if (!this.plugin.frameworksEnabled || !this.plugin.visualResources || (!forceFramework && !this.settings.frameworksOnBlank)) {
       return this.finishInteractiveDrawing(template);
     }
     const picker = new ThinkingFrameworksPicker(this.plugin);

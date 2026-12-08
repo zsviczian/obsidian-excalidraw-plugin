@@ -60,9 +60,8 @@ export class VisualResources {
   constructor(private readonly plugin: ExcalidrawPlugin) {
     this.collections = plugin.addChild(new ResourceCollections(plugin));
     this.frameworks = new FrameworkCatalog(plugin);
-    const checkForFrameworkUpdates = () => { void this.frameworks.updates().catch(() => {}); };
-    checkForFrameworkUpdates();
-    plugin.registerInterval(window.setInterval(checkForFrameworkUpdates, FRAMEWORK_CATALOG_CHECK_INTERVAL));
+    this.refreshFrameworkAvailability();
+    plugin.registerInterval(window.setInterval(() => this.refreshFrameworkAvailability(), FRAMEWORK_CATALOG_CHECK_INTERVAL));
     const owner = plugin.app.workspace.containerEl.ownerDocument.defaultView;
     this.thumbnailCache = new DrawingThumbnailCache(owner, "Excalidraw Visual Resources " + plugin.app.appId,
       () => plugin.settings.imageCacheRetentionDays ?? 30);
@@ -81,7 +80,7 @@ export class VisualResources {
 
   /** Open the shared catalog dialog and settle when the user returns to the picker or workspace. */
   public openFrameworkLibrary(): Promise<void> {
-    if (this.disposed) return Promise.resolve();
+    if (this.disposed || !this.plugin.frameworksEnabled) return Promise.resolve();
     if (this.frameworkLibrary) return this.frameworkLibrary.closed;
     let finish: () => void;
     const closed = new Promise<void>(resolve => { finish = resolve; });
@@ -92,6 +91,12 @@ export class VisualResources {
     this.frameworkLibrary = { dialog, closed };
     dialog.open();
     return closed;
+  }
+
+  /** Refresh the enabled catalog or close it when the feature is hidden. */
+  public refreshFrameworkAvailability(): void {
+    if (this.plugin.frameworksEnabled) void this.frameworks.updates().catch(() => {});
+    else this.frameworkLibrary?.dialog.close();
   }
 
   /** Read compatible script settings as defaults without altering the installed script. */
@@ -159,12 +164,17 @@ export class VisualResources {
       result.push({ locator: { provider: "lucide", icon: icon.icon }, kind: "icon", title: icon.name, source: "Lucide", keywords: [icon.icon] });
     }
     if (progress) progress([...result].sort((a, b) => a.title.localeCompare(b.title)));
-    const [stencils, frameworks] = await Promise.all([this.plugin.stencilLibraryManager.getResourceLibraries(), this.frameworks.list()]);
+    const [stencils, frameworks] = await Promise.all([
+      this.plugin.stencilLibraryManager.getResourceLibraries(),
+      this.plugin.frameworksEnabled ? this.frameworks.list() : [] as const,
+    ]);
     for (const { item, path } of stencils.items) {
       result.push({ locator: { provider: "stencil", id: item.id, path }, kind: "stencil",
         title: item.name || item.id, source: path ?? t("VR_DEFAULT_LIBRARY"), keywords: [], previewElements: item.elements });
     }
-    for (const { item, path } of frameworks) result.push(frameworkResource(path, item));
+    if (this.plugin.frameworksEnabled) {
+      for (const { item, path } of frameworks) result.push(frameworkResource(path, item));
+    }
     return result.sort((a, b) => a.title.localeCompare(b.title));
   }
 
@@ -243,7 +253,9 @@ export class VisualResources {
 
   /** Resolve a library item by its current provider and owner. */
   public async libraryItem(locator: VisualResourceLocator): Promise<LibraryItem | undefined> {
-    if (locator.provider === "framework") return (await this.frameworks.items(locator.path)).find(item => item.id === locator.id);
+    if (locator.provider === "framework" && this.plugin.frameworksEnabled) {
+      return (await this.frameworks.items(locator.path)).find(item => item.id === locator.id);
+    }
     if (locator.provider !== "stencil") return;
     const library = await this.plugin.stencilLibraryManager.getResourceLibraries();
     return library.items.find(({ item, path }) => item.id === locator.id && locator.path === path)?.item;

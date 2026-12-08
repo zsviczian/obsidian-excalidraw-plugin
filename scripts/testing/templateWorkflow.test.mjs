@@ -80,6 +80,13 @@ test('both interactive entry points run the framework picker after regular templ
   for (const force of [false, true]) {
     calls.length = 0;
     assert.equal((await manager.prepareInteractiveDrawing(force)).data, 'prepared');
+    assert.deepEqual(calls, ['template', [template, undefined]], 'hidden frameworks leave template-only creation intact');
+  }
+
+  manager.plugin.frameworksEnabled = true;
+  for (const force of [false, true]) {
+    calls.length = 0;
+    assert.equal((await manager.prepareInteractiveDrawing(force)).data, 'prepared');
     assert.deepEqual(calls, ['template', 'framework', [template, item]]);
   }
 

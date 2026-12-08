@@ -229,6 +229,7 @@ export default class ExcalidrawPlugin extends Plugin {
   //private slob:string;
   public loadTimestamp: number;
   public isReady = false;
+  private showFrameworks = false;
   private settingsReady: boolean = false;
   public wasPenModeActivePreviously: boolean = false;
   public popScope: (() => void) | null = null;
@@ -734,6 +735,22 @@ export default class ExcalidrawPlugin extends Plugin {
 
   public openFontSettings(): void {
     this.settingsTab.openFontSettings();
+  }
+
+  /** @internal Whether the experimental Thinking Frameworks UI is enabled this session. */
+  public get frameworksEnabled(): boolean {
+    return this.showFrameworks;
+  }
+
+  /** @internal Enable or hide Thinking Frameworks for this plugin session from the console. */
+  public enableFrameworks(enabled: boolean): void {
+    if (this.showFrameworks === enabled) return;
+    this.showFrameworks = enabled;
+    this.commandManager?.setFrameworkCommands(enabled);
+    this.visualResources?.refreshFrameworkAvailability();
+    if (!enabled) this.fileManager?.closeFrameworkPickers();
+    this.visualResourcePanel?.refreshFrameworkAvailability();
+    this.refreshSettingsTab();
   }
 
   /** Removes plugin-owned runtime fonts from all open documents. */

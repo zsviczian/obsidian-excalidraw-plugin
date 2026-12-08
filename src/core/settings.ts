@@ -1721,7 +1721,7 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
 
   private getGeneralDrawingFolderSpecs(): SettingSpec[] {
     let previousFolder = "";
-    return [
+    const frameworks: SettingSpec[] = this.plugin.frameworksEnabled ? [
       {
         name: t("VR_FRAMEWORK_FOLDER"),
         desc: t("VR_FRAMEWORK_FOLDER_DESC"),
@@ -1731,6 +1731,9 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
         name: t("VR_PROMPT_ON_BLANK"),
         control: { type: "toggle", key: "frameworksOnBlank" },
       },
+    ] : [];
+    return [
+      ...frameworks,
       {
         name: t("FOLDER_NAME"),
         desc: fragWithHTML(t("FOLDER_DESC")),
