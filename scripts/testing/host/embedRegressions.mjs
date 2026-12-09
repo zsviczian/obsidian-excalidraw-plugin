@@ -425,6 +425,7 @@ async function exercise(c, env, template, modifier, context, font) {
     p.settings.desktopUIMode = "full";
     const lib = p.getCLIRuntime();
     const missingFamily = "com.sketch-your-mind.excalidraw.vault:" + missingPath;
+    let systemCapability;
     try {
       const manager = p.getFontManager();
       await manager.registry.migrateSlots();
@@ -544,6 +545,8 @@ async function exercise(c, env, template, modifier, context, font) {
       await c.waitFor(() => panel()?.textContent.includes("Set up additional fonts"), "first Configure fonts opens setup");
       check(panel().textContent.includes("one-time setup") && panel().textContent.includes("legacy local font"),
         "the introduction did not explain setup or the legacy local font");
+      check(panel().textContent.includes("System fonts (this device)") &&
+        panel().textContent.includes("without copying them into your vault"), "the font overview omits the system font disclosure");
       check(stepLabel() === "1Font types" && panel().querySelectorAll(".excalidraw-font-setup-steps li").length === 2,
         "the overview did not show the current step and the next step");
       await checkWidths(panel());
@@ -1244,6 +1247,57 @@ async function exercise(c, env, template, modifier, context, font) {
       const detached = await p.ea.renderMarkdownDrawingEmbed(view.file.path, {sourcePath: note.path, format: "svg"});
       check(detached?.kind === "svg" && !detached.svg.innerHTML.includes("data:font/otf"),
         "the detached export redistributed a restricted vault font");
+
+      const system = manager.system;
+      const permission = await win.navigator.permissions.query({name: "local-fonts"}).catch(() => undefined);
+      systemCapability = {discoveryAPI: system.supported(win), permission: permission?.state, visible: !doc.hidden};
+      if (systemCapability.discoveryAPI && permission?.state === "granted" && !doc.hidden && /Windows/.test(win.navigator.userAgent)) {
+        try {
+          const [installedFace] = await win.queryLocalFonts({postscriptNames: ["ArialMT"]});
+          systemCapability.discovered = Boolean(installedFace);
+          if (installedFace) {
+            systemCapability.byteAccess = (await installedFace.blob()).size > 0;
+            systemCapability.localRendering = (await new win.FontFace("excalidraw-test-system", 'local("ArialMT")').load()).status === "loaded";
+          }
+        } catch (error) { systemCapability.error = error.name; }
+      }
+      const preferenceKey = "excalidraw-system-fonts-v1";
+      const previousDevicePreferences = app.loadLocalStorage(preferenceKey);
+      const nativeQuery = Object.getOwnPropertyDescriptor(win, "queryLocalFonts");
+      const name = "ExcalidrawTest-Regular";
+      const systemFamily = "com.sketch-your-mind.excalidraw.system:" + name;
+      let reads = 0;
+      Object.defineProperty(win, "queryLocalFonts", {configurable: true, value: async () => [{
+        postscriptName: name, fullName: "Excalidraw Test", family: "Excalidraw Test", style: "Regular",
+        blob: async () => { reads++; return new win.Blob([bytes]); },
+      }]});
+      try {
+        system.disconnect();
+        await system.requestAccess(win);
+        check(system.shown && !system.embedding && reads === 0, "system-font consent read font bytes or enabled SVG embedding");
+        const [systemText] = lib.restoreElements([{...text, id: "device-font", fontFamily: systemFamily, y: 540}], null);
+        api.updateScene({elements: [...api.getSceneElements(), systemText], captureUpdate: "NEVER"});
+        await c.waitFor(() => lib.Fonts.isFamilyLoaded(systemFamily), "system font loads in the drawing window");
+        check(Math.abs(await glyphWidth(systemFamily) - 84) < 0.01, "the drawing used a fallback for the system face");
+        system.setShown(false);
+        check(element(systemText.id).fontFamily === systemFamily && lib.Fonts.isFamilyLoaded(systemFamily),
+          "hiding the system source changed an existing drawing font");
+        await view.save(false, true);
+        check((await app.vault.read(view.file)).includes(systemFamily), "the drawing lost the saved system face identity");
+        const renderSVG = async () => (await p.ea.renderMarkdownDrawingEmbed(view.file.path, {sourcePath: note.path, format: "svg"})).svg;
+        const unembedded = await renderSVG();
+        check(!unembedded.innerHTML.includes("data:font/otf") &&
+          [...unembedded.querySelectorAll("text")].some(node => node.getAttribute("font-family")?.includes('"Excalidraw Test"')),
+        "default SVG did not retain a usable system family name without the font bytes");
+        system.setEmbedding(true);
+        const embedded = await renderSVG();
+        check(embedded.innerHTML.includes("data:font/otf"), "eligible system font was not embedded after opt-in");
+      } finally {
+        system.disconnect();
+        app.saveLocalStorage(preferenceKey, previousDevicePreferences);
+        if (nativeQuery) Object.defineProperty(win, "queryLocalFonts", nativeQuery);
+        else delete win.queryLocalFonts;
+      }
     } finally {
       app.setting.close();
       p.settings.legacyVaultFontPath = previousPath;
@@ -1254,7 +1308,7 @@ async function exercise(c, env, template, modifier, context, font) {
       p.fontManager.notifyFontAvailability();
       await p.saveSettings();
     }
-    return { assertions: [
+    return { systemCapability, assertions: [
       "numeric font 4 migrates to a permanent identity that survives moving or hiding the registered font",
       "the shared WOFF2 decoder extracts real metrics, remembers path-only font aliases, and Configure fonts opens the unified page",
       "the native pin hint and neutral settings action are separate, and first setup gates Google picker discovery",
@@ -1274,6 +1328,7 @@ async function exercise(c, env, template, modifier, context, font) {
       "the folder suggester displays the current folder and moves managed assets while preserving identities and unrelated files",
       "setup and ongoing settings fit narrow and wide layouts, including all vault font choices and one CJK action",
       "unsynced paths recover in the editor, local Markdown SVG previews embed vault fonts, and detached exports respect embedding policy",
+      "the system face loads in the drawing document, keeps its identity when hidden, and embeds in SVG only after opt-in",
     ] };
   });
 }

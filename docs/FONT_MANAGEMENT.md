@@ -21,9 +21,26 @@ compatible families.
 | Excalidraw.com-compatible Google Fonts | Excalidraw.com supports these families. Offline readers need the fonts available locally. |
 | More Google Fonts | Excalidraw.com may use a fallback. |
 | Vault fonts, including your legacy local font | The receiving vault needs access to the matching font file. |
+| System fonts | Each device needs access to the same installed face and version. Excalidraw.com may use a fallback. |
 
 Drawings save font references. Existing drawings continue to resolve their
 fonts while setup is pending. The picker offers new fonts once setup completes.
+
+## System fonts
+
+In **Configure fonts**, select **Allow system font access** to let Excalidraw list the faces that Obsidian can access on this device. The plugin reads font bytes only when a drawing uses a selected face. Discovery and access settings stay on this device. Drawings save the selected PostScript face name, so two versions of that face can render differently. A missing or unreadable font can change text layout.
+
+**Include system fonts in the picker** controls browsing and search. Turning it off keeps drawing references and favorites and lets drawings use faces Excalidraw can already access. Use **Refresh system fonts** after changing installed fonts or permissions. **Disconnect system fonts** removes access for this plugin. Drawings retain their references and may use a fallback.
+
+**Embed eligible system fonts in SVGs** is off by default. Turn it on only if your font license permits embedding and sharing. Recipients can extract embedded font data. Known restricted or unknown permissions, unreadable files, variable faces, and collections prevent embedding. SVGs without embedded bytes use the viewer’s available fonts. SVG files viewed as images can apply stricter font rules than directly opened files.
+
+Obsidian plugins have no supported mobile API to list installed fonts or read their bytes. Use vault font files for portable drawings. The desktop provider uses Obsidian's Chromium Local Font Access API when present. Its availability, the browser grant, and readable fixed-face bytes are separate requirements. The current component needs readable font bytes to use a system face in the drawing editor.
+
+| Host | Discovery | Drawing rendering and byte access |
+|---|---|---|
+| Obsidian 1.16.0 (installer 1.14.5), Electron 43.8.3, Chromium 150, Windows 10.0.26300 | Discovered a known installed face in the main window and a popout. | Both windows loaded the face by name and read bytes through the browser API. Drawing rendering and SVG policy also passed with a redistributable fixture. |
+| macOS and Linux | Feature-detected. | Physical host validation pending. |
+| iOS and Android | Public plugin API for enumeration unavailable. | Some fonts may render by name in WebView UI. System face discovery and byte access remain unverified on physical devices. |
 
 ## Font identity
 

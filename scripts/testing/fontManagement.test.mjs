@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
 import test from "node:test";
+import { DOMParser } from "@xmldom/xmldom";
 import { sourceHarness } from "./sourceHarness.mjs";
 
 const exactBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
@@ -193,7 +194,7 @@ test("hidden vault font moves do not register files and a name conflict leaves o
     paths.set(path, file);
   };
   const manager = new FontManager({
-    app: {vault, fileManager: {renameFile}}, settings: {folder: "Excalidraw"},
+    app: {vault, fileManager: {renameFile}, loadLocalStorage: () => null}, settings: {folder: "Excalidraw"},
     registerEvent() {}, async saveSettings() {},
   }, () => {});
   const conflict = "Elsewhere/Conflict.ttf";
@@ -228,6 +229,116 @@ test("Google CSS only accepts the corresponding regular face and a validated sub
   assert.throws(() => parseGoogleRegularFaces(face(valid, 300), "Fixture Sans"), /No usable/);
   assert.throws(() => parseGoogleRegularFaces(face(valid.replace("fonts.gstatic.com", "fonts.gstatic.com.attacker.test")), "Fixture Sans"), /No usable/);
   assert.throws(() => parseGoogleRegularFaces(face(valid).replace("U+0-FF", "U+12FFFF"), "Fixture Sans"), /No usable/);
+});
+
+test("system fonts keep device consent separate from picker visibility and load exact faces lazily", async (t) => {
+  const harness = sourceHarness({obsidian: {normalizePath: path => path},
+    "src/utils/coreUtils": {getDataURL: async (_, mime) => `data:${mime};base64,AA==`},
+    "src/lang/helpers": {t: key => key}});
+  t.after(() => harness.close());
+  const {SystemFonts} = await harness.importModule("src/core/managers/SystemFonts.ts");
+  let saved, queries = 0, reads = 0;
+  const regular = {postscriptName: "FixtureSans-Face", fullName: "Fixture Sans", family: "Fixture Sans", style: "Regular"};
+  const bold = {postscriptName: "FixtureSans-Bold", fullName: "Fixture Sans Bold", family: "Fixture Sans", style: "Bold"};
+  const font = (face, weight, flags) => ({...face, blob: async () => {
+    reads++;
+    const tables = fontTables(weight);
+    const original = Buffer.from(regular.postscriptName, "utf16le").swap16();
+    Buffer.from(face.postscriptName, "utf16le").swap16().copy(tables.name, tables.name.indexOf(original));
+    tables["OS/2"].writeUInt16BE(flags, 8);
+    return new Blob([wrap(tables, "ttf")]);
+  }});
+  const permission = Object.assign(new EventTarget(), {state: "prompt"});
+  let faces = [font(regular, 400, 0), font(bold, 700, 2)];
+  const owner = {navigator: {permissions: {query: async () => permission}}, queryLocalFonts: async () => {
+    queries++;
+    if (permission.state === "denied") throw new DOMException("Denied", "NotAllowedError");
+    return faces;
+  }};
+  const invalidations = [];
+  const open = () => new SystemFonts({loadLocalStorage: () => saved, saveLocalStorage: (_, value) => { saved = value; }},
+    () => owner, unavailableWoff2, () => Error("unavailable"), names => invalidations.push(names));
+  const system = open();
+  t.after(() => system.destroy());
+  assert.equal(system.supported({}), false);
+  await assert.rejects(system.resolve(regular.postscriptName), /unavailable/);
+  assert.equal(queries, 0);
+  permission.state = "denied";
+  await system.requestAccess(owner);
+  assert.equal(system.status, "denied");
+  assert.equal(saved, undefined);
+  permission.state = "granted";
+  await system.requestAccess(owner);
+  assert.equal(system.status, "ready");
+  assert.deepEqual(saved, {consent: true, shown: true, embed: false});
+  const signal = new AbortController().signal;
+  assert.deepEqual((await system.provider().search("fixture", {signal})).fonts.map(({id}) => id),
+    [bold.postscriptName, regular.postscriptName]);
+  assert.equal(reads, 0);
+  const [first, second] = await Promise.all([system.resolve(regular.postscriptName), system.resolve(regular.postscriptName)]);
+  assert.equal(first, second);
+  assert.equal(reads, 1);
+  await system.resolve(bold.postscriptName);
+  assert.equal(system.exportFace(bold.postscriptName).weight, 700);
+  assert.equal(system.canEmbed(regular.postscriptName), false);
+  system.setEmbedding(true);
+  assert.equal(system.canEmbed(regular.postscriptName), true);
+  assert.equal(system.canEmbed(bold.postscriptName), false);
+  system.setShown(false);
+  assert.deepEqual(await system.provider().loadMore({offset: 0, limit: 50, signal}), []);
+  assert.equal((await system.resolve(bold.postscriptName)).label, "Fixture Sans Bold · FONT_SYSTEM_LABEL");
+  const reopened = open();
+  t.after(() => reopened.destroy());
+  assert.equal(queries, 2);
+  assert.equal(reopened.shown, false);
+  assert.ok(await reopened.resolve(regular.postscriptName));
+  assert.equal(queries, 3);
+  faces = [];
+  await reopened.requestAccess(owner);
+  assert.equal(reopened.status, "empty");
+  await assert.rejects(reopened.resolve(regular.postscriptName), /unavailable/);
+  faces = [font(regular, 400, 0)];
+  await reopened.requestAccess(owner);
+  assert.ok(await reopened.resolve(regular.postscriptName));
+  permission.state = "denied";
+  permission.dispatchEvent(new Event("change"));
+  assert.ok(invalidations.some(names => names?.includes(regular.postscriptName)));
+  assert.equal(reopened.canEmbed(regular.postscriptName), false);
+  await assert.rejects(reopened.resolve(regular.postscriptName), /unavailable/);
+  reopened.disconnect();
+  assert.deepEqual(saved, {consent: false, shown: false, embed: false});
+});
+
+test("SVGs preserve eligible system font data and use a real family name for unembedded faces", async (t) => {
+  const harness = sourceHarness({obsidian: {normalizePath: path => path},
+    "src/utils/coreUtils": {getDataURL() {}}, "src/lang/helpers": {t: key => key}});
+  t.after(() => harness.close());
+  const {applySystemFontSvgPolicy} = await harness.importModule("src/utils/systemFontSvg.ts");
+  const {SYSTEM_FONT_PROVIDER} = await harness.importModule("src/core/managers/SystemFonts.ts");
+  const entry = name => ({type: "text", fontFamily: `${SYSTEM_FONT_PROVIDER}:${name}`});
+  const elements = [entry("fixture-regular"), entry("fixture-bold"), entry("fixture-missing")];
+  const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg"><defs><style class="style-fonts">
+  @font-face { font-family: "xf-fixture-regular"; src: url(data:font/ttf;base64,eligible); }
+  @font-face { font-family: "xf-fixture-bold"; src: url(data:font/ttf;base64,restricted); }
+  @font-face { font-family: "other"; src: url(data:font/woff2;base64,unchanged); }
+</style></defs><text font-family="xf-fixture-regular, sans-serif"/><text font-family="xf-fixture-bold, sans-serif"/>
+<text font-family="xf-fixture-missing, sans-serif"/></svg>`, "image/svg+xml").documentElement;
+  svg.querySelector = () => svg.getElementsByTagName("style")[0];
+  svg.querySelectorAll = () => Array.from(svg.getElementsByTagName("text"));
+  const fonts = {canEmbed: name => name !== "fixture-bold", exportFace: name => ({
+    family: "Fixture Sans", fullName: name === "fixture-bold" ? "Fixture Sans Bold" : "Fixture Sans", weight: 700, italic: true,
+  })};
+  applySystemFontSvgPolicy(svg, elements, fonts, family => `xf-${family.split(":")[1]}, sans-serif`);
+  const serialized = svg.toString();
+  assert.match(serialized, /data:font\/ttf;base64,eligible/);
+  assert.doesNotMatch(serialized, /base64,restricted|font-family="xf-fixture-(bold|missing)/);
+  assert.match(serialized, /base64,unchanged/);
+  const [regular, bold, missing] = svg.getElementsByTagName("text");
+  assert.equal(regular.getAttribute("font-family"), "xf-fixture-regular, sans-serif");
+  assert.equal(bold.getAttribute("font-family"), '"Fixture Sans Bold", "Fixture Sans", sans-serif');
+  assert.equal(bold.getAttribute("font-weight"), "700");
+  assert.equal(bold.getAttribute("font-style"), "italic");
+  assert.equal(missing.getAttribute("font-family"), '"Fixture Sans", sans-serif');
 });
 
 test("Google resolves once per concurrent family and obeys offline, on-demand and cache policy", async (t) => {
