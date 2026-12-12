@@ -67,7 +67,46 @@ async function exercise(c, env, template, modifier, context, font) {
       check(images().every(image => image.getAttribute("fileSource") === drawing.path), "relative embed selected a different drawing");
       check(!root().querySelector(".markdown-embed-content"), "relative embed displayed raw drawing Markdown");
     }
-    return { assertions: ["relative and vault-path Live Preview embeds decode in SVG, SVG image and PNG", "both images retain the canonical drawing identity", "no raw drawing Markdown remains"] };
+    const inline = await create("notes/Inline.md", `![[${drawing.path}|80]] Inline marker\n\nEnd\n`);
+    const inlineRoot = () => [...leaf.view.contentEl.querySelectorAll(leaf.view.getMode() === "preview" ? ".markdown-preview-view" : ".markdown-source-view")]
+      .find(el => !el.closest(".internal-embed") && el.getBoundingClientRect().height > 0);
+    const layout = () => {
+      const content = inlineRoot();
+      const image = content?.querySelector(".excalidraw-embedded-img");
+      if (!image || !decoded(image)) return null;
+      const walker = doc.createTreeWalker(content, win.NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode()) && !text.textContent.includes("Inline marker")) { /* find the inline text */ }
+      if (!text) return null;
+      const range = doc.createRange(); range.selectNodeContents(text);
+      const bounds = range.getBoundingClientRect(), drawing = image.getBoundingClientRect();
+      return { x: bounds.left - drawing.right, y: bounds.bottom - drawing.bottom };
+    };
+    try {
+      p.settings.previewImageType = "SVG";
+      for (const mode of ["source", "preview"]) {
+        await leaf.setViewState({ type: "empty", state: {} }); await open(inline, mode);
+        const toolbar = () => inlineRoot()?.querySelector(".excalidraw-embed-toolbar");
+        p.drawingEmbedToolbar.setVisible(false);
+        await c.waitFor(() => layout() && !toolbar(), `${mode} small inline drawing without controls`);
+        const without = layout();
+        check(without.x >= -1 && Math.abs(without.y) < 8, `${mode} text wraps under the small drawing without a toolbar`);
+        p.drawingEmbedToolbar.setVisible(true);
+        await c.waitFor(() => toolbar()?.getBoundingClientRect().height > 0, "small inline drawing with controls");
+        await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+        const withToolbar = layout();
+        c.observations = { ...c.observations, [mode + "InlineLayout"]: { without, withToolbar } };
+        check(withToolbar && Math.abs(withToolbar.x - without.x) < 1 && Math.abs(withToolbar.y - without.y) < 1,
+          `${mode} toolbar moves the text next to the small inline drawing`);
+        const preview = toolbar().querySelector('[data-excalidraw-embed-action="preview"]');
+        preview.focus({ preventScroll: true });
+        await click(preview);
+        await c.waitFor(() => doc.querySelector(".excalidraw-embed-preview-modal"), "small inline drawing's overlay opens fullscreen preview");
+        await key("Escape", "Escape", 27);
+        await c.waitFor(() => !doc.querySelector(".excalidraw-embed-preview-modal"), "small inline drawing's fullscreen preview closes");
+      }
+    } finally { p.drawingEmbedToolbar.setVisible(p.settings.showDrawingEmbedToolbar); }
+    return { assertions: ["relative and vault-path Live Preview embeds decode in SVG, SVG image and PNG", "both images retain the canonical drawing identity", "no raw drawing Markdown remains", "small inline drawing preserves its text baseline and opens its preview in Live Preview and Reading view"] };
   });
   await c.case(`native:embed-regressions:${context}:detached`, ["P05"], async () => {
     const { Component, MarkdownRenderer } = p.ea.obsidian;
