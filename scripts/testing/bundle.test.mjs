@@ -49,6 +49,21 @@ runInContext(
   context,
 );
 const runtimeSource = runInContext("unpackExcalidraw()", context);
+// Require the markers for the Highlighter integration build, even before the
+// published editor version includes the feature.
+test("Highlighter is included in the embedded editor when expected", () => {
+  const markers = [
+    "toolbar-highlighter",
+    "currentHighlighterStrokeWidthKey",
+    "currentHighlighterOpacity",
+    "highlighterFine",
+    "highlighterBold",
+  ];
+  if (!process.env.EXCALIDRAW_EXPECT_HIGHLIGHTER && !runtimeSource.includes(markers[0])) return;
+  for (const marker of markers) {
+    assert.ok(runtimeSource.includes(marker), `Embedded editor is missing ${marker}`);
+  }
+});
 
 function fontAssets(source) {
   const assets = new Set();
