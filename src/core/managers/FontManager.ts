@@ -221,11 +221,14 @@ export class FontManager {
   }
 
   public getFontProviders(): FontProviders {
+    const systemBadge = this.getRuntimePackage().react.createElement("span", {
+      className: "excalidraw-custom-font-badge excalidraw-system-font-badge",
+    }, t("FONT_SYSTEM_LABEL"));
     return {
       [VAULT_FONT_PROVIDER]: { availableFonts: this.getVaultPickerFonts(), resolve: this.resolveVaultFont,
         canPreloadPreview: (key) => this.registry.findLocal(key)?.assets.some((asset) => this.registry.getFile(asset.path)) ?? !!this.getVaultFont(key) },
       google: this.google.provider(),
-      ...(this.system.hasConsent ? {[SYSTEM_FONT_PROVIDER]: this.system.provider()} : {}),
+      [SYSTEM_FONT_PROVIDER]: this.system.provider(systemBadge),
     };
   }
 

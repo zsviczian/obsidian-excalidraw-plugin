@@ -37,5 +37,6 @@ export function applySystemFontSvgPolicy(svg: SVGSVGElement, elements: readonly 
     text.setAttribute("font-family", names + family.slice(alias.length));
     if (face.weight) text.setAttribute("font-weight", String(face.weight));
     if (face.italic) text.setAttribute("font-style", "italic");
+    if (face.width) text.setAttribute("font-stretch", `${face.width}%`);
   }
 }

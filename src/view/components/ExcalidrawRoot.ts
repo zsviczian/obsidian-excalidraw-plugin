@@ -107,10 +107,9 @@ export function createExcalidrawRootElement(
       React.createElement("span", { "aria-hidden": true, ref: setFontSettingsIcon }),
       t("CONFIGURE_FONTS"),
     );
-    const systemHint = (fallback !== null && systemFontName(fallback) !== undefined)
-      ? "FONT_SYSTEM_PICKER_MISSING" : manager.system.shown ? "FONT_SYSTEM_PICKER_HINT" : undefined;
+    const systemMissing = fallback !== null && systemFontName(fallback) !== undefined;
     return React.createElement(React.Fragment, null, action || null,
-      systemHint ? React.createElement("div", null, t(systemHint)) : null, configure);
+      systemMissing ? React.createElement("div", null, t("FONT_SYSTEM_PICKER_MISSING")) : null, configure);
   };
 
   const excalidrawWrapperRef = React.useRef<HTMLDivElement>(null);

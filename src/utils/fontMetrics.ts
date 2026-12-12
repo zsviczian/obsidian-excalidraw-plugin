@@ -33,16 +33,17 @@ export function getSfntFormat(view: DataView): "ttf" | "otf" | undefined {
   if (signature === 0x4f54544f || signature === 0x74797031) return "otf";
 }
 
-export function* fontTableRecords(view: DataView, woff = false, maxTables = 65535) {
+export function* fontTableRecords(view: DataView, woff = false, maxTables = 65535, directoryOffset = 0) {
   const header = woff ? 44 : 12;
   const recordSize = woff ? 20 : 16;
-  if (view.byteLength < header) throw Error("Invalid font table directory");
-  const count = view.getUint16(woff ? 12 : 4);
-  if (!count || count > maxTables || header + count * recordSize > view.byteLength) {
+  const start = directoryOffset + header;
+  if (view.byteLength < start) throw Error("Invalid font table directory");
+  const count = view.getUint16(directoryOffset + (woff ? 12 : 4));
+  if (!count || count > maxTables || start + count * recordSize > view.byteLength) {
     throw Error("Invalid font table directory");
   }
   for (let index = 0; index < count; index++) {
-    const record = header + index * recordSize;
+    const record = start + index * recordSize;
     const length = view.getUint32(record + (woff ? 8 : 12));
     yield {
       tag: readFontTag(view, record),

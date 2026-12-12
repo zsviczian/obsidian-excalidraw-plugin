@@ -42,6 +42,12 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
   let live = true;
   let busy = false;
   let folderSuggest: VaultPathSuggest | undefined;
+  let systemFontDialog: Modal | undefined;
+  const openSystemFontDialog = (dialog: Modal) => {
+    if (systemFontDialog?.modalEl.isConnected) systemFontDialog.close();
+    systemFontDialog = dialog;
+    dialog.open();
+  };
   let update = () => {};
   let updateSetupSummary = () => {};
   const files = () => getSelectableFontFiles(app, plugin.settings.fontAssetsPath)
@@ -172,7 +178,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
     }
     new Setting(panel).setName(t("FONT_KIND_VAULT")).setDesc(t("FONT_SETUP_VAULT_DESC"))
       .addButton((button) => button.setButtonText(t("FONT_MANAGE_VAULT")).onClick(() => manageVault(true)));
-    renderSystemFontSettings(panel, manager.system);
+    renderSystemFontSettings(panel, app, manager.system, openSystemFontDialog);
     const status = note(panel);
     const summary = note(panel);
     let finish: ButtonComponent;
@@ -409,7 +415,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
 
     customBadge(panel.createEl("h3", {text: t("FONT_KIND_VAULT")}));
     new Setting(panel).addButton((button) => button.setButtonText(t("FONT_MANAGE_VAULT")).onClick(() => manageVault()));
-    renderSystemFontSettings(panel, manager.system);
+    renderSystemFontSettings(panel, app, manager.system, openSystemFontDialog);
 
     panel.createEl("h3", {text: t("FONT_KIND_CJK")});
     const {done, total, bytes, hasPreviousAssets} = manager.cjkAvailability();
@@ -440,6 +446,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
   render();
   return () => {
     live = false;
+    if (systemFontDialog?.modalEl.isConnected) systemFontDialog.close();
     folderSuggest?.destroy();
     if (downloadPreferences?.modalEl.isConnected) downloadPreferences.close();
     googleChooser?.close();

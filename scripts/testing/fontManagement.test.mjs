@@ -4,11 +4,12 @@ import { deflateSync } from "node:zlib";
 import test from "node:test";
 import { DOMParser } from "@xmldom/xmldom";
 import { sourceHarness } from "./sourceHarness.mjs";
+import { embedTestDOM } from "./embedTestDOM.mjs";
 
 const exactBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
 const unavailableWoff2 = async () => { throw Error("Unexpected WOFF2 decode"); };
 
-function fontTables(weight, variation = false) {
+function fontTables(weight, variation = false, postScriptName = "FixtureSans-Face") {
   const head = Buffer.alloc(54);
   head.writeUInt16BE(1000, 18);
   const hhea = Buffer.alloc(36);
@@ -17,7 +18,7 @@ function fontTables(weight, variation = false) {
   hhea.writeInt16BE(150, 8);
   const os2 = Buffer.alloc(96);
   os2.writeUInt16BE(weight, 4);
-  const names = [ [1, "Fixture Sans"], [4, "Fixture Sans"], [6, "FixtureSans-Face"], [256, "Fixture Weight"] ];
+  const names = [ [1, "Fixture Sans"], [4, "Fixture Sans"], [6, postScriptName], [256, "Fixture Weight"] ];
   const name = Buffer.alloc(6 + names.length * 12 + 128);
   name.writeUInt16BE(names.length, 2);
   name.writeUInt16BE(6 + names.length * 12, 4);
@@ -43,6 +44,7 @@ function fontTables(weight, variation = false) {
     axes.writeInt32BE(100 * 65536, 20);
     axes.writeInt32BE(400 * 65536, 24);
     axes.writeInt32BE(900 * 65536, 28);
+    axes.writeInt32BE(700 * 65536, 40);
     tables.fvar = axes;
   }
   return tables;
@@ -256,8 +258,12 @@ test("system fonts keep device consent separate from picker visibility and load 
     return faces;
   }};
   const invalidations = [];
-  const open = () => new SystemFonts({loadLocalStorage: () => saved, saveLocalStorage: (_, value) => { saved = value; }},
-    () => owner, unavailableWoff2, () => Error("unavailable"), names => invalidations.push(names));
+  const open = (onChanged = () => {}) => new SystemFonts({loadLocalStorage: () => saved, saveLocalStorage: (_, value) => { saved = value; }},
+    () => owner, unavailableWoff2, () => Error("unavailable"), names => {
+      invalidations.push(names);
+      onChanged();
+    });
+  const listed = system => system.provider().availableFonts.map(({id}) => id);
   const system = open();
   t.after(() => system.destroy());
   assert.equal(system.supported({}), false);
@@ -270,10 +276,17 @@ test("system fonts keep device consent separate from picker visibility and load 
   permission.state = "granted";
   await system.requestAccess(owner);
   assert.equal(system.status, "ready");
-  assert.deepEqual(saved, {consent: true, shown: true, embed: false});
+  assert.deepEqual(saved, {consent: true, shown: true, embed: false, pickerFaces: []});
   const signal = new AbortController().signal;
-  assert.deepEqual((await system.provider().search("fixture", {signal})).fonts.map(({id}) => id),
-    [bold.postscriptName, regular.postscriptName]);
+  assert.deepEqual((await system.provider().search("fixture", {signal})).fonts, []);
+  assert.deepEqual(listed(system), []);
+  assert.deepEqual((await system.pickerChoices(owner)).map(({shown}) => shown), [false, false]);
+  saved.futurePreference = "preserved";
+  system.setPickerChoices(new Map([[regular.postscriptName, true]]));
+  assert.deepEqual(listed(system), [regular.postscriptName]);
+  assert.deepEqual((await system.provider().search("bold", {signal})).fonts, []);
+  assert.deepEqual((await system.pickerChoices(owner)).map(({shown}) => shown), [false, true]);
+  assert.equal(saved.futurePreference, "preserved");
   assert.equal(reads, 0);
   const [first, second] = await Promise.all([system.resolve(regular.postscriptName), system.resolve(regular.postscriptName)]);
   assert.equal(first, second);
@@ -285,14 +298,16 @@ test("system fonts keep device consent separate from picker visibility and load 
   assert.equal(system.canEmbed(regular.postscriptName), true);
   assert.equal(system.canEmbed(bold.postscriptName), false);
   system.setShown(false);
-  assert.deepEqual(await system.provider().loadMore({offset: 0, limit: 50, signal}), []);
-  assert.equal((await system.resolve(bold.postscriptName)).label, "Fixture Sans Bold · FONT_SYSTEM_LABEL");
+  assert.deepEqual(listed(system), []);
+  assert.equal((await system.resolve(bold.postscriptName)).label, "Fixture Sans Bold");
   const reopened = open();
   t.after(() => reopened.destroy());
   assert.equal(queries, 2);
   assert.equal(reopened.shown, false);
   assert.ok(await reopened.resolve(regular.postscriptName));
   assert.equal(queries, 3);
+  reopened.setShown(true);
+  assert.deepEqual(listed(reopened), [regular.postscriptName]);
   faces = [];
   await reopened.requestAccess(owner);
   assert.equal(reopened.status, "empty");
@@ -306,7 +321,163 @@ test("system fonts keep device consent separate from picker visibility and load 
   assert.equal(reopened.canEmbed(regular.postscriptName), false);
   await assert.rejects(reopened.resolve(regular.postscriptName), /unavailable/);
   reopened.disconnect();
-  assert.deepEqual(saved, {consent: false, shown: false, embed: false});
+  assert.deepEqual(saved, {consent: false, shown: false, embed: false, pickerFaces: [], futurePreference: "preserved"});
+  saved = {consent: true, shown: true, embed: false};
+  permission.state = "granted";
+  const withoutSelections = open();
+  t.after(() => withoutSelections.destroy());
+  assert.deepEqual(listed(withoutSelections), []);
+  assert.equal((await withoutSelections.pickerChoices(owner))[0]?.shown, false);
+  saved.pickerFaces = [regular.postscriptName];
+  const refreshed = Promise.withResolvers();
+  const coldPicker = open(refreshed.resolve);
+  t.after(() => coldPicker.destroy());
+  const before = reads;
+  assert.deepEqual(listed(coldPicker), []);
+  await refreshed.promise;
+  assert.deepEqual(listed(coldPicker), [regular.postscriptName]);
+  assert.equal(reads, before, "the base list reads only face names");
+});
+
+test("a named system face keeps its variable coordinates in chooser previews and drawing registration", async (t) => {
+  const graph = sourceHarness({obsidian: {normalizePath: path => path},
+    "src/utils/coreUtils": {getDataURL: async (_, mime) => `data:${mime};base64,AA==`}});
+  t.after(() => graph.close());
+  const {SystemFonts} = await graph.importModule("src/core/managers/SystemFonts.ts");
+  const base = {postscriptName: "FixtureSans-Face", fullName: "Fixture Sans", family: "Fixture Sans", style: "Regular",
+    blob: async () => new Blob([wrap(fontTables(400, true), "ttf")])};
+  const instance = {...base, postscriptName: "FixtureSans-Weight", fullName: "Fixture Sans Fixture Weight",
+    style: "Fixture Weight", blob: async () => { throw Error("The browser exposes an instance only through its base file"); }};
+  let settingsClosed = false;
+  const settings = {navigator: {}, queryLocalFonts: async () => [base, instance].map(font => ({
+    ...font,
+    blob: async () => {
+      assert.equal(settingsClosed, false, "used a font handle from a closed settings window");
+      return font.blob();
+    },
+  }))};
+  const queried = [];
+  const owner = {navigator: {permissions: {query: async () => ({state: "granted"})}},
+    queryLocalFonts: async ({postscriptNames}) => {
+      queried.push(...postscriptNames);
+      return [base, instance].filter(font => postscriptNames.includes(font.postscriptName));
+    }};
+  const manager = new SystemFonts({loadLocalStorage: () => undefined, saveLocalStorage() {}}, () => owner,
+    unavailableWoff2, () => Error("Not available"), () => {});
+  t.after(() => manager.destroy());
+  await manager.requestAccess(settings);
+  const preview = await manager.preview(instance.postscriptName, settings);
+  settingsClosed = true;
+  const definition = await manager.resolve(instance.postscriptName);
+  assert.equal(definition.label, instance.fullName);
+  assert.equal(definition.fontFaces[0].descriptors.variationSettings, '"wght" 700');
+  assert.deepEqual(preview.descriptors, definition.fontFaces[0].descriptors);
+  assert.deepEqual(queried, [instance.postscriptName, base.postscriptName]);
+  assert.equal(manager.exportFace(instance.postscriptName).weight, 700);
+  manager.setEmbedding(true);
+  assert.equal(manager.canEmbed(instance.postscriptName), false);
+});
+
+test("system collections select the requested PostScript face and rebase its tables", async (t) => {
+  const graph = sourceHarness();
+  t.after(() => graph.close());
+  const {prepareSystemFont, inspectVaultFont} = await graph.importModule("src/utils/fontMetadata.ts");
+  const regular = Buffer.from(wrap(fontTables(400), "ttf"));
+  const bold = Buffer.from(wrap(fontTables(700, false, "FixtureSans-Bold"), "ttf"));
+  const header = Buffer.alloc(20);
+  header.write("ttcf");
+  header.writeUInt32BE(0x00010000, 4);
+  header.writeUInt32BE(2, 8);
+  let offset = header.length;
+  for (const [index, font] of [regular, bold].entries()) {
+    header.writeUInt32BE(offset, 12 + 4 * index);
+    for (let table = 0; table < font.readUInt16BE(4); table++) {
+      const location = 12 + 16 * table + 8;
+      font.writeUInt32BE(font.readUInt32BE(location) + offset, location);
+    }
+    offset += font.length;
+  }
+  const collection = exactBuffer(Buffer.concat([header, regular, bold]));
+  const face = {postscriptName: "FixtureSans-Bold", fullName: "Fixture Sans Bold", family: "Fixture Sans", style: "Bold"};
+  const selected = await prepareSystemFont(collection, face, unavailableWoff2);
+  const faceMetadata = await inspectVaultFont(selected.bytes, unavailableWoff2);
+  assert.equal(faceMetadata.postScriptName, face.postscriptName);
+  assert.equal(faceMetadata.weight, 700);
+  assert.equal(selected.embeddable, false);
+  await assert.rejects(prepareSystemFont(collection, {...face, postscriptName: "Unknown"}, unavailableWoff2), /No matching/);
+});
+
+test("system font settings ask for acknowledgment before discovery and offer the same disclosure from Info", async (t) => {
+  const {Element, document, window} = embedTestDOM();
+  Element.prototype.addEventListener = function (event, listener) { this.events.set(event, [listener]); };
+  const dialogDocument = {defaultView: {name: "dialog window"}};
+  class Modal {
+    modalEl = new Element();
+    contentEl = new Element();
+    constructor() { this.modalEl.ownerDocument = dialogDocument; }
+    setTitle(title) { this.title = title; }
+    close() { this.closed = true; }
+  }
+  class Setting {
+    constructor(container) { this.controls = container.createDiv(); this.descEl = container.createEl("p"); }
+    setName() { return this; }
+    setDesc(text) { this.descEl.setText(text); return this; }
+    addToggle() { return this; }
+    addButton(build) {
+      const el = this.controls.createEl("button");
+      const button = {
+        buttonEl: el,
+        setButtonText(text) { el.setText(text); return this; },
+        setDisabled(disabled) { el.disabled = disabled; return this; },
+        onClick(click) { el.addEventListener("click", () => { if (!el.disabled) click(); }); return this; },
+        setCta() { return this; }, setTooltip() { return this; }, setIcon() { return this; },
+      };
+      build(button);
+      return this;
+    }
+  }
+  const graph = sourceHarness({obsidian: {Modal, Setting}, "src/lang/helpers": {t: key => key}});
+  t.after(() => graph.close());
+  const {renderSystemFontSettings} = await graph.importModule("src/core/settings/SystemFontSettings.ts");
+  const requested = [];
+  const system = {
+    hasConsent: false,
+    status: "idle",
+    supported: owner => owner === window,
+    async requestAccess(owner) { requested.push(owner); this.hasConsent = true; this.status = "ready"; },
+  };
+  const host = new Element();
+  assert.equal(host.ownerDocument, document);
+  let modal;
+  const allow = "FONT_SYSTEM_ALLOW";
+  const byText = (root, text) => root.querySelectorAll("button").find(button => button.text === text);
+  renderSystemFontSettings(host, {}, system, dialog => { modal = dialog; });
+  assert.ok(!host.querySelectorAll("p").some(paragraph => paragraph.text === "FONT_SYSTEM_ACCESS_DESC"));
+  byText(host, allow).fire("click");
+  const confirm = () => byText(modal.contentEl, allow);
+  assert.equal(confirm().disabled, true);
+  confirm().fire("click");
+  modal.close();
+  assert.deepEqual(requested, []);
+  byText(host, allow).fire("click");
+  const texts = root => root.querySelectorAll("p").map(paragraph => paragraph.text).filter(Boolean);
+  const disclosure = texts(modal.contentEl);
+  assert.deepEqual(disclosure, ["FONT_SYSTEM_ACCESS_DESC", "FONT_SYSTEM_SHARING_DESC", "FONT_SYSTEM_SVG_DESC"]);
+  const input = modal.contentEl.querySelector("input");
+  input.checked = true;
+  input.fire("change");
+  assert.equal(confirm().disabled, false);
+  confirm().fire("click");
+  await Promise.resolve();
+  assert.equal(modal.closed, true);
+  assert.deepEqual(requested, [dialogDocument.defaultView]);
+  const refresh = byText(host, "FONT_SYSTEM_REFRESH");
+  const info = host.querySelectorAll("button").find(button => button.getAttribute("aria-label") === "FONT_SYSTEM_INFO");
+  assert.equal(info.parentElement, refresh.parentElement);
+  info.fire("click");
+  assert.deepEqual(texts(modal.contentEl), disclosure);
+  assert.equal(modal.contentEl.querySelector("input"), null);
+  assert.equal(requested.length, 1);
 });
 
 test("SVGs preserve eligible system font data and use a real family name for unembedded faces", async (t) => {

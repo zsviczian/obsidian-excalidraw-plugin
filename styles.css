@@ -3720,6 +3720,21 @@ button.excalidraw-font-picker {
   font-weight: var(--font-normal);
 }
 
+.excalidraw .dropdown-menu.fonts button[value^="com.sketch-your-mind.excalidraw.system:"] > .dropdown-menu-item__icon {
+  order: 1;
+  flex: 0 0 auto;
+}
+
+.excalidraw .dropdown-menu.fonts .excalidraw-system-font-badge {
+  margin-inline-start: 0;
+  white-space: nowrap;
+}
+
+.excalidraw .dropdown-menu.fonts button[value^="com.sketch-your-mind.excalidraw.system:"]:not(.FontPicker__font--unavailable, .FontPicker__font--failed, .FontPicker__font--loading)
+  > .dropdown-menu-item__badge {
+  display: none;
+}
+
 .excalidraw-font-choice {
   display: flex;
   align-items: flex-start;

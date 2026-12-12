@@ -379,6 +379,15 @@
       ],
       "tests": [
         {
+          "repository": "fork",
+          "layer": "browser",
+          "path": "tests/obsidian/browser/editorLayouts.mjs",
+          "cases": [
+            "fork-browser:production:editor-layouts-main-and-popout",
+            "fork-browser:development:editor-layouts-main-and-popout"
+          ]
+        },
+        {
           "layer": "source",
           "path": "scripts/testing/sceneFiles.source.test.mjs",
           "cases": [
@@ -1624,6 +1633,15 @@
       ],
       "tests": [
         {
+          "repository": "fork",
+          "layer": "browser",
+          "path": "tests/obsidian/browser/editorLayouts.mjs",
+          "cases": [
+            "fork-browser:production:editor-layouts-main-and-popout",
+            "fork-browser:development:editor-layouts-main-and-popout"
+          ]
+        },
+        {
           "layer": "native",
           "path": "scripts/testing/host/nativeCLI.mjs",
           "cases": [
@@ -2027,6 +2045,15 @@
         }
       ],
       "tests": [
+        {
+          "repository": "fork",
+          "layer": "browser",
+          "path": "tests/obsidian/browser/editorLayouts.mjs",
+          "cases": [
+            "fork-browser:production:editor-layouts-main-and-popout",
+            "fork-browser:development:editor-layouts-main-and-popout"
+          ]
+        },
         {
           "layer": "source",
           "path": "scripts/testing/svg.source.test.mjs",
