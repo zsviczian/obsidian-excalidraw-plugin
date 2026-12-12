@@ -7,6 +7,7 @@ import { ExcalidrawElement } from "@zsviczian/excalidraw/types/element/src/types
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { Notice, setIcon } from "obsidian";
 import type { DrawingFontFamily } from "src/types/fontRegistry";
+import { systemFontName } from "src/core/managers/SystemFonts";
 import { DEVICE, obsidianToExcalidrawMap } from "../../constants/constants";
 import { t } from "../../lang/helpers";
 import { isMarkdownImageElement } from "../../shared/MarkdownImage";
@@ -106,7 +107,9 @@ export function createExcalidrawRootElement(
       React.createElement("span", { "aria-hidden": true, ref: setFontSettingsIcon }),
       t("CONFIGURE_FONTS"),
     );
-    return React.createElement(React.Fragment, null, action || null, configure);
+    const systemMissing = fallback !== null && systemFontName(fallback) !== undefined;
+    return React.createElement(React.Fragment, null, action || null,
+      systemMissing ? React.createElement("div", null, t("FONT_SYSTEM_PICKER_MISSING")) : null, configure);
   };
 
   const excalidrawWrapperRef = React.useRef<HTMLDivElement>(null);

@@ -9,6 +9,7 @@ import { isVaultFontPath } from "src/core/settings/userFontSettings";
 import { GoogleOfflineFontsModal } from "src/shared/Dialogs/GoogleOfflineFontsModal";
 import { VaultFontManagementModal } from "src/shared/Dialogs/VaultFontManagementModal";
 import { VaultPathSuggest } from "src/shared/Suggesters/VaultPathSuggest";
+import { renderSystemFontSettings } from "./SystemFontSettings";
 
 const downloads = {
   offline: ["FONT_OFFLINE_ONLY", "FONT_POLICY_OFFLINE"],
@@ -41,6 +42,12 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
   let live = true;
   let busy = false;
   let folderSuggest: VaultPathSuggest | undefined;
+  let systemFontDialog: Modal | undefined;
+  const openSystemFontDialog = (dialog: Modal) => {
+    if (systemFontDialog?.modalEl.isConnected) systemFontDialog.close();
+    systemFontDialog = dialog;
+    dialog.open();
+  };
   let update = () => {};
   let updateSetupSummary = () => {};
   const files = () => getSelectableFontFiles(app, plugin.settings.fontAssetsPath)
@@ -136,6 +143,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
         ["FONT_KIND_COMPATIBLE", "FONT_KIND_COMPATIBLE_DESC"],
         ["FONT_KIND_MORE_GOOGLE", "FONT_KIND_MORE_GOOGLE_DESC"],
         ["FONT_KIND_VAULT", "FONT_KIND_VAULT_DESC"],
+        ["FONT_SYSTEM_TITLE", "FONT_SYSTEM_OVERVIEW"],
       ] as const) {
         kinds.createEl("dt", {text: t(name)});
         const detail = name === "FONT_KIND_VAULT" && plugin.settings.legacyVaultFontPath
@@ -143,6 +151,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
         kinds.createEl("dd", {text: detail});
       }
       panel.createEl("p", {text: t("FONT_SHARING")});
+      if (!manager.system.supported(ownerWindow)) panel.createEl("p", {text: t("FONT_SYSTEM_UNSUPPORTED")});
       const actions = panel.createDiv({cls: "excalidraw-font-setup-actions"});
       new ButtonComponent(actions).setButtonText(t("FONT_SETUP_CONTINUE")).setCta().onClick(() => {
         step = 1;
@@ -169,6 +178,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
     }
     new Setting(panel).setName(t("FONT_KIND_VAULT")).setDesc(t("FONT_SETUP_VAULT_DESC"))
       .addButton((button) => button.setButtonText(t("FONT_MANAGE_VAULT")).onClick(() => manageVault(true)));
+    renderSystemFontSettings(panel, app, manager.system, openSystemFontDialog);
     const status = note(panel);
     const summary = note(panel);
     let finish: ButtonComponent;
@@ -405,6 +415,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
 
     customBadge(panel.createEl("h3", {text: t("FONT_KIND_VAULT")}));
     new Setting(panel).addButton((button) => button.setButtonText(t("FONT_MANAGE_VAULT")).onClick(() => manageVault()));
+    renderSystemFontSettings(panel, app, manager.system, openSystemFontDialog);
 
     panel.createEl("h3", {text: t("FONT_KIND_CJK")});
     const {done, total, bytes, hasPreviousAssets} = manager.cjkAvailability();
@@ -435,6 +446,7 @@ export function renderUnifiedFontSettings(container: HTMLElement, plugin: Excali
   render();
   return () => {
     live = false;
+    if (systemFontDialog?.modalEl.isConnected) systemFontDialog.close();
     folderSuggest?.destroy();
     if (downloadPreferences?.modalEl.isConnected) downloadPreferences.close();
     googleChooser?.close();

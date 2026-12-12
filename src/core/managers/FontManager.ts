@@ -14,6 +14,7 @@ import { fontFingerprint, isSvgEmbeddingRestricted } from "src/utils/fontMetadat
 import { getDataURL, errorlog } from "src/utils/coreUtils";
 import { GoogleVaultFonts } from "./GoogleVaultFonts";
 import { FALLBACK_FONT_METRICS, VAULT_FONT_PROVIDER, VaultFontRegistry } from "./VaultFontRegistry";
+import { SYSTEM_FONT_PROVIDER, SystemFonts, systemFontName } from "./SystemFonts";
 import type { DrawingFontFamily, FontAsset, FontNetworkPolicy, RegisteredVaultFont, VaultFontChange, VaultFontChangeFailure } from "src/types/fontRegistry";
 import { isVaultFontPath } from "src/core/settings/userFontSettings";
 import type { FontDefinition } from "@zsviczian/excalidraw/types/excalidraw/fonts/Fonts";
@@ -36,6 +37,7 @@ export class FontManager {
   private readonly fontAvailabilityListeners = new Set<() => void>();
   public readonly registry: VaultFontRegistry;
   public readonly google: GoogleVaultFonts;
+  public readonly system: SystemFonts;
   private migration?: Promise<void>;
   private cjkWrite?: Promise<void>;
   private readonly pendingCjk = new Map<string, Promise<ArrayBuffer | undefined>>();
@@ -55,6 +57,21 @@ export class FontManager {
       () => this.notifyFontAvailability(),
       (family) => this.refreshGoogleFontRegistration(family),
     );
+    this.system = new SystemFonts(plugin.app,
+      () => this.getOpenObsidianDocuments().find(doc => !doc.hidden)?.defaultView,
+      decode, () => new (this.getRuntimePackage().excalidrawLib.FontUnavailableError)(),
+      (names) => {
+        if (names?.length && this.unregisterFontResolvers) {
+          const documents = this.getOpenObsidianDocuments();
+          const {Fonts} = this.getRuntimePackage().excalidrawLib;
+          for (const name of names) {
+            for (const face of Fonts.invalidateCustomFont(`${SYSTEM_FONT_PROVIDER}:${name}`)) {
+              documents.forEach(doc => doc.fonts.delete(face));
+            }
+          }
+        }
+        this.notifyFontAvailability();
+      });
     const vault = plugin.app.vault;
     const notifyFontChanged = (file: TAbstractFile, oldPath?: string) => {
       if (file instanceof TFile) {
@@ -204,15 +221,21 @@ export class FontManager {
   }
 
   public getFontProviders(): FontProviders {
+    const systemBadge = this.getRuntimePackage().react.createElement("span", {
+      className: "excalidraw-custom-font-badge excalidraw-system-font-badge",
+    }, t("FONT_SYSTEM_LABEL"));
     return {
       [VAULT_FONT_PROVIDER]: { availableFonts: this.getVaultPickerFonts(), resolve: this.resolveVaultFont,
         canPreloadPreview: (key) => this.registry.findLocal(key)?.assets.some((asset) => this.registry.getFile(asset.path)) ?? !!this.getVaultFont(key) },
       google: this.google.provider(),
+      [SYSTEM_FONT_PROVIDER]: this.system.provider(systemBadge),
     };
   }
 
   public canInlineFont(family: DrawingFontFamily): boolean {
     if (typeof family !== "string") return family !== 4;
+    const system = systemFontName(family);
+    if (system !== undefined) return this.system.canEmbed(system);
     const entry = family.startsWith(VAULT_FONT_PROVIDER + ":")
       ? this.registry.findLocal(family.slice(VAULT_FONT_PROVIDER.length + 1))
       : this.registry.find(family);
@@ -544,6 +567,7 @@ export class FontManager {
     this.unregisterFontResolvers ??= excalidrawLib.registerFontResolvers({
       [VAULT_FONT_PROVIDER]: this.resolveVaultFont,
       google: (family) => this.google.resolve(family),
+      [SYSTEM_FONT_PROVIDER]: this.system.resolve,
     });
     if (!this.unregisterLocalFontMigration) {
       this.updateLocalFontMigration();
@@ -584,7 +608,8 @@ export class FontManager {
     const vaultFontFaces = fonts
       ? [...fonts.registered]
         .flatMap(([family, entry]) =>
-          typeof family === "string" && (family.startsWith(`${VAULT_FONT_PROVIDER}:`) || family.startsWith("google:"))
+          typeof family === "string" && (family.startsWith(`${VAULT_FONT_PROVIDER}:`) || family.startsWith("google:") ||
+            systemFontName(family) !== undefined)
             ? entry.fontFaces.map(({ fontFace }) => fontFace)
             : [],
         )
@@ -609,6 +634,7 @@ export class FontManager {
   public destroy(): void {
     this.removeFonts();
     this.google.destroy();
+    this.system.destroy();
     this.registry.destroy();
     this.fontAvailabilityListeners.clear();
   }

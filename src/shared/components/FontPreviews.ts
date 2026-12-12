@@ -4,8 +4,8 @@ const MAX_CACHED_PREVIEWS = 40;
 const MAX_CONCURRENT = 3;
 const PREVIEW_DELAY = 160;
 
-/** Owns the requests and temporary FontFaces for a single catalog chooser. */
-export class GoogleFontPreviews {
+/** Owns the requests and temporary FontFaces for a single font chooser. */
+export class FontPreviews {
   private readonly rows = new Map<HTMLElement, {family: string; visible: boolean}>();
   private readonly faceByFamily = new Map<string, FontFace>();
   private readonly pending = new Map<string, AbortController>();
@@ -16,7 +16,8 @@ export class GoogleFontPreviews {
   private closed = false;
 
   constructor(private readonly viewport: HTMLElement,
-    private readonly fetchPreview: (family: string, signal: AbortSignal) => Promise<ArrayBuffer>) {
+    private readonly fetchPreview: (family: string, signal: AbortSignal) =>
+      Promise<{source: ArrayBuffer | string; descriptors?: FontFaceDescriptors}>) {
     const owner = viewport.ownerDocument.defaultView;
     if (!owner) return;
     this.FontFaceConstructor = Reflect.get(owner, "FontFace");
@@ -88,9 +89,9 @@ export class GoogleFontPreviews {
     const controller = new AbortController();
     this.pending.set(family, controller);
     const work = async () => {
-      const bytes = await this.fetchPreview(family, controller.signal);
+      const {source, descriptors} = await this.fetchPreview(family, controller.signal);
       if (controller.signal.aborted) return;
-      const face = new this.FontFaceConstructor(`excalidraw-preview-${crypto.randomUUID()}`, bytes);
+      const face = new this.FontFaceConstructor(`excalidraw-preview-${crypto.randomUUID()}`, source, descriptors);
       await face.load();
       if (controller.signal.aborted) return;
       this.viewport.ownerDocument.fonts.add(face);

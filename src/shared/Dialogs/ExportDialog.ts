@@ -33,6 +33,8 @@ import {
 import { captureScreenshot } from "src/utils/screenshot";
 import { exportImageToFile, getIMGFilename } from "src/utils/fileUtils";
 import { setStyle } from "src/utils/styleUtils";
+import { setElementHidden } from "src/utils/htmlUtils";
+import { systemFontName } from "src/core/managers/SystemFonts";
 
 export class ExportDialog extends Modal {
   private ea: ExcalidrawAutomate;
@@ -67,6 +69,7 @@ export class ExportDialog extends Modal {
   public alignment: PDFPageAlignment = "center";
   public margin: PDFPageMarginString = "normal";
   private scaleSetting: Setting | null = null;
+  private systemFontWarning?: HTMLElement;
 
   constructor(
     private plugin: ExcalidrawPlugin,
@@ -120,6 +123,7 @@ export class ExportDialog extends Modal {
   }
 
   updateBoundingBox() {
+    this.updateSystemFontWarning();
     if (this.isSelectedOnly) {
       this.boundingBox = this.ea.getBoundingBox(
         this.view.getViewSelectedElements(),
@@ -138,6 +142,17 @@ export class ExportDialog extends Modal {
     this.hasSelectedElements = this.view.getViewSelectedElements().length > 0;
     this.selectedOnlySetting.setVisibility(this.hasSelectedElements);
     this.updateBoundingBox();
+  }
+
+  private updateSystemFontWarning(): void {
+    if (!this.systemFontWarning) return;
+    const fonts = this.plugin.getFontManager().system;
+    const warn = this.view.getScene(this.isSelectedOnly)?.elements.some(element => {
+      if (element.type !== "text" || element.isDeleted) return false;
+      const name = systemFontName(element.fontFamily);
+      return name !== undefined && !fonts.canEmbed(name);
+    });
+    setElementHidden(this.systemFontWarning, !warn);
   }
 
   onClose() {
@@ -512,6 +527,10 @@ export class ExportDialog extends Modal {
     if (isScreenshot) {
       return;
     }
+
+    this.systemFontWarning = this.contentContainer.createDiv({cls: "setting-item-description",
+      text: t("FONT_SYSTEM_EXPORT_WARNING"), attr: {role: "status"}});
+    this.updateSystemFontWarning();
 
     if (DEVICE.isDesktop) {
       const bExcalidraw = this.buttonContainerRow2.createEl("button", {

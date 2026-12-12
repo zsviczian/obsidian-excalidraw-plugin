@@ -63,10 +63,10 @@ async function inflateTable(compressed: DataView, length: number): Promise<DataV
   }
 }
 
-async function getTables(bytes: ArrayBuffer, woff: boolean): Promise<Map<string, DataView>> {
+async function getTables(bytes: ArrayBuffer, woff: boolean, directoryOffset = 0): Promise<Map<string, DataView>> {
   const view = new DataView(bytes);
   const tables = new Map<string, DataView>();
-  for (const {tag: key, offset, length, expandedLength} of fontTableRecords(view, woff, 256)) {
+  for (const {tag: key, offset, length, expandedLength} of fontTableRecords(view, woff, 256, directoryOffset)) {
     if (!TABLE_TAGS.has(key)) continue;
     if (tables.has(key) || length > expandedLength || expandedLength > MAX_FONT_BYTES) {
       throw Error("Invalid font table size or duplicate metadata table");
@@ -110,7 +110,7 @@ function readNames(view: DataView | undefined): Map<number, string> {
 
 function variationInfo(view: DataView | undefined, names: Map<number, string>) {
   const axes: VaultFontMetadata["axes"] = [];
-  const namedInstances: string[] = [];
+  const namedInstances: {name: string; postScriptName?: string; coordinates: number[]}[] = [];
   if (!view || view.byteLength < 16) return { axes, namedInstances };
   const start = view.getUint16(4);
   const count = view.getUint16(8);
@@ -118,7 +118,8 @@ function variationInfo(view: DataView | undefined, names: Map<number, string>) {
   const instances = view.getUint16(12);
   const instanceSize = view.getUint16(14);
   const instanceStart = start + count * size;
-  if (count > 64 || size < 20 || instanceSize < 4 + count * 4 ||
+  const coordinateEnd = 4 + count * 4;
+  if (count > 64 || size < 20 || instanceSize < coordinateEnd ||
       instanceStart + instances * instanceSize > view.byteLength) throw Error("Invalid font variation table");
   for (let index = 0; index < count; index++) {
     const offset = start + index * size;
@@ -126,8 +127,13 @@ function variationInfo(view: DataView | undefined, names: Map<number, string>) {
       default: view.getInt32(offset + 8) / 65536, max: view.getInt32(offset + 12) / 65536 });
   }
   for (let index = 0; index < instances; index++) {
-    const name = names.get(view.getUint16(instanceStart + index * instanceSize));
-    if (name) namedInstances.push(name);
+    const offset = instanceStart + index * instanceSize;
+    const name = names.get(view.getUint16(offset));
+    if (name) namedInstances.push({
+      name,
+      postScriptName: instanceSize >= coordinateEnd + 2 ? names.get(view.getUint16(offset + coordinateEnd)) : undefined,
+      coordinates: axes.map((_, axis) => view.getInt32(offset + 4 + axis * 4) / 65536),
+    });
   }
   return { axes, namedInstances };
 }
@@ -190,6 +196,7 @@ export async function inspectVaultFont(bytes: ArrayBuffer, decodeWoff2: DecodeWo
   const head = tables.get("head");
   const post = tables.get("post");
   const metrics = readFontMetrics(head, hhea);
+  const {axes, namedInstances} = variationInfo(tables.get("fvar"), names);
   return {
     format, fingerprint: await fontFingerprint(bytes), family, typographicFamily: names.get(16),
     fullName: names.get(4) ?? family, postScriptName: names.get(6),
@@ -204,8 +211,84 @@ export async function inspectVaultFont(bytes: ArrayBuffer, decodeWoff2: DecodeWo
     typographicMetrics: os2?.byteLength >= 74
       ? { ascender: os2.getInt16(68), descender: os2.getInt16(70), lineGap: os2.getInt16(72) } : undefined,
     unicodeRanges: coverage(tables.get("cmap")),
-    ...variationInfo(tables.get("fvar"), names),
+    axes, namedInstances: namedInstances.map(({name}) => name),
   };
+}
+
+export const MAX_SYSTEM_FONT_BYTES = 64 * 1024 * 1024;
+
+/** Rebuild a standalone SFNT from one directory and its shared collection tables. */
+function extractCollectionFace(view: DataView<ArrayBuffer>, directoryOffset: number): ArrayBuffer {
+  const tables = Array.from(fontTableRecords(view, false, 256, directoryOffset));
+  const directoryLength = 12 + tables.length * 16;
+  const padded = (length: number) => Math.ceil(length / 4) * 4;
+  const length = tables.reduce((size, table) => size + padded(table.length), directoryLength);
+  if (length > MAX_FONT_BYTES) throw Error("Font face exceeds size limit");
+  const face = new Uint8Array(length);
+  const result = new DataView(face.buffer);
+  const source = new Uint8Array(view.buffer);
+  face.set(source.subarray(directoryOffset, directoryOffset + directoryLength));
+  let destination = directoryLength;
+  let adjustmentOffset: number | undefined;
+  for (const [index, table] of tables.entries()) {
+    const bytes = readFontTable(view.buffer, table.offset, table.length);
+    face.set(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), destination);
+    result.setUint32(12 + index * 16 + 8, destination);
+    if (table.tag === "head" && table.length >= 12) adjustmentOffset = destination + 8;
+    destination += padded(table.length);
+  }
+  if (adjustmentOffset !== undefined) {
+    result.setUint32(adjustmentOffset, 0);
+    let sum = 0;
+    for (let offset = 0; offset < length; offset += 4) sum = (sum + result.getUint32(offset)) >>> 0;
+    result.setUint32(adjustmentOffset, 0xb1b0afba - sum);
+  }
+  return face.buffer;
+}
+
+/** Match the OS face identity, including named variable instances and faces inside a collection. */
+export async function prepareSystemFont(bytes: ArrayBuffer,
+  face: {postscriptName: string; fullName: string; family: string; style: string}, decodeWoff2: DecodeWoff2) {
+  if (bytes.byteLength < 12 || bytes.byteLength > MAX_SYSTEM_FONT_BYTES) throw Error("Unsupported system font size");
+  const view = new DataView(bytes);
+  const collection = readFontTag(view, 0) === "ttcf";
+  const count = collection ? view.getUint32(8) : 1;
+  if (!count || count > 256 || (collection && 12 + 4 * count > view.byteLength)) throw Error("Invalid font collection");
+  for (let index = 0; index < count; index++) {
+    const offset = collection ? view.getUint32(12 + index * 4) : 0;
+    if (collection && (offset > bytes.byteLength - 12 || !getSfntFormat(new DataView(bytes, offset)))) continue;
+    if (!collection && !getSfntFormat(view)) {
+      const metadata = await inspectVaultFont(bytes, decodeWoff2);
+      if (metadata.postScriptName === face.postscriptName && !metadata.axes.length) {
+        return {bytes, metadata, descriptors: undefined, width: undefined, embeddable: true};
+      }
+      break;
+    }
+    const tables = await getTables(bytes, false, offset);
+    const names = readNames(tables.get("name"));
+    const {axes, namedInstances} = variationInfo(tables.get("fvar"), names);
+    const exact = names.get(6) === face.postscriptName;
+    const matchingFamily = face.family === names.get(16) || face.family === names.get(1);
+    const instance = namedInstances.find(({postScriptName}) => postScriptName === face.postscriptName) ??
+      (matchingFamily ? namedInstances.find(({name}) => name === face.style || face.fullName === `${face.family} ${name}`) : undefined);
+    if (!exact && !instance) continue;
+
+    const selected = collection ? extractCollectionFace(view, offset) : bytes;
+    const metadata = await inspectVaultFont(selected, decodeWoff2);
+    const coordinates = instance?.coordinates ?? axes.map(axis => axis.default);
+    const values = new Map(axes.map(({tag}, i) => [tag, coordinates[i]]));
+    const variationSettings = axes.length
+      ? [...values].map(([tag, value]) => `${JSON.stringify(tag)} ${value}`).join(", ") : undefined;
+    return {
+      bytes: selected,
+      metadata: {...metadata, weight: values.get("wght") ?? metadata.weight,
+        italic: (values.get("ital") ?? (metadata.italic ? 1 : 0)) > 0},
+      descriptors: variationSettings ? {weight: "400", variationSettings} : undefined,
+      width: values.get("wdth"),
+      embeddable: !collection && !axes.length,
+    };
+  }
+  throw Error("No matching system font face");
 }
 
 /** Each binary keeps its identity even when another vault has a font with the same name. */

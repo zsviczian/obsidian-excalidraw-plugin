@@ -425,6 +425,7 @@ async function exercise(c, env, template, modifier, context, font) {
     p.settings.desktopUIMode = "full";
     const lib = p.getCLIRuntime();
     const missingFamily = "com.sketch-your-mind.excalidraw.vault:" + missingPath;
+    let systemCapability;
     try {
       const manager = p.getFontManager();
       await manager.registry.migrateSlots();
@@ -544,6 +545,8 @@ async function exercise(c, env, template, modifier, context, font) {
       await c.waitFor(() => panel()?.textContent.includes("Set up additional fonts"), "first Configure fonts opens setup");
       check(panel().textContent.includes("one-time setup") && panel().textContent.includes("legacy local font"),
         "the introduction did not explain setup or the legacy local font");
+      check(panel().textContent.includes("System fonts (this device)") &&
+        panel().textContent.includes("without copying them into your vault"), "the font overview omits the system font disclosure");
       check(stepLabel() === "1Font types" && panel().querySelectorAll(".excalidraw-font-setup-steps li").length === 2,
         "the overview did not show the current step and the next step");
       await checkWidths(panel());
@@ -553,7 +556,7 @@ async function exercise(c, env, template, modifier, context, font) {
         button.scrollIntoView({block: "center"});
         // A detached Settings window must become active before opening a child
         // modal. A synthetic click alone does not transfer Electron focus.
-        if (["Manage offline fonts", "Manage vault fonts", "Set font download preference"].includes(label)) {
+        if (["Manage offline fonts", "Manage vault fonts", "Manage system fonts", "Allow system font access", "Set font download preference"].includes(label)) {
           const owner = button.ownerDocument.defaultView;
           const settingsWindow = owner.require("@electron/remote").getCurrentWindow();
           settingsWindow.focus();
@@ -685,6 +688,7 @@ async function exercise(c, env, template, modifier, context, font) {
         ({id, label}) => recovered.id.endsWith(":" + id) && label === recovered.label),
         "font moved during setup is absent or shown as missing in the picker");
       const vaultDialog = () => panel()?.ownerDocument.querySelector(".excalidraw-vault-font-manager");
+      const vaultReady = () => vaultDialog()?.querySelector("fieldset:not([disabled])");
       const vaultRow = () => vaultDialog()?.querySelector(`[data-vault-font="${recovered.id}"]`);
       const vaultCheck = () => vaultRow()?.querySelector('input[type="checkbox"]');
       const setVaultFilter = (selector, value, event) => {
@@ -693,7 +697,7 @@ async function exercise(c, env, template, modifier, context, font) {
         control.dispatchEvent(new control.ownerDocument.defaultView.Event(event, {bubbles: true}));
       };
       await pressSettings("Manage vault fonts");
-      await c.waitFor(vaultCheck, "vault font manager opens with registered fonts");
+      await c.waitFor(() => vaultReady() && vaultCheck(), "vault font manager opens with registered fonts");
       vaultRow().scrollIntoView({block: "nearest"});
       check(vaultCheck().checked && !panel().querySelector('details[data-font-options="vault"]'),
         "vault visibility is missing from the manager or the old settings list is still displayed");
@@ -731,7 +735,7 @@ async function exercise(c, env, template, modifier, context, font) {
       check(!managementDocument.fonts.has(previewFace) && app.vault.getFileByPath(managedPath),
         "closing management retained the fontface or hiding the font removed its file");
       await pressSettings("Manage vault fonts");
-      await c.waitFor(vaultCheck, "vault font manager reopens");
+      await c.waitFor(() => vaultReady() && vaultCheck(), "vault font manager reopens");
       setVaultFilter('select[aria-label="Picker visibility"]', "hidden", "change");
       check(vaultCheck() && !vaultCheck().checked && [...vaultDialog().querySelectorAll('[aria-label$="Show in picker"]')]
         .every((input) => !input.checked), "hidden-font filter includes a shown font");
@@ -745,8 +749,8 @@ async function exercise(c, env, template, modifier, context, font) {
       await p.saveSettings();
       await pressSettings("Manage vault fonts");
       const moveBack = () => vaultRow()?.querySelector('[aria-label$="Move to fonts folder"]');
-      await c.waitFor(async () => moveBack() && (await p.loadData()).userFonts.registry
-        .some(({id, assets}) => id === recovered.id && assets[0].path === outside),
+      await c.waitFor(async () => (await p.loadData()).userFonts.registry
+        .some(({id, assets}) => id === recovered.id && assets[0].path === outside) && vaultReady() && moveBack(),
         "management repairs the external move and offers to move the font back");
       moveBack().click();
       await pressSettings("Apply changes", vaultDialog());
@@ -769,7 +773,8 @@ async function exercise(c, env, template, modifier, context, font) {
       const originalDestination = await app.vault.createBinary(conflictDestination, bytes.buffer);
       await pressSettings("Manage vault fonts");
       const hiddenRow = (path) => vaultDialog()?.querySelector(`[data-vault-font="${path}"]`);
-      await c.waitFor(() => hiddenRow(moveSource), "the manager discovers an unregistered copy of a font");
+      await c.waitFor(() => vaultReady() && hiddenRow(moveSource) && hiddenRow(embeddingSource),
+        "the manager discovers the unregistered font files");
       const vaultContent = vaultDialog().querySelector(".modal-content");
       const previousVaultWidth = vaultContent.style.inlineSize;
       try {
@@ -1244,6 +1249,142 @@ async function exercise(c, env, template, modifier, context, font) {
       const detached = await p.ea.renderMarkdownDrawingEmbed(view.file.path, {sourcePath: note.path, format: "svg"});
       check(detached?.kind === "svg" && !detached.svg.innerHTML.includes("data:font/otf"),
         "the detached export redistributed a restricted vault font");
+
+      const system = manager.system;
+      const permission = await win.navigator.permissions.query({name: "local-fonts"}).catch(() => undefined);
+      systemCapability = {discoveryAPI: system.supported(win), permission: permission?.state, visible: !doc.hidden};
+      if (systemCapability.discoveryAPI && permission?.state === "granted" && !doc.hidden && /Windows/.test(win.navigator.userAgent)) {
+        try {
+          const [installedFace] = await win.queryLocalFonts({postscriptNames: ["ArialMT"]});
+          systemCapability.discovered = Boolean(installedFace);
+          if (installedFace) {
+            systemCapability.byteAccess = (await installedFace.blob()).size > 0;
+            systemCapability.localRendering = (await new win.FontFace("excalidraw-test-system", 'local("ArialMT")').load()).status === "loaded";
+          }
+        } catch (error) { systemCapability.error = error.name; }
+      }
+      const preferenceKey = "excalidraw-system-fonts-v1";
+      const previousDevicePreferences = app.loadLocalStorage(preferenceKey);
+      const nativeQueries = new Map();
+      const name = "ExcalidrawTest-Regular";
+      const systemFamily = "com.sketch-your-mind.excalidraw.system:" + name;
+      let reads = 0;
+      let queries = 0;
+      const installSystemFixture = owner => {
+        if (nativeQueries.has(owner)) return;
+        nativeQueries.set(owner, Object.getOwnPropertyDescriptor(owner, "queryLocalFonts"));
+        Object.defineProperty(owner, "queryLocalFonts", {configurable: true, value: async () => {
+          queries++;
+          return [{
+            postscriptName: name, fullName: "Excalidraw Test", family: "Excalidraw Test", style: "Regular",
+            blob: async () => { reads++; return new win.Blob([bytes]); },
+          }, {
+            postscriptName: "ExcalidrawTest-Extra", fullName: "Excalidraw Test Extra", family: "Excalidraw Test Extra", style: "Extra",
+            blob: async () => { throw Error("Unavailable face"); },
+          }];
+        }});
+      };
+      installSystemFixture(win);
+      installSystemFixture(document.defaultView);
+      try {
+        system.disconnect();
+        p.openFontSettings();
+        await c.waitFor(() => settingsButtonByName("Allow system font access"), "Fonts settings offers system access");
+        const disclosure = () => panel()?.ownerDocument.querySelector(".excalidraw-system-font-disclosure");
+        const disclosureText = () => [...disclosure()?.querySelectorAll(".modal-content p") ?? []].map(p => p.textContent);
+        check(!panel().textContent.includes("Allow Excalidraw to list installed fonts"), "settings show the full disclosure before opt-in");
+        await pressSettings("Allow system font access");
+        await c.waitFor(disclosure, "allow opens the disclosure");
+        const terms = disclosureText();
+        check(terms.length === 3 && !queries, "opening the disclosure queried system fonts or omitted a limitation");
+        const checkbox = disclosure().querySelector('input[type="checkbox"]');
+        const allow = settingsButtonByName("Allow system font access", disclosure());
+        check(!checkbox.checked && allow.disabled, "system font access did not require acknowledging the limitations");
+        installSystemFixture(disclosure().ownerDocument.defaultView);
+        checkbox.click();
+        allow.click();
+        await c.waitFor(() => settingsButtonByName("Manage system fonts"), "Fonts settings offers system font selection");
+        check(queries === 1 && !system.embedding && reads === 0, "acknowledgment triggered extra discovery, read bytes or enabled embedding");
+        const info = panel().querySelector('[aria-label="About system fonts"]');
+        check(info?.parentElement.contains(settingsButtonByName("Refresh system fonts")), "the info button is not beside Refresh");
+        info.click();
+        await c.waitFor(disclosure, "info opens the system font disclosure");
+        check(JSON.stringify(terms) === JSON.stringify(disclosureText()) &&
+          !disclosure().querySelector('input[type="checkbox"]') && queries === 1, "info asks for access or shows different limitations");
+        disclosure().closest(".modal-container").querySelector(".modal-close-button, .modal-header-button").click();
+        await pressSettings("Manage system fonts");
+        await c.waitFor(() => dialog()?.querySelectorAll('input[type="checkbox"]').length === 2, "system font dialog lists both available faces");
+        check([...dialog().querySelectorAll('input[type="checkbox"]')].every(input => !input.checked),
+          "granting access made installed faces visible by default");
+        await checkWidths(dialog().querySelector(".modal-content"));
+        const previewLabel = () => [...dialog()?.querySelectorAll(".excalidraw-font-management-name") ?? []]
+          .find(label => label.textContent === "Excalidraw Test Regular");
+        const loadedPreview = () => {
+          const label = previewLabel();
+          return label && [...label.ownerDocument.fonts].find(face => face.family === label.style.fontFamily && face.status === "loaded");
+        };
+        await c.waitFor(loadedPreview, "system font chooser renders the installed face");
+        const previewDocument = previewLabel().ownerDocument;
+        const preview = loadedPreview();
+        const searchSystemFonts = dialog().querySelector('input[type="search"]');
+        searchSystemFonts.value = name;
+        searchSystemFonts.dispatchEvent(new searchSystemFonts.ownerDocument.defaultView.Event("input", {bubbles: true}));
+        await pressSettings("Show all filtered fonts", dialog());
+        check(!app.loadLocalStorage(preferenceKey).pickerFaces.length, "selection applied before confirmation");
+        await pressSettings("Apply changes", dialog());
+        await c.waitFor(() => !dialog(), "applying system font choices closes the dialog");
+        check(!previewDocument.fonts.has(preview), "closing the system manager leaked its preview font");
+        check(app.loadLocalStorage(preferenceKey).pickerFaces?.join() === name,
+          "the filtered action included a face outside the filter");
+        app.setting.close();
+        await c.waitFor(() => !panel()?.getClientRects().length, "settings close before checking the system tag");
+        app.workspace.setActiveLeaf(leaf, {focus: true});
+        win.focus();
+        const systemRow = () => doc.querySelector(`button[value="${systemFamily}"]`);
+        api.selectElements([element(legacy.id)]);
+        await c.waitFor(() => trigger()?.getClientRects().length, "existing text has a live font picker trigger");
+        await click(trigger);
+        await c.waitFor(systemRow, "an enabled system face appears in the base list without a search");
+        await click(trigger);
+        const [systemText] = lib.restoreElements([{...text, id: "device-font", fontFamily: systemFamily, y: 540}], null);
+        api.updateScene({elements: [...api.getSceneElements(), systemText], captureUpdate: "NEVER"});
+        await c.waitFor(() => lib.Fonts.isFamilyLoaded(systemFamily), "system font loads in the drawing window");
+        check(Math.abs(await glyphWidth(systemFamily) - 84) < 0.01, "the drawing used a fallback for the system face");
+        api.selectElements([element(systemText.id)]);
+        await c.waitFor(() => trigger()?.getClientRects().length, "system-font text has a live picker trigger");
+        await click(trigger);
+        await c.waitFor(() => systemRow()?.querySelector(".excalidraw-system-font-badge")?.textContent === "System",
+          "the available face has a System tag in the picker");
+        check(!settingsButton()?.closest(".FontPicker__footer")?.textContent.includes("System fonts are device-dependent"),
+          "the picker showed the general system font disclaimer");
+        const row = systemRow();
+        check(win.getComputedStyle(row.querySelector(".dropdown-menu-item__icon")).order === "1" &&
+          win.getComputedStyle(row.querySelector(".dropdown-menu-item__badge")).display === "none",
+        "the system tag replaces the generic badge without taking the leading icon position");
+        check(!doc.querySelector('button[value="com.sketch-your-mind.excalidraw.system:ExcalidrawTest-Extra"]'),
+          "the hidden system face is offered in the picker");
+        await click(trigger);
+        system.setShown(false);
+        check(element(systemText.id).fontFamily === systemFamily && lib.Fonts.isFamilyLoaded(systemFamily),
+          "hiding the system source changed an existing drawing font");
+        await view.save(false, true);
+        check((await app.vault.read(view.file)).includes(systemFamily), "the drawing lost the saved system face identity");
+        const renderSVG = async () => (await p.ea.renderMarkdownDrawingEmbed(view.file.path, {sourcePath: note.path, format: "svg"})).svg;
+        const unembedded = await renderSVG();
+        check(!unembedded.innerHTML.includes("data:font/otf") &&
+          [...unembedded.querySelectorAll("text")].some(node => node.getAttribute("font-family")?.includes('"Excalidraw Test"')),
+        "default SVG did not retain a usable system family name without the font bytes");
+        system.setEmbedding(true);
+        const embedded = await renderSVG();
+        check(embedded.innerHTML.includes("data:font/otf"), "eligible system font was not embedded after opt-in");
+      } finally {
+        system.disconnect();
+        app.saveLocalStorage(preferenceKey, previousDevicePreferences);
+        for (const [owner, descriptor] of nativeQueries) {
+          if (descriptor) Object.defineProperty(owner, "queryLocalFonts", descriptor);
+          else delete owner.queryLocalFonts;
+        }
+      }
     } finally {
       app.setting.close();
       p.settings.legacyVaultFontPath = previousPath;
@@ -1254,7 +1395,7 @@ async function exercise(c, env, template, modifier, context, font) {
       p.fontManager.notifyFontAvailability();
       await p.saveSettings();
     }
-    return { assertions: [
+    return { systemCapability, assertions: [
       "numeric font 4 migrates to a permanent identity that survives moving or hiding the registered font",
       "the shared WOFF2 decoder extracts real metrics, remembers path-only font aliases, and Configure fonts opens the unified page",
       "the native pin hint and neutral settings action are separate, and first setup gates Google picker discovery",
@@ -1274,6 +1415,8 @@ async function exercise(c, env, template, modifier, context, font) {
       "the folder suggester displays the current folder and moves managed assets while preserving identities and unrelated files",
       "setup and ongoing settings fit narrow and wide layouts, including all vault font choices and one CJK action",
       "unsynced paths recover in the editor, local Markdown SVG previews embed vault fonts, and detached exports respect embedding policy",
+      "the system face loads in the drawing document, keeps its identity when hidden, and embeds in SVG only after opt-in",
+      "the system font dialog applies filtered choices on this device and visible faces carry a System tag in the picker",
     ] };
   });
 }

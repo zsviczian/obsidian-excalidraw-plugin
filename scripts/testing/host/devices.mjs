@@ -567,7 +567,8 @@ async function exerciseDevice(c, path, fixture, profile, exerciseTouchWorkflows)
       if (profile.mode === "tray")
         return (
           root.classList.contains("excalidraw--tray") &&
-          !!view.containerEl.querySelector(".App-top-bar")
+          !!view.containerEl.querySelector(".exc-region-top-center .App-toolbar-container") &&
+          !!view.containerEl.querySelector(".exc-region-bottom-left .main-menu-trigger")
         );
       if (profile.mode === "compact")
         return !!compact && compact.getBoundingClientRect().width > 0;
@@ -771,11 +772,10 @@ async function exerciseDevice(c, path, fixture, profile, exerciseTouchWorkflows)
     }
   }
 
-  // #3000: full/compact footer controls also run on applicable tablet layouts.
-  // Phone/tray chrome does not render this footer; its existing tool checks above
-  // remain required rather than treating it as a physical mobile Zen test.
+  // #3000: the shared desktop footer controls also run on applicable tablet layouts.
+  // Phone chrome uses a separate footer.
   let zenControls = { footer: false };
-  if (profile.mode !== "tray" && api.getEditorInterface().formFactor !== "phone") {
+  if (api.getEditorInterface().formFactor !== "phone") {
     const root = view.containerEl.querySelector(".excalidraw");
     const originalRootDirection = root.getAttribute("dir"), originalDocumentDirection = doc.documentElement.getAttribute("dir");
     const variants = [];

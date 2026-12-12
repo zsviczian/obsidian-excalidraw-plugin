@@ -17,6 +17,7 @@ import {
   FRONTMATTER_KEYS,
   EXCALIDRAW_PLUGIN,
   getCommonBoundingBox,
+  getFontFamilyString,
   DEVICE,
   getContainerElement,
   VIEW_TYPE_EXCALIDRAW,
@@ -66,6 +67,8 @@ import { makeEntitiesXmlSafe, sanitizedFragment } from "./htmlUtils";
 import { URLs } from "src/constants/safeUrls";
 import { isInstanceOfSVGSVGElement } from "./typechecks";
 import { getInstalledScriptUpdates } from "./scriptLibraryUtils";
+import { applySystemFontSvgPolicy } from "./systemFontSvg";
+import { systemFontName } from "src/core/managers/SystemFonts";
 export { arrayToMap };
 export { errorlog, getDataURL } from "./coreUtils";
 export { addAppendUpdateCustomData } from "./elementCustomDataUtils";
@@ -318,6 +321,10 @@ export async function getSVG<TScene extends SceneForExport>(
       });
     }
     if (svg) {
+      if (exportElements.some(element => element.type === "text" && systemFontName(element.fontFamily) !== undefined)) {
+        const systemFonts = EXCALIDRAW_PLUGIN?.getFontManager()?.system;
+        if (systemFonts) applySystemFontSvgPolicy(svg, exportElements, systemFonts, fontFamily => getFontFamilyString({fontFamily}));
+      }
       svg.addClass("excalidraw-svg");
       if (srcFile instanceof TFile) {
         const cssClasses = getFileCSSClasses(srcFile);

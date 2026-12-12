@@ -1,7 +1,7 @@
 import { Modal, type App, type ButtonComponent } from "obsidian";
 import type { GoogleVaultFonts } from "src/core/managers/GoogleVaultFonts";
 import { t } from "src/lang/helpers";
-import { GoogleFontPreviews } from "src/shared/components/GoogleFontPreviews";
+import { FontPreviews } from "src/shared/components/FontPreviews";
 import { addFontManagementCheckbox, createFontManagementList } from "src/shared/components/fontManagementList";
 import { setElementHidden } from "src/utils/htmlUtils";
 import type { GoogleFontCategory } from "src/utils/googleFontCatalog";
@@ -15,7 +15,7 @@ const categoryLabels = {
 /** Batch offline downloads and picker changes from either Google Fonts catalog. */
 export class GoogleOfflineFontsModal extends Modal {
   private readonly changes = new Map<string, FontChange>();
-  private previews?: GoogleFontPreviews;
+  private previews?: FontPreviews;
   private samples?: IntersectionObserver;
   private openForUpdates = false;
 
@@ -36,7 +36,8 @@ export class GoogleOfflineFontsModal extends Modal {
     if (this.online) this.contentEl.createEl("p", {text: t("FONT_GOOGLE_PREVIEW_DESC"), cls: "setting-item-description"});
     if (this.cache) this.contentEl.createEl("p", {text: t("FONT_OFFLINE_CACHE_NOTE"), cls: "setting-item-description"});
     const {toolbar, viewport, fields, results, status, actions} = createFontManagementList(this.contentEl, t("FONT_MANAGE_OFFLINE"));
-    if (this.online) this.previews = new GoogleFontPreviews(viewport, (name, signal) => this.google.preview(name, signal));
+    if (this.online) this.previews = new FontPreviews(viewport,
+      async (name, signal) => ({source: await this.google.preview(name, signal)}));
     const owner = results.ownerDocument.defaultView;
     const Observer: typeof IntersectionObserver | undefined = owner?.IntersectionObserver;
     if (Observer) this.samples = new Observer((entries, observer) => {
