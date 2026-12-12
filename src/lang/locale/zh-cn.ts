@@ -107,6 +107,7 @@ export default {
   VR_DARK_BG: "深色模式缩略图背景",
   VR_SAVE: "保存",
   VR_DELETE: "删除",
+  VR_DELETE_RESOURCES_CONFIRM: "删除下列资源？",
   VR_NAME: "名称",
   VR_PATTERN: "文件名或标题正则",
   VR_FOLDER_PATTERN: "文件夹路径正则",

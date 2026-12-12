@@ -577,7 +577,7 @@ async function exercise(c, drawingPath, library, catalog) {
     check(plugin.visualResources.collections.state(stencilLocator).favorite && count() === before.size,
       "Renaming lost the favorite or inserted another stencil");
     const alternate = { ...sibling, id: "separate-library", name: "Separate stencil" };
-    await vault.create(libraryFolderPath + "/Other collection.excalidrawlib",
+    const otherLibrary = await vault.create(libraryFolderPath + "/Other collection.excalidrawlib",
       JSON.stringify({ ...library, libraryItems: [alternate] }));
     search("");
     await c.waitFor(() => cardFor(alternate.name), "both stencil libraries load");
@@ -593,13 +593,67 @@ async function exercise(c, drawingPath, library, catalog) {
     await c.waitFor(() => cardFor(alternate.name) && !cardFor(renamed.name), "selected library limits stencil results");
     await browse(plugin.getLabel("VR_ALL"));
     await c.waitFor(() => cardFor(alternate.name) && cardFor(renamed.name), "All resources brings back both libraries");
+    controller.show = function(menu, ...args) { return showMenu.call(this, menu.setUseNativeMenu(false), ...args); };
+    try {
+      const deleteDialog = async (trigger, labels) => {
+        trigger.click();
+        let action;
+        await c.waitFor(() => (action = [...doc.querySelectorAll(".menu-item-title")].find(el => el.textContent === plugin.getLabel("VR_DELETE"))),
+          "Delete is available in the resource action menu");
+        action.closest(".menu-item").click();
+        let dialog;
+        await c.waitFor(() => (dialog = [...doc.querySelectorAll(".modal")].find(el =>
+          el.textContent.includes(plugin.getLabel("VR_DELETE_RESOURCES_CONFIRM")))), "Delete asks for confirmation");
+        check(JSON.stringify([...dialog.querySelectorAll("li")].map(item => item.textContent)) === JSON.stringify(labels),
+          "Confirmation lists different resources from the action's targets");
+        return dialog;
+      };
+      const clickDialogButton = (dialog, label) => [...dialog.querySelectorAll("button")]
+        .find(button => button.textContent === plugin.getLabel(label)).click();
+      const readLibrary = async owner => (JSON.parse(await vault.read(owner))).libraryItems;
+      const single = () => cardFor(alternate.name).querySelector(".excalidraw-resource-actions button:last-child");
+      const singleLabels = [alternate.name + " · " + otherLibrary.path];
+      const cancelled = await deleteDialog(single(), singleLabels);
+      clickDialogButton(cancelled, "PROMPT_BUTTON_CANCEL");
+      check((await readLibrary(otherLibrary)).some(item => item.id === alternate.id), "Cancel removed a stencil");
+      clickDialogButton(await deleteDialog(single(), singleLabels), "VR_DELETE");
+      await c.waitFor(() => !cardFor(alternate.name), "individual Delete removes the stencil card");
+      check(vault.getFileByPath(otherLibrary.path) === otherLibrary && !(await readLibrary(otherLibrary)).length,
+        "Deleting the last stencil removed its library file or left the stencil in it");
+
+      const picture = await vault.create(root + "/Delete probe picture.svg", await vault.read(svg));
+      const drawing = await vault.create(root + "/Delete probe drawing.excalidraw.md", await vault.read(view.file));
+      plugin.settings.visualResources.filters = ["stencil", "image", "drawing"];
+      const selectionButton = panel.querySelector(`button[aria-label="${plugin.getLabel("VR_SELECT")}"]`);
+      selectionButton.click();
+      for (const name of [renamed.name, picture.basename, drawing.basename]) {
+        search(name);
+        let checkbox;
+        await c.waitFor(() => (checkbox = cardFor(name)?.querySelector(".excalidraw-resource-checkbox")), "select a mixed resource for deletion");
+        checkbox.click();
+      }
+      const selectedActions = panel.querySelector(".excalidraw-resource-selection button");
+      const labels = [renamed.name + " · " + file.path, picture.path, drawing.path];
+      clickDialogButton(await deleteDialog(selectedActions, labels), "PROMPT_BUTTON_CANCEL");
+      check(!selectedActions.disabled && vault.getFileByPath(picture.path) === picture && vault.getFileByPath(drawing.path) === drawing &&
+        (await readLibrary(file)).some(item => item.id === renamed.id), "Cancelling bulk Delete changed the selection or removed a source");
+      clickDialogButton(await deleteDialog(selectedActions, labels), "VR_DELETE");
+      await c.waitFor(() => !vault.getFileByPath(picture.path) && !vault.getFileByPath(drawing.path) && selectedActions.disabled,
+        "confirmed bulk Delete trashes both files and clears the deleted selection");
+      check((await readLibrary(file)).map(item => item.id).join() === sibling.id && vault.getFileByPath(svg.path) === svg,
+        "Bulk Delete failed to preserve the other stencil and file");
+      check(!plugin.visualResources.collections.state(stencilLocator).favorite, "The deleted stencil still has a visible favorite");
+      selectionButton.click();
+    } finally { controller.show = showMenu; }
     plugin.settings.visualResources = preferences;
     return { assertions: ["tall stencil thumbnail fits entirely", "drag inserts visible and editable text when rawText is empty",
       "one undo removes the stencil", "inline rename accepts Enter and cancels with Escape",
       "action menu rename preserves identity, elements and curation",
       "rename preserves search context, tile position and keyboard focus",
       "refresh and sort reuse loaded previews, while edits refresh only their own stencil",
-      "named library collections filter stencils and All resources restores them"] };
+      "named library collections filter stencils and All resources restores them",
+      "single and mixed bulk Delete show the exact targets and support cancellation",
+      "confirmed deletion removes stencil entries and vault files while preserving other resources and empty libraries"] };
   });
   await runCase("native:visual-resources:svg-strokes-and-curation", async () => {
     const resources = plugin.visualResources;

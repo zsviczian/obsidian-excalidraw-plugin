@@ -228,6 +228,17 @@ export class ResourceCollections extends Component {
     }, false);
   }
 
+  /** Retire memberships for removed stencil entries while retaining their locators for repair. */
+  public markStencilsMissing(path: string | undefined, ids: readonly string[]): Promise<void> {
+    const removed = new Set(ids);
+    return this.edit(data => {
+      for (const record of Object.values(data.resources)) {
+        const locator = record.locator;
+        if (locator.provider === "stencil" && locator.path === path && removed.has(locator.id)) record.missing = true;
+      }
+    }, false);
+  }
+
   private id(): string {
     return this.plugin.app.workspace.containerEl.ownerDocument.defaultView.crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   }
