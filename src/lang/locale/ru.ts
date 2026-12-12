@@ -111,6 +111,7 @@ export default {
   VR_DARK_BG: "Фон миниатюры в тёмной теме",
   VR_SAVE: "Сохранить",
   VR_DELETE: "Удалить",
+  VR_DELETE_RESOURCES_CONFIRM: "Удалить перечисленные ниже ресурсы?",
   VR_NAME: "Название",
   VR_PATTERN: "Выражение для имени или заголовка",
   VR_FOLDER_PATTERN: "Выражение для пути папки",

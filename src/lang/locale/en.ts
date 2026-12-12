@@ -112,6 +112,7 @@ export default {
   VR_DARK_BG: "Dark mode thumbnail background",
   VR_SAVE: "Save",
   VR_DELETE: "Delete",
+  VR_DELETE_RESOURCES_CONFIRM: "Delete the resources listed below?",
   VR_NAME: "Name",
   VR_PATTERN: "Filename or title regex",
   VR_FOLDER_PATTERN: "Folder path regex",

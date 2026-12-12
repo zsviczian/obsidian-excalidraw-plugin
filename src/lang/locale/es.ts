@@ -112,6 +112,7 @@ export default {
   VR_DARK_BG: "Fondo de miniaturas en modo oscuro",
   VR_SAVE: "Guardar",
   VR_DELETE: "Eliminar",
+  VR_DELETE_RESOURCES_CONFIRM: "¿Eliminar los recursos de la lista?",
   VR_NAME: "Nombre",
   VR_PATTERN: "Expresión regular del nombre o título",
   VR_FOLDER_PATTERN: "Expresión regular de la ruta",

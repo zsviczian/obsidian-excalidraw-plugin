@@ -328,6 +328,17 @@ export class VisualResourcePanel {
         if (closed || revision !== load) return;
         data = resources;
         curatedFrames = curated;
+        if (this.selection?.size) {
+          const current = new Map(resources.map(resource => [visualResourceKey(resource.locator), resource.locator]));
+          for (const [key, resource] of this.selection) {
+            const locator = resource.locator;
+            const live = current.get(key);
+            if (locator.provider === "vault" ? !this.service.sourceFile(resource)
+              : !live || locator.provider === "stencil" && live.provider === "stencil" && locator.path !== live.path) {
+              this.selection.delete(key);
+            }
+          }
+        }
         loading = false;
         refresh(false);
       }).catch((error: unknown) => {
