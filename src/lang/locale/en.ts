@@ -307,6 +307,7 @@ export default {
   OPEN_EXISTING_NEW_PANE: "Open existing drawing - IN A NEW PANE",
   OPEN_EXISTING_ACTIVE_PANE:
     "Open existing drawing - IN THE CURRENT ACTIVE PANE",
+  QUICK_OPEN_DRAWING: "Quick open Excalidraw drawing",
   TRANSCLUDE: "Embed a drawing",
   TRANSCLUDE_MOST_RECENT: "Embed the most recently edited drawing",
   TOGGLE_LEFTHANDED_MODE: "Toggle left-handed mode",

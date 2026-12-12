@@ -307,6 +307,7 @@ export default {
   OPEN_EXISTING_NEW_PANE: "Abrir bosquejo existente - EN UN PANEL NUEVO",
   OPEN_EXISTING_ACTIVE_PANE:
     "Abrir bosquejo existente - EN EL PANEL ACTIVO ACTUAL",
+  QUICK_OPEN_DRAWING: "Abrir rápidamente un dibujo de Excalidraw",
   TRANSCLUDE: "Incrustar un bosquejo",
   TRANSCLUDE_MOST_RECENT: "Incrustar el bosquejo editado más recientemente",
   TOGGLE_LEFTHANDED_MODE: "Alternar modo para zurdos",
