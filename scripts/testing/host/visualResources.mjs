@@ -307,14 +307,43 @@ async function exercise(c, drawingPath, library, catalog) {
     const firstPage = firstResult();
     const nextPage = pageButton("LUCIDE_NEXT");
     check(nextPage && !nextPage.disabled && scroll.scrollHeight > scroll.clientHeight, "The resource pagination fixture does not span multiple pages");
-    scroll.scrollTop = scroll.scrollHeight;
-    const nextBounds = nextPage.getBoundingClientRect(), scrollBounds = scroll.getBoundingClientRect();
-    check(nextBounds.top < scrollBounds.top + 44 && nextPage.contains(doc.elementFromPoint(nextBounds.x + nextBounds.width / 2, nextBounds.y + nextBounds.height / 2)),
-      "Next page is covered or below the top of the scrolled resource pane");
-    nextPage.click();
-    check(firstResult() && firstResult() !== firstPage, "Next page did not replace the first page");
-    pageButton("LUCIDE_PREVIOUS").click();
-    check(firstResult() === firstPage, "Previous page did not restore the first page");
+    // Reproduce a status bar that spans the width of the docked gallery.
+    const maxHeight = scroll.style.maxHeight;
+    scroll.style.maxHeight = "240px";
+    const pane = scroll.getBoundingClientRect();
+    const banner = doc.body.createDiv({ cls: "status-bar", text: "Status bar" });
+    Object.assign(banner.style, { position: "fixed", top: `${pane.bottom - 40}px`, bottom: "auto", right: "auto",
+      left: `${pane.left}px`, width: `${pane.width}px`, height: "40px", display: "block", pointerEvents: "auto", zIndex: "99" });
+    const unobstructed = button => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.bottom <= banner.getBoundingClientRect().top + 0.5 &&
+        button.contains(doc.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+    };
+    const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; };
+    const lastCard = () => [...scroll.querySelectorAll(".excalidraw-resource-card")].at(-1);
+    try {
+      toBottom();
+      check(nextPage.getBoundingClientRect().top >= lastCard().getBoundingClientRect().bottom && unobstructed(nextPage),
+        "Next page is not reachable below the results and above the status bar");
+      nextPage.click();
+      check(firstResult() && firstResult() !== firstPage, "Next page did not replace the first page");
+      toBottom();
+      const previousPage = pageButton("LUCIDE_PREVIOUS");
+      check(unobstructed(previousPage), "Previous page is covered by the status bar");
+      previousPage.click();
+      check(firstResult() === firstPage, "Previous page did not restore the first page");
+
+      search("chevron");
+      check(!nextPage.getClientRects().length && lastCard() && scroll.scrollHeight > scroll.clientHeight,
+        "The no-pagination fixture must have a scrollable single page");
+      toBottom();
+      const lastMenu = lastCard().querySelector(`button[aria-label="${plugin.getLabel("VR_ACTIONS")}"]`);
+      check(lastMenu && unobstructed(lastMenu), "The last card menu is covered when the pager is hidden");
+      lastMenu.click();
+      await c.waitFor(() => [...doc.querySelectorAll(".menu-item-title")].some(el => el.textContent === plugin.getLabel("VR_RESOURCE_INFO")),
+        "last resource menu opens with the status bar present");
+      controller.menu?.hide();
+    } finally { banner.remove(); scroll.style.maxHeight = maxHeight; }
     search("Resource probe");
     toolbarButton("VR_SETTINGS").click();
     let settings;
@@ -460,7 +489,7 @@ async function exercise(c, drawingPath, library, catalog) {
     return { assertions: ["canvas button uses neighboring toolbar styling", "toolbar shares the search row at wide widths and wraps when narrow",
       "bulk filter actions change resource types and preserve their fine filters",
       "bulk favorite works without a playlist, and selection preserves the scene",
-      "resource paging stays reachable at the top after scrolling and works in both directions",
+      "bottom paging and the last card menu remain reachable above the status bar with or without a pager",
       "settings uses a paged compact editor and both background swatches",
       "context insertion remains available while the drawing saves, and bulk insertion has one undo",
       "frame pane shows the entire selection and follows the parent search results"] };

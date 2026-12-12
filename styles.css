@@ -2946,11 +2946,9 @@ button.excalidraw-font-picker {
   margin-bottom: var(--size-2-2);
 }
 
-.excalidraw-resource-pager {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--background-primary);
+.excalidraw-resource-browser .excalidraw-resource-gallery {
+  /* Keep the last card actions and page controls clear of the status bar. */
+  padding-bottom: var(--size-4-12);
 }
 
 .excalidraw-resource-search-row > input[type="search"] {
