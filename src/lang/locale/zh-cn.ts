@@ -293,6 +293,7 @@ export default {
   OPEN_SIDEPANEL: "打开 Excalidraw 侧边面板",
   OPEN_EXISTING_NEW_PANE: "打开已有的绘图 - 于新窗格",
   OPEN_EXISTING_ACTIVE_PANE: "打开已有的绘图 - 于当前窗格",
+  QUICK_OPEN_DRAWING: "快速打开 Excalidraw 图形",
   TRANSCLUDE: "嵌入绘图 ![[drawing]] 到当前 Markdown 文档中",
   TRANSCLUDE_MOST_RECENT:
     "嵌入最近编辑过的绘图 ![[drawing]] 到当前 Markdown 文档中",

@@ -300,6 +300,7 @@ export default {
   OPEN_EXISTING_NEW_PANE: "Открыть существующий чертеж - В НОВОЙ ПАНЕЛИ",
   OPEN_EXISTING_ACTIVE_PANE:
     "Открыть существующий чертеж - В ТЕКУЩЕЙ АКТИВНОЙ ПАНЕЛИ",
+  QUICK_OPEN_DRAWING: "Быстро открыть рисунок Excalidraw",
   TRANSCLUDE: "Вставить чертеж",
   TRANSCLUDE_MOST_RECENT: "Вставка последнего отредактированного рисунка",
   TOGGLE_LEFTHANDED_MODE: "Переключить левосторонний режим",

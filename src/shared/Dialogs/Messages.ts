@@ -26,6 +26,7 @@ ${getYouTubeDiv("ocZ42aXcBMg")}
 - **Insert Any File** now inserts files with a single available format directly, no more unnecessary confirmation clicks. For nested excalidraw drawings, if available,choose a named frame from the insert dialog.
 - Edit a selected LaTeX formula with its pencil button. Set its default ink from the stroke color picker. New formulas use the current stroke color.
 - Hide the drawing embed toolbar in Markdown Reading view and Live Preview from the plugin embed settings. [#3070](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3070)
+- **Quick open Excalidraw drawing.** Search only drawings by name, path, or alias, with recently opened drawings first. Ctrl/Cmd+Enter opens a new tab and Ctrl/Cmd+Alt+Enter opens a popout window. [#1078](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/1078)
 
 ## New from Excalidraw.com
 - **Pie wedges.** Select an ellipse and choose **Convert to pie slice** from the context menu or command palette, then drag the slice’s straight edges to rotate it or adjust how much of the ellipse it covers. [#12849](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/12849)
