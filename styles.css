@@ -25,6 +25,11 @@ svg.excalidraw-svg {
   width: 100%;
 }
 
+.markdown-rendered p .image-embed > div.excalidraw-svg {
+  display: inline-block;
+  max-width: 100%;
+}
+
 /* #3055: embedded reading views must scroll before entering edit mode. */
 .excalidraw .excalidraw__embeddable-container .canvas-node .canvas-node-content.markdown-embed > .markdown-embed-content > .markdown-preview-view {
   overflow-y: auto;
@@ -2939,6 +2944,13 @@ button.excalidraw-font-picker {
   flex: 1 1 100%;
   min-width: 0;
   margin-bottom: var(--size-2-2);
+}
+
+.excalidraw-resource-pager {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background-primary);
 }
 
 .excalidraw-resource-search-row > input[type="search"] {

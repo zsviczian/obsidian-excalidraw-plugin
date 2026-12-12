@@ -251,12 +251,10 @@ async function exerciseSidepanelPopout(c, drawingPath, macOS) {
     const fragment = workspace.activeEditor;
     const marker = "Edit retained after closing the Markdown popout";
     fragment.editor.setValue(marker);
-    const content = panel.containerEl.querySelector(".cm-content");
-    const dispatched = content.dispatchEvent(new panelDoc.defaultView.KeyboardEvent("keydown", {
-      key: "w", code: "KeyW", metaKey: macOS, ctrlKey: !macOS,
-      bubbles: true, cancelable: true,
-    }));
-    check(!dispatched, "Markdown popout did not handle the close shortcut");
+    // macOS can invoke Obsidian's Close command from the application menu
+    // without first delivering a DOM key event to the popout renderer.
+    check(workspace.activeLeaf === fragment.leaf, "The embedded Markdown leaf is not the native close target");
+    check(app.commands.executeCommandById("workspace:close"), "The Obsidian Close command was unavailable");
     await c.waitFor(() => {
       const panelLeaves = workspace.getLeavesOfType(type);
       c.observations.markdownCloseState = {
@@ -264,13 +262,34 @@ async function exerciseSidepanelPopout(c, drawingPath, macOS) {
         editing: view.isSameFileEditingActive(),
         busy: view.isPersistenceBusy(),
         tabs: panel.tabs.size,
+        fragmentConnected: fragment.containerEl.isConnected,
       };
       return !panelLeaves.includes(panelLeaf);
-    }, "close shortcut closes the Markdown popout");
+    }, "native Close command closes the Markdown popout");
     await c.waitForCleanup(() => !view.isSameFileEditingActive() && !view.isPersistenceBusy(), "Markdown editor flush settles");
     check(view.excalidrawAPI.getSceneElements().some(element => element.id === image.id), "close shortcut removed the image");
     check((await app.vault.read(view.file)).includes(marker), "close shortcut did not persist the edit");
-    return { assertions: ["actual context-menu action inserts editable image", "popout remains foreground after insertion", "editor retains keyboard focus", "close shortcut preserves the image and commits the edit"] };
+    await view.openMarkdownImageEditor(image.id);
+    let reopened;
+    await c.waitFor(() => {
+      reopened = workspace.getLeavesOfType(type)[0];
+      if (reopened) ownedLeaves.add(reopened);
+      const owner = reopened?.view.containerEl.ownerDocument;
+      return owner && owner !== doc && reopened.view.containerEl.querySelector(".cm-content")?.contains(owner.activeElement) &&
+        workspace.activeEditor?.containerEl.ownerDocument === owner;
+    }, "saved Markdown image reopens in the popout");
+    const reopenedEditor = workspace.activeEditor;
+    check(reopenedEditor?.editor.getValue().includes(marker), "Reopening lost the Markdown saved by the native close command");
+    const reopenedContent = reopened.view.containerEl.querySelector(".cm-content");
+    const dispatched = reopenedContent.dispatchEvent(new reopenedContent.ownerDocument.defaultView.KeyboardEvent("keydown", {
+      key: "w", code: "KeyW", metaKey: macOS, ctrlKey: !macOS,
+      bubbles: true, cancelable: true,
+    }));
+    check(!dispatched, "Markdown popout did not handle the renderer close shortcut");
+    await c.waitFor(() => !workspace.getLeavesOfType(type).includes(reopened) && !view.isSameFileEditingActive(), "renderer close shortcut closes the reopened popout");
+    check(view.excalidrawAPI.getSceneElements().some(element => element.id === image.id) &&
+      (await app.vault.read(view.file)).includes(marker), "Renderer close lost the unchanged Markdown image");
+    return { assertions: ["actual context-menu action inserts editable image", "popout remains foreground after insertion", "editor retains keyboard focus", "native Close command preserves the image and commits the edit", "reopening and closing through the renderer preserves the saved image"] };
   });
   return { tests: c.tests };
 }

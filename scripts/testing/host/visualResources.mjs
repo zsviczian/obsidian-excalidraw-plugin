@@ -300,6 +300,22 @@ async function exercise(c, drawingPath, library, catalog) {
     check(filter.getAttribute("aria-expanded") === "true" && filterOption("has-named-frames").parentElement.textContent.includes("2.29.4"),
       "The drawing facet was missing its requirement, or the popover closed after editing");
     filterOption("done").click();
+    search("");
+    const scroll = panel.querySelector(".excalidraw-resource-main");
+    const pageButton = key => scroll.querySelector(`button[aria-label="${plugin.getLabel(key)}"]`);
+    const firstResult = () => scroll.querySelector(".excalidraw-resource-body")?.getAttribute("aria-label");
+    const firstPage = firstResult();
+    const nextPage = pageButton("LUCIDE_NEXT");
+    check(nextPage && !nextPage.disabled && scroll.scrollHeight > scroll.clientHeight, "The resource pagination fixture does not span multiple pages");
+    scroll.scrollTop = scroll.scrollHeight;
+    const nextBounds = nextPage.getBoundingClientRect(), scrollBounds = scroll.getBoundingClientRect();
+    check(nextBounds.top < scrollBounds.top + 44 && nextPage.contains(doc.elementFromPoint(nextBounds.x + nextBounds.width / 2, nextBounds.y + nextBounds.height / 2)),
+      "Next page is covered or below the top of the scrolled resource pane");
+    nextPage.click();
+    check(firstResult() && firstResult() !== firstPage, "Next page did not replace the first page");
+    pageButton("LUCIDE_PREVIOUS").click();
+    check(firstResult() === firstPage, "Previous page did not restore the first page");
+    search("Resource probe");
     toolbarButton("VR_SETTINGS").click();
     let settings;
     await c.waitFor(() => (settings = doc.querySelector(".excalidraw-resource-settings-modal")), "settings opens the compact editor");
@@ -444,6 +460,7 @@ async function exercise(c, drawingPath, library, catalog) {
     return { assertions: ["canvas button uses neighboring toolbar styling", "toolbar shares the search row at wide widths and wraps when narrow",
       "bulk filter actions change resource types and preserve their fine filters",
       "bulk favorite works without a playlist, and selection preserves the scene",
+      "resource paging stays reachable at the top after scrolling and works in both directions",
       "settings uses a paged compact editor and both background swatches",
       "context insertion remains available while the drawing saves, and bulk insertion has one undo",
       "frame pane shows the entire selection and follows the parent search results"] };

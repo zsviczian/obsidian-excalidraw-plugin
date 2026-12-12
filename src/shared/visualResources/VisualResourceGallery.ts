@@ -97,6 +97,9 @@ export class VisualResourceGallery extends Component implements HoverParent {
     defaultChoice?: GalleryDefaultChoice) {
     super();
     this.root = parent.createDiv({ cls: "excalidraw-resource-gallery" });
+    this.pager = this.root.createDiv({ cls: "excalidraw-resource-toolbar excalidraw-resource-pager" });
+    this.previous = visualResourceButton(this.pager, "chevron-left", t("LUCIDE_PREVIOUS"));
+    this.next = visualResourceButton(this.pager, "chevron-right", t("LUCIDE_NEXT"));
     this.grid = this.root.createDiv({ cls: "excalidraw-resource-grid" });
     if (defaultChoice) {
       const card = this.grid.createDiv({ cls: "excalidraw-resource-card" });
@@ -107,9 +110,6 @@ export class VisualResourceGallery extends Component implements HoverParent {
       this.defaultChoice = { button, preview };
     }
     this.empty = this.grid.createDiv({ cls: "excalidraw-resource-status", text: t("VR_EMPTY") });
-    this.pager = this.root.createDiv({ cls: "excalidraw-resource-toolbar" });
-    this.previous = visualResourceButton(this.pager, "chevron-left", t("LUCIDE_PREVIOUS"));
-    this.next = visualResourceButton(this.pager, "chevron-right", t("LUCIDE_NEXT"));
   }
 
   /** Attach shared navigation and cleanup to the gallery's lifecycle. */
