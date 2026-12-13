@@ -3010,7 +3010,7 @@ button.excalidraw-font-picker {
 
 .excalidraw-resource-browser .excalidraw-resource-gallery {
   /* Keep the last card actions and page controls clear of the status bar. */
-  padding-bottom: var(--size-4-5);
+  padding-bottom: var(--size-4-10);
 }
 
 .excalidraw-resource-search-row>input[type="search"] {
