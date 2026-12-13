@@ -210,18 +210,23 @@ export class DrawingEmbedControls extends MarkdownRenderChild {
     if (!this.active || !frame.isConnected || (!this.toolbar && !this.handle)) return;
     let visual = this.visual?.getBoundingClientRect() ?? frame.getBoundingClientRect();
     if (this.toolbar) {
-      // Small previews need an in-flow row so the widget does not clip the toolbar.
-      const right = frame.closest(".cm-content, .markdown-preview-view")?.getBoundingClientRect().right ?? frame.ownerDocument.defaultView.innerWidth;
-      setStyle(frame, { "--excalidraw-embed-toolbar-width": `${Math.max(44, right - visual.left - 8)}px` });
+      const win = frame.ownerDocument.defaultView;
+      const column = frame.closest(".cm-content, .markdown-preview-view")?.getBoundingClientRect();
+      const right = column?.right ?? win.innerWidth;
+      // Touch controls are always visible, and CodeMirror table cells can clip overlays.
+      // Ordinary inline embeds must keep the same line height as the image alone.
+      const inFlow = !!frame.closest(".cm-table-widget, .is-mobile") || win.matchMedia("(hover: none), (pointer: coarse)").matches;
+      const left = inFlow ? visual.left : (column?.left ?? 0);
+      setStyle(frame, { "--excalidraw-embed-toolbar-width": `${Math.max(44, right - left - 8)}px` });
       const toolbar = this.toolbar.getBoundingClientRect();
-      frame.toggleClass("excalidraw-embed-controls-below", visual.width < toolbar.width + 8 || visual.height < toolbar.height + 8);
-      // The row changes the bounds immediately.
+      frame.toggleClass("excalidraw-embed-controls-below", inFlow && (visual.width < toolbar.width + 8 || visual.height < toolbar.height + 8));
       const bounds = frame.getBoundingClientRect();
       visual = this.visual?.getBoundingClientRect() ?? bounds;
       const top = frame.closest(".cm-scroller, .markdown-preview-view")?.getBoundingClientRect().top ?? 0;
+      const toolbarRight = Math.min(right - 4, Math.max(visual.left + toolbar.width, visual.right - 4));
       setStyle(frame, {
         "--excalidraw-embed-toolbar-row-width": `${toolbar.width}px`,
-        "--excalidraw-embed-toolbar-right": `${Math.max(0, bounds.right - visual.right + 4)}px`,
+        "--excalidraw-embed-toolbar-right": `${bounds.right - toolbarRight}px`,
         "--excalidraw-embed-control-top": `${Math.max(visual.top, top) - bounds.top + 4}px`,
       });
     }

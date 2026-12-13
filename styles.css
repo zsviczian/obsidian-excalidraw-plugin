@@ -9,7 +9,7 @@
   text-align: center;
 }
 
-.workspace-leaf-content[data-type="excalidraw"] > .view-content.excalidraw-fullscreen-content {
+.workspace-leaf-content[data-type="excalidraw"]>.view-content.excalidraw-fullscreen-content {
   margin-top: 0;
 }
 
@@ -25,8 +25,13 @@ svg.excalidraw-svg {
   width: 100%;
 }
 
+.markdown-rendered p .image-embed>div.excalidraw-svg {
+  display: inline-block;
+  max-width: 100%;
+}
+
 /* #3055: embedded reading views must scroll before entering edit mode. */
-.excalidraw .excalidraw__embeddable-container .canvas-node .canvas-node-content.markdown-embed > .markdown-embed-content > .markdown-preview-view {
+.excalidraw .excalidraw__embeddable-container .canvas-node .canvas-node-content.markdown-embed>.markdown-embed-content>.markdown-preview-view {
   overflow-y: auto;
 }
 
@@ -2200,14 +2205,14 @@ button.excalidraw-font-picker {
   z-index: 1;
 }
 
-.excalidraw .layer-ui__wrapper .layer-ui__wrapper__footer > .disable-zen-mode {
+.excalidraw .layer-ui__wrapper .layer-ui__wrapper__footer>.disable-zen-mode {
   position: static;
   margin-inline-start: auto;
   align-self: flex-end;
   max-width: 100%;
 }
 
-.excalidraw .layer-ui__wrapper .layer-ui__wrapper__footer > .disable-zen-mode:not(.disable-zen-mode--visible) {
+.excalidraw .layer-ui__wrapper .layer-ui__wrapper__footer>.disable-zen-mode:not(.disable-zen-mode--visible) {
   display: none;
 }
 
@@ -2503,20 +2508,24 @@ button.excalidraw-font-picker {
 .excalidraw .excalidraw-tooltip-wrapper {
   --no-tooltip: true;
 }
+
 .excalidraw-lucide-picker {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
 .excalidraw-lucide-picker input,
 .excalidraw-lucide-picker select {
   width: 100%;
 }
+
 .excalidraw-lucide-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
   gap: 6px;
 }
+
 .excalidraw-lucide-icon {
   display: flex;
   flex-direction: column;
@@ -2528,25 +2537,30 @@ button.excalidraw-font-picker {
   gap: 4px;
   white-space: normal;
 }
+
 .excalidraw-lucide-icon svg {
   width: 24px;
   height: 24px;
   flex-shrink: 0;
 }
+
 .excalidraw-lucide-icon span,
 .excalidraw-lucide-status {
   font-size: var(--font-ui-smaller);
   overflow-wrap: break-word;
 }
+
 .excalidraw-lucide-pages {
   display: flex;
   justify-content: space-between;
 }
+
 /* Drawing embed controls (#3036). The CodeMirror widget root stays untouched. */
 .excalidraw-embed-controls-frame {
   position: relative;
   max-width: 100%;
 }
+
 .excalidraw-embed-toolbar {
   position: absolute;
   right: var(--excalidraw-embed-toolbar-right, 4px);
@@ -2564,7 +2578,8 @@ button.excalidraw-font-picker {
   opacity: 0;
   pointer-events: none;
 }
-.excalidraw-embed-controls-below > .excalidraw-embed-toolbar {
+
+.excalidraw-embed-controls-below>.excalidraw-embed-toolbar {
   position: relative;
   bottom: auto;
   top: auto;
@@ -2573,6 +2588,7 @@ button.excalidraw-font-picker {
   margin-top: 4px;
   margin-left: auto;
 }
+
 .excalidraw-embed-toolbar button,
 .excalidraw-embed-preview-toolbar button {
   min-width: 28px;
@@ -2580,6 +2596,7 @@ button.excalidraw-font-picker {
   padding: 4px;
   color: var(--icon-color);
 }
+
 .excalidraw-embed-resize-handle {
   position: absolute;
   right: var(--excalidraw-embed-control-right, 2px);
@@ -2598,6 +2615,7 @@ button.excalidraw-font-picker {
   opacity: 0;
   pointer-events: none;
 }
+
 .excalidraw-embed-resize-handle::after {
   content: "";
   position: absolute;
@@ -2610,14 +2628,17 @@ button.excalidraw-font-picker {
   border-bottom-right-radius: 3px;
   pointer-events: none;
 }
+
 .excalidraw-embed-resize-handle.clickable-icon:hover {
   background: transparent;
 }
-.excalidraw-embed-resizing > .excalidraw-embed-resize-handle::after {
+
+.excalidraw-embed-resizing>.excalidraw-embed-resize-handle::after {
   border-color: var(--interactive-accent);
 }
+
 .excalidraw-embed-accessible-label,
-.excalidraw-font-management-fields > legend {
+.excalidraw-font-management-fields>legend {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2625,18 +2646,21 @@ button.excalidraw-font-picker {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
+
 /* Outrank the host's body.emulate-mobile .clickable-icon touch rule. */
-.excalidraw-embed-controls-frame > .excalidraw-embed-resize-handle.clickable-icon {
+.excalidraw-embed-controls-frame>.excalidraw-embed-resize-handle.clickable-icon {
   touch-action: none;
 }
-.excalidraw-embed-controls-frame:hover > .excalidraw-embed-toolbar,
-.excalidraw-embed-padding-open > .excalidraw-embed-toolbar,
-.excalidraw-embed-controls-frame:focus-within > .excalidraw-embed-toolbar,
-.excalidraw-embed-controls-frame:hover > .excalidraw-embed-resize-handle,
-.excalidraw-embed-controls-frame:focus-within > .excalidraw-embed-resize-handle {
+
+.excalidraw-embed-controls-frame:hover>.excalidraw-embed-toolbar,
+.excalidraw-embed-padding-open>.excalidraw-embed-toolbar,
+.excalidraw-embed-controls-frame:focus-within>.excalidraw-embed-toolbar,
+.excalidraw-embed-controls-frame:hover>.excalidraw-embed-resize-handle,
+.excalidraw-embed-controls-frame:focus-within>.excalidraw-embed-resize-handle {
   opacity: 1;
   pointer-events: auto;
 }
+
 .excalidraw-embed-controls-frame.excalidraw-embed-resizing {
   /* Alignment uses table layout normally; its intrinsic toolbar width must
      not become the minimum image width during a resize preview. */
@@ -2648,6 +2672,7 @@ button.excalidraw-font-picker {
   --excalidraw-embed-image-max-height: none;
   --excalidraw-embed-image-min-height: 0;
 }
+
 .excalidraw-embed-padding-popover {
   position: fixed;
   z-index: var(--layer-popover);
@@ -2661,25 +2686,30 @@ button.excalidraw-font-picker {
   box-shadow: var(--shadow-s);
   font-size: var(--font-ui-small);
 }
+
 .excalidraw-embed-padding-row {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
 .excalidraw-embed-padding-help {
   margin-top: 6px;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+
 .modal.excalidraw-drawing-preview-popover {
   width: 340px;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
 }
+
 .excalidraw-drawing-preview-popover .modal-title {
   cursor: grab;
   user-select: none;
 }
+
 .excalidraw-drawing-preview-image {
   display: flex;
   align-items: center;
@@ -2687,7 +2717,8 @@ button.excalidraw-font-picker {
   height: 120px;
   margin: 8px auto;
 }
-.excalidraw-drawing-preview-image > img {
+
+.excalidraw-drawing-preview-image>img {
   display: block;
   max-width: 100%;
   max-height: 100%;
@@ -2696,34 +2727,41 @@ button.excalidraw-font-picker {
   border: 1px solid var(--text-faint);
   object-fit: contain;
 }
+
 .excalidraw-drawing-preview-popover .setting-item {
   display: block;
   padding: 8px 0;
 }
+
 .excalidraw-drawing-preview-popover .setting-item-control {
   justify-content: flex-start;
   margin-top: 6px;
 }
+
 .excalidraw-drawing-preview-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
+
 .excalidraw-embed-padding-track {
   display: flex;
   align-items: center;
   flex: 1;
   min-width: 0;
 }
+
 .excalidraw-embed-padding-track input[type="range"] {
   width: 100%;
   min-width: 0;
   margin: 0;
 }
+
 .excalidraw-embed-padding-popover .slider-value,
 .excalidraw-drawing-preview-padding .slider-value {
   display: none;
 }
+
 .excalidraw-padding-value {
   display: block;
   min-height: 1.4em;
@@ -2733,29 +2771,35 @@ button.excalidraw-font-picker {
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
 }
+
 .excalidraw-drawing-preview-popover .excalidraw-drawing-preview-padding .setting-item-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 6px;
 }
+
 .excalidraw-drawing-preview-padding input[type="range"] {
   width: 100%;
   min-width: 0;
   margin: 0;
 }
+
 .excalidraw-drawing-preview-padding .excalidraw-padding-value {
   grid-column: 1;
   grid-row: 2;
 }
+
 .excalidraw-embed-padding-popover button {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
   padding: 4px;
 }
-.excalidraw-embed-padding-previewing > .excalidraw-embedded-img {
+
+.excalidraw-embed-padding-previewing>.excalidraw-embedded-img {
   opacity: 0;
 }
+
 .excalidraw-embed-padding-preview {
   position: absolute;
   inset: 0;
@@ -2766,17 +2810,20 @@ button.excalidraw-font-picker {
   --excalidraw-embed-image-max-height: 100%;
   --excalidraw-embed-image-min-height: 0;
 }
-.excalidraw-embed-padding-preview > img,
-.excalidraw-embed-padding-preview > div,
-.excalidraw-embed-padding-preview > div > svg {
+
+.excalidraw-embed-padding-preview>img,
+.excalidraw-embed-padding-preview>div,
+.excalidraw-embed-padding-preview>div>svg {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
+
 .excalidraw-embed-controls-frame.excalidraw-embed-controls-below.excalidraw-embed-resizing {
   width: max(var(--excalidraw-embed-resize-width), var(--excalidraw-embed-toolbar-row-width));
 }
-.markdown-source-view .cm-content .excalidraw-embed-controls-frame.excalidraw-embed-resizing > .excalidraw-embedded-img {
+
+.markdown-source-view .cm-content .excalidraw-embed-controls-frame.excalidraw-embed-resizing>.excalidraw-embedded-img {
   display: block;
   float: none;
   width: var(--excalidraw-embed-image-width);
@@ -2785,17 +2832,21 @@ button.excalidraw-font-picker {
   max-height: var(--excalidraw-embed-image-max-height);
   min-height: var(--excalidraw-embed-image-min-height);
 }
-.excalidraw-embed-controls-frame.excalidraw-svg-right.excalidraw-embed-resizing > .excalidraw-embedded-img {
+
+.excalidraw-embed-controls-frame.excalidraw-svg-right.excalidraw-embed-resizing>.excalidraw-embedded-img {
   margin-left: auto;
 }
-.markdown-source-view .cm-content .excalidraw-embed-controls-frame.excalidraw-embed-resizing > .excalidraw-embedded-img > svg {
+
+.markdown-source-view .cm-content .excalidraw-embed-controls-frame.excalidraw-embed-resizing>.excalidraw-embedded-img>svg {
   width: 100%;
   height: 100%;
   max-height: none;
 }
+
 .excalidraw-embed-preview-container {
   padding: 0;
 }
+
 .excalidraw-embed-preview-container .modal.excalidraw-embed-preview-modal {
   position: absolute;
   left: var(--excalidraw-preview-left, 0px);
@@ -2816,15 +2867,18 @@ button.excalidraw-font-picker {
   display: flex;
   flex-direction: column;
 }
+
 .excalidraw-embed-preview-modal .modal-header {
   flex: 0 0 auto;
 }
+
 .excalidraw-embed-preview-titlebar {
   cursor: move;
   touch-action: none;
   user-select: none;
   padding-right: 32px;
 }
+
 .excalidraw-embed-preview-modal .modal-content {
   flex: 1 1 0;
   min-height: 0;
@@ -2834,12 +2888,14 @@ button.excalidraw-font-picker {
   padding: 0;
   margin: 0;
 }
+
 .excalidraw-embed-preview-toolbar {
   display: flex;
   flex: 0 0 auto;
   gap: 4px;
   padding-bottom: 8px;
 }
+
 .excalidraw-embed-preview-stage {
   position: relative;
   width: 100%;
@@ -2851,6 +2907,7 @@ button.excalidraw-font-picker {
   touch-action: none;
   cursor: grab;
 }
+
 .excalidraw-embed-preview-surface {
   width: 100%;
   height: 100%;
@@ -2862,8 +2919,9 @@ button.excalidraw-font-picker {
   --excalidraw-embed-image-max-height: 100%;
   --excalidraw-embed-image-min-height: 0;
 }
-.excalidraw-embed-preview-container .excalidraw-embed-preview-modal .excalidraw-embed-preview-surface > .excalidraw-embedded-img,
-.excalidraw-embed-preview-container .excalidraw-embed-preview-modal .excalidraw-embed-preview-surface > .excalidraw-embedded-img > svg {
+
+.excalidraw-embed-preview-container .excalidraw-embed-preview-modal .excalidraw-embed-preview-surface>.excalidraw-embedded-img,
+.excalidraw-embed-preview-container .excalidraw-embed-preview-modal .excalidraw-embed-preview-surface>.excalidraw-embedded-img>svg {
   width: 100%;
   height: 100%;
   max-width: 100%;
@@ -2872,6 +2930,7 @@ button.excalidraw-font-picker {
   object-fit: contain;
   pointer-events: none;
 }
+
 .excalidraw-embed-preview-status {
   position: absolute;
   inset: 0;
@@ -2880,20 +2939,24 @@ button.excalidraw-font-picker {
   justify-content: center;
   padding: 16px;
 }
-@media (hover: none), (pointer: coarse) {
-  .excalidraw-embed-controls-frame > .excalidraw-embed-toolbar {
+
+@media (hover: none),
+(pointer: coarse) {
+  .excalidraw-embed-controls-frame>.excalidraw-embed-toolbar {
     position: relative;
     top: auto;
     bottom: auto;
     right: auto;
     margin-top: 4px;
   }
-  .excalidraw-embed-controls-frame > .excalidraw-embed-toolbar,
-  .excalidraw-embed-controls-frame > .excalidraw-embed-resize-handle {
+
+  .excalidraw-embed-controls-frame>.excalidraw-embed-toolbar,
+  .excalidraw-embed-controls-frame>.excalidraw-embed-resize-handle {
     opacity: 1;
     pointer-events: auto;
   }
 }
+
 .is-mobile .excalidraw-embed-toolbar button,
 .is-mobile .excalidraw-embed-padding-popover button,
 .is-mobile .excalidraw-embed-preview-toolbar button,
@@ -2901,21 +2964,25 @@ button.excalidraw-font-picker {
   min-width: 44px;
   min-height: 44px;
 }
+
 .is-mobile .excalidraw-embed-toolbar,
 .is-mobile .excalidraw-embed-resize-handle {
   opacity: 1;
   pointer-events: auto;
 }
-.is-mobile .excalidraw-embed-controls-frame > .excalidraw-embed-toolbar {
+
+.is-mobile .excalidraw-embed-controls-frame>.excalidraw-embed-toolbar {
   position: relative;
   top: auto;
   bottom: auto;
   right: auto;
   margin-top: 4px;
 }
+
 .is-mobile .excalidraw-embed-padding-track {
   min-height: 44px;
 }
+
 .excalidraw-resource-browser,
 .excalidraw-framework-picker {
   display: flex;
@@ -2941,7 +3008,12 @@ button.excalidraw-font-picker {
   margin-bottom: var(--size-2-2);
 }
 
-.excalidraw-resource-search-row > input[type="search"] {
+.excalidraw-resource-browser .excalidraw-resource-gallery {
+  /* Keep the last card actions and page controls clear of the status bar. */
+  padding-bottom: var(--size-4-10);
+}
+
+.excalidraw-resource-search-row>input[type="search"] {
   flex: 1 1 12rem;
   min-width: min(100%, 12rem);
   margin-bottom: 0;
@@ -3157,7 +3229,7 @@ button.excalidraw-font-picker {
 }
 
 .excalidraw-resource-label,
-.excalidraw-resource-label > span {
+.excalidraw-resource-label>span {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3462,6 +3534,7 @@ button.excalidraw-font-picker {
 .is-mobile .excalidraw-resource-divider {
   flex-basis: 28px;
 }
+
 .excalidraw .FontPicker__footer .excalidraw-configure-fonts {
   appearance: none;
   display: inline-flex;
@@ -3641,7 +3714,7 @@ button.excalidraw-font-picker {
   overflow: auto;
 }
 
-.excalidraw-font-management > :not(.excalidraw-font-choices) {
+.excalidraw-font-management> :not(.excalidraw-font-choices) {
   flex-shrink: 0;
 }
 
@@ -3704,7 +3777,7 @@ button.excalidraw-font-picker {
   grid-area: 2 / 2;
 }
 
-.excalidraw-vault-font-manager .excalidraw-font-management-row > .extra-setting-button {
+.excalidraw-vault-font-manager .excalidraw-font-management-row>.extra-setting-button {
   grid-area: 1 / 3;
   justify-self: center;
 }
@@ -3720,7 +3793,7 @@ button.excalidraw-font-picker {
   font-weight: var(--font-normal);
 }
 
-.excalidraw .dropdown-menu.fonts button[value^="com.sketch-your-mind.excalidraw.system:"] > .dropdown-menu-item__icon {
+.excalidraw .dropdown-menu.fonts button[value^="com.sketch-your-mind.excalidraw.system:"]>.dropdown-menu-item__icon {
   order: 1;
   flex: 0 0 auto;
 }
@@ -3730,8 +3803,7 @@ button.excalidraw-font-picker {
   white-space: nowrap;
 }
 
-.excalidraw .dropdown-menu.fonts button[value^="com.sketch-your-mind.excalidraw.system:"]:not(.FontPicker__font--unavailable, .FontPicker__font--failed, .FontPicker__font--loading)
-  > .dropdown-menu-item__badge {
+.excalidraw .dropdown-menu.fonts button[value^="com.sketch-your-mind.excalidraw.system:"]:not(.FontPicker__font--unavailable, .FontPicker__font--failed, .FontPicker__font--loading)>.dropdown-menu-item__badge {
   display: none;
 }
 
@@ -3774,7 +3846,7 @@ button.excalidraw-font-picker {
 }
 
 @media (max-width: 640px) {
-  .mod-settings.mod-sidebar-layout .excalidraw-fonts-layout > .vertical-tab-header {
+  .mod-settings.mod-sidebar-layout .excalidraw-fonts-layout>.vertical-tab-header {
     display: none;
   }
 
