@@ -53,8 +53,8 @@ export class SystemFonts {
   get embedding(): boolean { return this.preferences.embed; }
   get status(): Discovery { return this.state; }
 
-  supported(owner?: Window): boolean {
-    return typeof (owner as FontWindow | undefined)?.queryLocalFonts === "function";
+  supported(owner?: FontWindow): boolean {
+    return typeof owner?.queryLocalFonts === "function";
   }
 
   private save(): void {
@@ -231,7 +231,7 @@ export class SystemFonts {
     const generation = this.generation;
     const prepare = async (source: LocalFontFace) => {
       let local = source;
-      const current = owner as FontWindow | undefined;
+      const current: FontWindow | undefined = owner;
       if (current?.queryLocalFonts && current !== this.faceOwner) {
         // The Settings window can close after discovery. Read from the live renderer.
         if ((await this.getPermission(current))?.state !== "granted" || generation !== this.generation) throw this.unavailable();
