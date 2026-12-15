@@ -1097,6 +1097,11 @@ pre.excalidraw-drawing-load-error-message code {
   scrollbar-width: none;
 }
 
+/* Keep the full Elements panel at its natural width as the toolbar grid resizes. */
+.excalidraw .selected-shape-actions-container:not(.selected-shape-actions-container--compact) {
+  width: max-content;
+}
+
 .excalidraw.excalidraw-toolsPanel-wrapper .Island.App-menu__left.scrollbar {
   max-height: 350px;
   touch-action: pan-y;

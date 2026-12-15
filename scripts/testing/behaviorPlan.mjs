@@ -248,6 +248,7 @@ export const workflowCases = [
       "desktop Alt/Option+Arrow changes flowchart selection in full, tray and compact modes",
       "desktop canvas navigation overrides conflicting core hotkeys while Markdown line movement and scope cleanup remain intact",
       "desktop color-picker shortcuts recolor selected text in its owning window",
+      "desktop image properties keep their width and button rows in full and tray modes as the pane narrows",
       "floating tools panel header and body edges align",
       "tools panel collapses and expands through trusted input",
       "trusted toolbar and context menu",

@@ -25,6 +25,7 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
             x:e.clientX,y:e.clientY,target:e.target?.outerHTML?.slice(0,250),
           });
       const toolsPanelLayouts = [];
+      const imagePanelLayouts = [];
       const flowchartHotkeys = [];
       if (checkColorShortcut) {
         // Match the reported core-Obsidian conflict without persisting hotkeys.
@@ -397,6 +398,62 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
               api.updateScene({elements: originalElements, appState: {selectedElementIds: {}, openPopup: null}, captureUpdate: "NEVER"});
               view.setUIMode(priorMode);
             }
+
+            const wrapper = view.excalidrawWrapperRef.current;
+            const priorWidth = wrapper.style.width;
+            const priorMenu = api.getAppState().openMenu;
+            const priorDesktopPreference = p.settings.desktopUIMode;
+            const getPanel = () => wrapper.querySelector('.App-menu__left[data-viewport-ui-name="stylesPanel"]');
+            const ea = p.ea.getAPI(view);
+            try {
+              const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=";
+              const imageId = await ea.addImage(30, 30, pixel, false);
+              check(imageId, "Image properties fixture failed to load");
+              api.addFiles(Object.values(ea.imagesDict));
+              api.updateScene({
+                elements: ea.getElements(),
+                appState: {selectedElementIds: {[imageId]: true}},
+                captureUpdate: "NEVER",
+              });
+              for (const mode of ["full", "tray"]) {
+                p.settings.desktopUIMode = mode;
+                view.setUIMode(mode);
+                api.updateScene({appState: {openMenu: "shape"}, captureUpdate: "NEVER"});
+                for (const paneWidth of [1200, 800, 640]) {
+                  wrapper.style.width = `${paneWidth}px`;
+                  await c.waitFor(
+                    () => api.getAppState().width === paneWidth &&
+                      api.getEditorInterface().desktopUIMode === mode &&
+                      view.excalidrawContainer.classList.contains("excalidraw--tray") === (mode === "tray") &&
+                      getPanel()?.querySelector('button[aria-label="Crop image"]'),
+                    `${mode} image properties at ${paneWidth}px`,
+                  );
+                  const panel = getPanel();
+                  const buttonRows = [...panel.querySelectorAll(".buttonList")].map(
+                    list => new Set([...list.children].map(button => button.getBoundingClientRect().top)).size,
+                  );
+                  imagePanelLayouts.push({
+                    mode, paneWidth, buttonRows, panelWidth: panel.getBoundingClientRect().width,
+                  });
+                }
+              }
+              c.caseTrace = {imagePanelLayouts};
+              for (const mode of ["full", "tray"]) {
+                const [wide, ...narrower] = imagePanelLayouts.filter(layout => layout.mode === mode);
+                check(
+                  wide.panelWidth > 0 && wide.buttonRows.length > 0 &&
+                    narrower.every(layout => Math.abs(layout.panelWidth - wide.panelWidth) < 1 &&
+                      JSON.stringify(layout.buttonRows) === JSON.stringify(wide.buttonRows)),
+                  `${mode} image properties change width or wrap as the pane narrows: ${JSON.stringify(imagePanelLayouts)}`,
+                );
+              }
+            } finally {
+              wrapper.style.width = priorWidth;
+              api.updateScene({elements: originalElements, appState: {selectedElementIds: {}, openMenu: priorMenu}, captureUpdate: "NEVER"});
+              p.settings.desktopUIMode = priorDesktopPreference;
+              view.setUIMode(priorMode);
+              ea.destroy();
+            }
           }
           const panel = view.toolsPanelRef.current;
           const wasVisible = panel.state.visible;
@@ -606,6 +663,7 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
             "trusted CDP mouse/touch/keyboard; context menu uses mouse compatibility input in mobile emulation",
           events,
           toolsPanelLayouts,
+          imagePanelLayouts,
         };
       } finally {
         for (const {id, prior} of flowchartHotkeys) {
