@@ -5,6 +5,7 @@ import { getLink } from "src/utils/fileUtils";
 import { LinkSuggestion } from "src/types/types";
 import {
   getLinkSuggestionsFiltered,
+  getLinkSuggestionText,
   getSortedLinkMatches,
   renderLinkSuggestion,
 } from "src/shared/Suggesters/LinkSuggesterUtils";
@@ -41,7 +42,7 @@ export class InsertLinkDialog extends FuzzySuggestModal<LinkSuggestion> {
   }
 
   getItemText(item: LinkSuggestion): string {
-    return item.path + (item.alias ? `|${item.alias}` : "");
+    return getLinkSuggestionText(item);
   }
 
   onChooseItem(item: LinkSuggestion): void {

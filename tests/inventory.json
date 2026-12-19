@@ -2677,7 +2677,7 @@
     },
     {
       "path": "scripts/testing/fileAliases.test.mjs",
-      "mode": "isolated-or-extracted"
+      "mode": "direct-module-or-tooling"
     },
     {
       "path": "scripts/testing/floatingModal.source.test.mjs",
@@ -2920,6 +2920,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/scriptButtons.source.test.mjs",
+      "mode": "direct-module-or-tooling"
+    },
+    {
       "path": "scripts/testing/settings/settings.source.test.mjs",
       "mode": "direct-module-or-tooling"
     },
@@ -2941,6 +2945,10 @@
     },
     {
       "path": "scripts/testing/strokeConversion.test.mjs",
+      "mode": "direct-module-or-tooling"
+    },
+    {
+      "path": "scripts/testing/suggestionModal.source.test.mjs",
       "mode": "direct-module-or-tooling"
     },
     {

@@ -1081,13 +1081,15 @@ pre.excalidraw-drawing-load-error-message code {
   */
   width: calc((var(--default-button-size) * 5) + 3rem);
 
+  max-width: 100%;
+  flex-direction: column;
   height: fit-content;
-  max-height: 400px;
+  max-height: min(100%, 400px);
   z-index: 5;
 }
 
 .excalidraw-toolsPanel-dragHandle {
-  height: 26px;
+  flex: 0 0 26px;
   width: 100%;
   cursor: move;
   touch-action: none;

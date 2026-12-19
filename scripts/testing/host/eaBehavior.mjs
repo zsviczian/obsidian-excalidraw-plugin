@@ -58,6 +58,13 @@ export async function exerciseEABehavior(c, env, rows) {
               byId(arrow).endBinding?.elementId === b,
             "EA frame/binding relation missing",
           );
+          ea.selectElementsInView([frame]);
+          await c.waitFor(() => view.excalidrawAPI.getAppState().selectedElementIds[frame], "EA frame selection");
+          const shallow = ea.getViewSelectedElements(false);
+          const expanded = ea.getViewSelectedElements();
+          check(shallow.length === 1 && shallow[0].id === frame &&
+            [a, b, textBox, arrow, frame].every(id => expanded.some(element => element.id === id)),
+          "EA frame selection must respect the includeFrameChildren option");
           ea.clear();
           const before = byId(a).x;
           ea.copyViewElementsToEAforEditing([byId(a)]);

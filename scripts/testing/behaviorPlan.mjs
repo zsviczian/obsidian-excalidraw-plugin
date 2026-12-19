@@ -217,6 +217,7 @@ export const workflowCases = [
     features: ["P07", "P10"],
     assertions: [
       "public EA creation/edit/selection/group/frame/binding APIs",
+      "frame selection includes children only when requested",
       "scene and disk relationships",
       "workbench isolation",
     ],
@@ -249,6 +250,9 @@ export const workflowCases = [
       "desktop canvas navigation overrides conflicting core hotkeys while Markdown line movement and scope cleanup remain intact",
       "desktop color-picker shortcuts recolor selected text in its owning window",
       "desktop image properties keep their width and button rows in full and tray modes as the pane narrows",
+      "desktop file picker highlights matching filenames and shows the vault path",
+      "desktop inline link typing reuses and releases the popup in its owning window",
+      "desktop Tools panel ignores foreign and canceled pointers and fits short narrow splits",
       "floating tools panel header and body edges align",
       "tools panel collapses and expands through trusted input",
       "trusted toolbar and context menu",

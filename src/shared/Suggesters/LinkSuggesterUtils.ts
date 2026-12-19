@@ -20,38 +20,15 @@ export const getLinkSuggestionsFiltered = (app: App): LinkSuggestion[] => {
   if (!suggestions) {
     return [];
   }
-  const filtered = suggestions.filter(
-    (x: LinkSuggestion) => !x.path.match(REG_LINKINDEX_INVALIDCHARS),
+  // Consumers rank the fuzzy matches. Sorting here would also rank every nonmatch.
+  return suggestions.filter(
+    (item) => !item.path.match(REG_LINKINDEX_INVALIDCHARS),
   );
+};
 
-  const now = Date.now();
-  const weekMs = 7 * 24 * 60 * 60 * 1000;
-
-  const isRecent = (s: LinkSuggestion) =>
-    !!s.file && now - s.file.stat.mtime <= weekMs;
-
-  return filtered.sort((a: LinkSuggestion, b: LinkSuggestion) => {
-    const aRecent = isRecent(a);
-    const bRecent = isRecent(b);
-
-    if (aRecent !== bRecent) {
-      return aRecent ? -1 : 1; // recent first
-    }
-
-    if (
-      aRecent &&
-      bRecent &&
-      a.file &&
-      b.file &&
-      a.file.stat.mtime !== b.file.stat.mtime
-    ) {
-      return b.file.stat.mtime - a.file.stat.mtime; // newer recent first
-    }
-
-    const aKey = `${a.path}${a.alias ?? ""}`.toLowerCase();
-    const bKey = `${b.path}${b.alias ?? ""}`.toLowerCase();
-    return aKey.localeCompare(bKey);
-  });
+/** Keep the displayed filename and alias in the same coordinate system as fuzzy matches. */
+export const getLinkSuggestionText = (item: LinkSuggestion, path = item.path): string => {
+  return item.alias ? `${path}|${item.alias}` : path;
 };
 
 /**
@@ -64,7 +41,7 @@ export const getSortedLinkMatches = (
   const search = prepareFuzzySearch(term);
   const matches = items
     .map((item) => {
-      const target = `${item.path}${item.alias ? `|${item.alias}` : ""}`;
+      const target = getLinkSuggestionText(item);
       const matchFull = search(target);
 
       if (!item.alias) {
@@ -76,7 +53,7 @@ export const getSortedLinkMatches = (
       let best = matchFull;
 
       if (matchAliasOnly && (!best || matchAliasOnly.score > best.score)) {
-        const aliasOffset = item.path.length + 1; // position where alias starts in "path|alias"
+        const aliasOffset = target.length - item.alias.length;
         const shiftedMatches = matchAliasOnly.matches.map(
           ([from, to]): [number, number] => [
             from + aliasOffset,
@@ -92,61 +69,44 @@ export const getSortedLinkMatches = (
       return best ? { item, match: best } : null;
     })
     .filter(isNonNull);
-  const now = Date.now();
-  const weekMs = 7 * 24 * 60 * 60 * 1000;
-  const isRecent = (s: LinkSuggestion) =>
-    !!s.file && now - s.file.stat.mtime <= weekMs;
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recentTime = (item: LinkSuggestion) => {
+    const modified = item.file?.stat.mtime ?? 0;
+    return modified >= cutoff ? modified : 0;
+  };
 
   return matches.sort((a, b) => {
-    const aScore = a?.match?.score ?? 0;
-    const bScore = b?.match?.score ?? 0;
-    if (aScore !== bScore) {
-      return bScore - aScore;
-    }
-
-    const aRecent = isRecent(a.item);
-    const bRecent = isRecent(b.item);
-    if (aRecent !== bRecent) {
-      return aRecent ? -1 : 1;
-    } // recent first
-
-    if (
-      aRecent &&
-      bRecent &&
-      a.item.file &&
-      b.item.file &&
-      a.item.file.stat.mtime !== b.item.file.stat.mtime
-    ) {
-      return b.item.file.stat.mtime - a.item.file.stat.mtime; // newer recent first
-    }
-
+    const score = b.match.score - a.match.score;
+    if (score) return score;
+    const recency = recentTime(b.item) - recentTime(a.item);
+    if (recency) return recency;
     const aKey = `${a.item.path}${a.item.alias ?? ""}`.toLowerCase();
     const bKey = `${b.item.path}${b.item.alias ?? ""}`.toLowerCase();
     return aKey.localeCompare(bKey);
   });
 };
 
-const renderTextWithHighlights = (
+/** Emit contiguous text runs, clipping fuzzy ranges to the displayed part of a path. */
+export const renderTextWithHighlights = (
   titleEl: HTMLElement,
   text: string,
   matches: [number, number][],
+  offset = 0,
 ) => {
   if (!matches?.length) {
-    titleEl.setText(text);
+    titleEl.setText(text.slice(offset));
     return;
   }
-  const sorted = [...matches].sort((a, b) => a[0] - b[0]);
-  for (let i = 0; i < text.length; i++) {
-    const match = sorted.find((m) => m[0] === i);
-    if (match) {
-      const span = createSpan("suggestion-highlight");
-      span.appendText(text.substring(match[0], match[1]));
-      titleEl.appendChild(span);
-      i = match[1] - 1;
-      continue;
-    }
-    titleEl.appendText(text[i]);
+  let cursor = offset;
+  for (const [from, to] of [...matches].sort((a, b) => a[0] - b[0])) {
+    const start = Math.max(cursor, from);
+    if (start >= text.length) break;
+    if (to <= start) continue;
+    if (start > cursor) titleEl.appendText(text.slice(cursor, start));
+    titleEl.createSpan("suggestion-highlight").setText(text.slice(start, to));
+    cursor = to;
   }
+  if (cursor < text.length) titleEl.appendText(text.slice(cursor));
 };
 
 export const fuzzyMatchTextItems = <T>(
@@ -192,55 +152,6 @@ export const fuzzyMatchParagraphsWithId = <
     .sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0));
 };
 
-export const renderHeadingSuggestionRow = (
-  result: FuzzyMatch<{ heading: string; level?: number }>,
-  note: string,
-  itemEl: HTMLElement,
-) => {
-  const { item, match } = result || {};
-  itemEl.addClass("suggestion-item");
-  itemEl.addClass("mod-complex");
-  const contentEl = itemEl.createDiv("suggestion-content");
-  const titleEl = contentEl.createDiv("suggestion-title");
-  if (!item) {
-    titleEl.setText("No match");
-    itemEl.addClass("is-selected");
-    return;
-  }
-  renderTextWithHighlights(titleEl, item.heading, match?.matches ?? []);
-  const noteEl = contentEl.createDiv("suggestion-note");
-  noteEl.setText(note ?? "");
-  const auxEl = itemEl.createDiv("suggestion-aux");
-  const flair = auxEl.createSpan("suggestion-flair");
-  flair.setText(`H${item.level ?? 1}`);
-};
-
-export const renderParagraphSuggestionRow = (
-  result: FuzzyMatch<{ text: string; id?: string }>,
-  note: string,
-  itemEl: HTMLElement,
-) => {
-  const { item, match } = result || {};
-  itemEl.addClass("suggestion-item");
-  itemEl.addClass("mod-complex");
-  const contentEl = itemEl.createDiv("suggestion-content");
-  const titleEl = contentEl.createDiv("suggestion-title");
-  if (!item) {
-    titleEl.setText("No match");
-    itemEl.addClass("is-selected");
-    return;
-  }
-  const display = `${item.id ? `^${item.id} ` : ""}${item.text}`;
-  renderTextWithHighlights(titleEl, display, match?.matches ?? []);
-  const noteEl = contentEl.createDiv("suggestion-note");
-  noteEl.setText(note ?? "");
-  if (item.id) {
-    const auxEl = itemEl.createDiv("suggestion-aux");
-    const flair = auxEl.createSpan("suggestion-flair");
-    flair.setText(`^${item.id}`);
-  }
-};
-
 /**
  * Standard rendering for link suggestions with icons and highlights.
  */
@@ -249,6 +160,7 @@ export const renderLinkSuggestion = (
   result: FuzzyMatch<LinkSuggestion>,
   itemEl: HTMLElement,
   emptyStateText: string,
+  path = result?.item?.path,
 ) => {
   const { item, match: matches } = result || {};
   itemEl.addClass("mod-complex");
@@ -263,27 +175,9 @@ export const renderLinkSuggestion = (
     return;
   }
 
-  const path = item.file?.path ?? item.path;
-  // For unresolved (ghost) files, highlight the full path. For resolved files, skip folder prefixes.
-  const pathLength = item.file
-    ? path.length - (item.file?.name.length ?? 0)
-    : 0;
-  const matchElements = matches.matches.map(() =>
-    createSpan("suggestion-highlight"),
-  );
-  const itemText = item.path + (item.alias ? `|${item.alias}` : "");
-  for (let i = pathLength; i < itemText.length; i++) {
-    const match = matches.matches.find((m) => m[0] === i);
-    if (match) {
-      const element = matchElements[matches.matches.indexOf(match)];
-      titleEl.appendChild(element);
-      element.appendText(itemText.substring(match[0], match[1]));
-      i += match[1] - match[0] - 1;
-      continue;
-    }
-    titleEl.appendText(itemText[i]);
-  }
-  noteEl.setText(path);
+  const offset = item.file ? path.lastIndexOf("/") + 1 : 0;
+  renderTextWithHighlights(titleEl, getLinkSuggestionText(item, path), matches.matches, offset);
+  noteEl.setText(item.file?.path ?? path);
 
   if (!item.file) {
     setIcon(auxEl, "ghost");

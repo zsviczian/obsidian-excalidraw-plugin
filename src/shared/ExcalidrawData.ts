@@ -887,8 +887,11 @@ export class ExcalidrawData {
         displayFontMessage(this.app);
       };
     }, 5000);
-    await loadSceneFonts(nonDeletedSceneElements);
-    window.clearTimeout(timer);
+    try {
+      await loadSceneFonts(nonDeletedSceneElements);
+    } finally {
+      window.clearTimeout(timer);
+    }
     if (!isCurrent()) {
       return false;
     }
@@ -1019,17 +1022,26 @@ export class ExcalidrawData {
       elementLinkMap.set(parts.value[1], parts.value[2]);
     }
 
+    let res = data.matchAll(/\s\^(.{8})[\n]+/g);
+    parts = res.next();
+    // Index only when there are Markdown records. A sync conflict can leave
+    // duplicate IDs, in which case both sections target the first live element.
+    const elementsById = new Map<string, Mutable<ExcalidrawElement>>();
+    if (!parts.done || elementLinkMap.size) {
+      for (const element of this.scene.elements) {
+        const { id } = element;
+        if (!elementsById.has(id)) elementsById.set(id, element);
+      }
+    }
+
     //iterating through all the text elements in .md
     //Text elements always contain the raw value
     const RE_TEXT_ELEMENT_LINK =
       /^%%\*\*\*>>>text element-link:(\[\[[^<*\]]*]])<<<\*\*\*%%/gm;
-    let res = data.matchAll(/\s\^(.{8})[\n]+/g);
-    while (!(parts = res.next()).done) {
+    while (!parts.done) {
       let text = data.substring(position, parts.value.index);
       const id: string = parts.value[1];
-      const textEl = this.scene.elements.filter(
-        (el: ExcalidrawElement) => el.id === id,
-      )[0];
+      const textEl = elementsById.get(id);
       if (textEl) {
         if (textEl.type !== "text") {
           //markdown link attached to elements
@@ -1073,14 +1085,13 @@ export class ExcalidrawData {
         }
       }
       position = parts.value.index + parts.value[0].length;
+      parts = res.next();
     }
 
     //In theory only non-text elements should be left in the elementLinkMap
     //new file format from 2.0.26
     for (const [id, link] of elementLinkMap) {
-      const textEl = this.scene.elements.filter(
-        (el: ExcalidrawElement) => el.id === id,
-      )[0];
+      const textEl = elementsById.get(id);
       if (textEl) {
         textEl.link = link;
         textEl.version++;

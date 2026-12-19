@@ -25,7 +25,6 @@ import {
   ExcalidrawTextElement,
   FileId,
   NonDeletedExcalidrawElement,
-  BoundElement,
   ElementsMap,
 } from "@zsviczian/excalidraw/types/element/src/types";
 import {
@@ -4876,178 +4875,75 @@ export default class ExcalidrawView
     );
   }
 
+  private getFirstSelectedElement(ids: AppState["selectedElementIds"]) {
+    const id = Object.keys(ids)[0];
+    return id === undefined ? undefined : this.getViewElements().find(el => el.id === id);
+  }
+
   private getSelectedTextElement(): SelectedElementWithLink {
-    const api = this.excalidrawAPI;
-    if (!api) {
+    const state = this.excalidrawAPI?.getAppState();
+    if (state?.viewModeEnabled && this.selectedTextElement) {
+      const hit = this.selectedTextElement;
+      this.selectedTextElement = null;
+      return hit;
+    }
+    const selected = state && this.getFirstSelectedElement(state.selectedElementIds);
+    if (!selected || selected.type === "image" || selected.type === "arrow") {
       return { id: null, text: null };
     }
-    if (api.getAppState().viewModeEnabled) {
-      if (this.selectedTextElement) {
-        const retval = this.selectedTextElement;
-        this.selectedTextElement = null;
-        return retval;
-      }
-      //return { id: null, text: null };
-    }
-    const selectedElement = api
-      .getSceneElements()
-      .filter(
-        (el: ExcalidrawElement) =>
-          el.id === Object.keys(api.getAppState().selectedElementIds)[0],
-      );
-    if (selectedElement.length === 0) {
-      return { id: null, text: null };
+    if (selected.type === "text") {
+      return { id: selected.id, text: selected.text };
     }
 
-    if (selectedElement[0].type === "text") {
-      return {
-        id: selectedElement[0].id,
-        text: (selectedElement[0] as ExcalidrawTextElement).text,
-      };
-    } //a text element was selected. Return text
-
-    if (["image", "arrow"].contains(selectedElement[0].type)) {
-      return { id: null, text: null };
+    const textId = getBoundTextElementId(selected);
+    if (textId) {
+      const label = this.getViewElements().find(el => el.id === textId);
+      if (label?.type === "text") return { id: label.id, text: label.text };
     }
-
-    const boundTextElements = selectedElement[0].boundElements?.filter(
-      (be: BoundElement) => be.type === "text",
+    const group = selected.groupIds?.[0];
+    const text = group && this.getViewElements().find(
+      el => el.type === "text" && el.groupIds?.includes(group),
     );
-    if (boundTextElements?.length > 0) {
-      const textElement = api
-        .getSceneElements()
-        .filter((el: ExcalidrawElement) => el.id === boundTextElements[0].id);
-      if (textElement.length > 0) {
-        return {
-          id: textElement[0].id,
-          text: (textElement[0] as ExcalidrawTextElement).text,
-        };
-      }
-    } //is a text container selected?
-
-    if (selectedElement[0].groupIds.length === 0) {
-      return { id: null, text: null };
-    } //is the selected element part of a group?
-
-    const group = selectedElement[0].groupIds[0]; //if yes, take the first group it is part of
-    const textElement = api
-      .getSceneElements()
-      .filter((el: ExcalidrawElement) => el.groupIds?.includes(group))
-      .filter((el: ExcalidrawElement) => el.type === "text"); //filter for text elements of the group
-    if (textElement.length === 0) {
-      return { id: null, text: null };
-    } //the group had no text element member
-
-    return {
-      id: textElement[0].id,
-      text: (textElement[0] as ExcalidrawTextElement).text,
-    }; //return text element text
+    return text?.type === "text" ? { id: text.id, text: text.text } : { id: null, text: null };
   }
 
   private getSelectedImageElement(): SelectedImage {
-    const api = this.excalidrawAPI;
-    if (!api) {
-      return { id: null, fileId: null };
+    const state = this.excalidrawAPI?.getAppState();
+    if (state?.viewModeEnabled && this.selectedImageElement) {
+      const hit = this.selectedImageElement;
+      this.selectedImageElement = null;
+      return hit;
     }
-    if (api.getAppState().viewModeEnabled) {
-      if (this.selectedImageElement) {
-        const retval = this.selectedImageElement;
-        this.selectedImageElement = null;
-        return retval;
-      }
-      //return { id: null, fileId: null };
-    }
-    const selectedElement = api
-      .getSceneElements()
-      .filter(
-        (el: ExcalidrawElement) =>
-          el.id == Object.keys(api.getAppState().selectedElementIds)[0],
-      );
-    if (selectedElement.length === 0) {
-      return { id: null, fileId: null };
-    }
-    if (selectedElement[0].type == "image") {
-      return {
-        id: selectedElement[0].id,
-        fileId: (selectedElement[0] as ExcalidrawImageElement).fileId,
-      };
-    } //an image element was selected. Return fileId
+    const selected = state && this.getFirstSelectedElement(state.selectedElementIds);
+    if (!selected || selected.type === "text") return { id: null, fileId: null };
+    if (selected.type === "image") return { id: selected.id, fileId: selected.fileId };
 
-    if (selectedElement[0].type === "text") {
-      return { id: null, fileId: null };
-    }
-
-    if (selectedElement[0].groupIds.length === 0) {
-      return { id: null, fileId: null };
-    } //is the selected element part of a group?
-    const group = selectedElement[0].groupIds[0]; //if yes, take the first group it is part of
-    const imageElement = api
-      .getSceneElements()
-      .filter((el: ExcalidrawElement) => el.groupIds?.includes(group))
-      .filter((el: ExcalidrawElement) => el.type == "image"); //filter for Image elements of the group
-    if (imageElement.length === 0) {
-      return { id: null, fileId: null };
-    } //the group had no image element member
-    return {
-      id: imageElement[0].id,
-      fileId: (imageElement[0] as ExcalidrawImageElement).fileId,
-    }; //return image element fileId
+    const group = selected.groupIds?.[0];
+    const image = group && this.getViewElements().find(
+      el => el.type === "image" && el.groupIds?.includes(group),
+    );
+    return image?.type === "image" ? { id: image.id, fileId: image.fileId } : { id: null, fileId: null };
   }
 
-  private getSelectedElementWithLink(): { id: string; text: string } {
-    const api = this.excalidrawAPI;
-    if (!api) {
-      return { id: null, text: null };
+  private getSelectedElementWithLink(): SelectedElementWithLink {
+    const state = this.excalidrawAPI?.getAppState();
+    if (state?.viewModeEnabled && this.selectedElementWithLink) {
+      const hit = this.selectedElementWithLink;
+      this.selectedElementWithLink = null;
+      return hit;
     }
-    if (api.getAppState().viewModeEnabled) {
-      if (this.selectedElementWithLink) {
-        const retval = this.selectedElementWithLink;
-        this.selectedElementWithLink = null;
-        return retval;
-      }
-      //return { id: null, text: null };
-    }
-    const selectedElement = api
-      .getSceneElements()
-      .filter(
-        (el: ExcalidrawElement) =>
-          el.id == Object.keys(api.getAppState().selectedElementIds)[0],
-      );
-    if (selectedElement.length === 0) {
-      return { id: null, text: null };
-    }
-    if (selectedElement[0].link) {
-      return {
-        id: selectedElement[0].id,
-        text: selectedElement[0].link,
-      };
-    }
+    const selected = state && this.getFirstSelectedElement(state.selectedElementIds);
+    if (!selected) return { id: null, text: null };
+    if (selected.link) return { id: selected.id, text: selected.link };
 
-    const textId = getBoundTextElementId(selectedElement[0]);
+    const textId = getBoundTextElementId(selected);
     if (textId) {
-      const textElement = api
-        .getSceneElements()
-        .filter((el: ExcalidrawElement) => el.id === textId && el.link);
-      if (textElement.length > 0) {
-        return {
-          id: textElement[0].id,
-          text: (textElement[0] as ExcalidrawTextElement).text,
-        };
-      }
+      const label = this.getViewElements().find(el => el.id === textId && el.link);
+      if (label?.type === "text") return { id: label.id, text: label.text };
     }
-
-    if (selectedElement[0].groupIds.length === 0) {
-      return { id: null, text: null };
-    } //is the selected element part of a group?
-    const group = selectedElement[0].groupIds[0]; //if yes, take the first group it is part of
-    const elementsWithLink = api
-      .getSceneElements()
-      .filter((el: ExcalidrawElement) => el.groupIds?.includes(group))
-      .filter((el: ExcalidrawElement) => el.link); //filter for elements of the group that have a link
-    if (elementsWithLink.length === 0) {
-      return { id: null, text: null };
-    } //the group had no image element member
-    return { id: elementsWithLink[0].id, text: elementsWithLink[0].link }; //return image element fileId
+    const group = selected.groupIds?.[0];
+    const linked = group && this.getViewElements().find(el => el.link && el.groupIds?.includes(group));
+    return linked ? { id: linked.id, text: linked.link } : { id: null, text: null };
   }
 
   public async addLink(
@@ -6081,19 +5977,10 @@ export default class ExcalidrawView
       });
     }
     this.selectedElementActionsMenu?.update(et, st);
-    if (st.activeTool?.type) {
-      if (st.activeTool.type === "image") {
-        if (
-          st.selectedElementIds &&
-          Object.keys(st.selectedElementIds).length === 1
-        ) {
-          const selectedElement = et.filter(
-            (el) => el.id === Object.keys(st.selectedElementIds)[0],
-          )[0];
-          if (selectedElement && selectedElement.type === "image") {
-            this.setShouldSaveImportedImageFlag();
-          }
-        }
+    if (st.activeTool?.type === "image" && st.selectedElementIds) {
+      const ids = Object.keys(st.selectedElementIds);
+      if (ids.length === 1 && et.find(el => el.id === ids[0])?.type === "image") {
+        this.setShouldSaveImportedImageFlag();
       }
     }
     if (
@@ -7074,15 +6961,13 @@ export default class ExcalidrawView
     if (!this.excalidrawAPI) {
       return null;
     }
-    const els = this.getViewSelectedElements().filter(
-      (el) => el.type === "image",
-    );
-    if (els.length !== 1) {
-      return null;
-    }
-    const el = els[0];
-    const imageFile = this.excalidrawData.getFile(el.fileId);
-    return { imageEl: el, embeddedFile: imageFile };
+    return this.getSingleImageInfo(this.getViewSelectedElements().filter(el => el.type === "image"));
+  }
+
+  private getSingleImageInfo(images: ExcalidrawImageElement[]) {
+    if (images.length !== 1) return null;
+    const imageEl = images[0];
+    return { imageEl, embeddedFile: this.excalidrawData.getFile(imageEl.fileId) };
   }
 
   public async insertBackOfTheNoteCard(center: boolean = false) {
@@ -7298,16 +7183,10 @@ export default class ExcalidrawView
     }
 
     if (!appState.viewModeEnabled) {
-      const selectedMarkdownImage =
-        this.getViewSelectedElements().length === 1 &&
-        this.getViewSelectedElements()[0].type === "image" &&
-        isMarkdownImageElement(
-          this,
-          this.getViewSelectedElements()[0] as ExcalidrawImageElement,
-        )
-          ? (this.getViewSelectedElements()[0] as ExcalidrawImageElement)
-          : null;
-      if (selectedMarkdownImage) {
+      const selected = this.getViewSelectedElements();
+      const selectedImages = selected.filter(el => el.type === "image");
+      const selectedMarkdownImage = selectedImages[0];
+      if (selected.length === 1 && selectedMarkdownImage && isMarkdownImageElement(this, selectedMarkdownImage)) {
         contextMenuActions.push([
           renderContextMenuAction(
             React,
@@ -7334,7 +7213,7 @@ export default class ExcalidrawView
         ]);
       }
 
-      const selectedTextElements = this.getViewSelectedElements().filter(
+      const selectedTextElements = selected.filter(
         (el) => el.type === "text",
       );
       if (selectedTextElements.length === 1) {
@@ -7409,7 +7288,7 @@ export default class ExcalidrawView
         }
       }
 
-      const img = this.getSingleSelectedImage();
+      const img = this.getSingleImageInfo(selectedImages);
       if (img?.embeddedFile?.isHyperLink) {
         contextMenuActions.push([
           renderContextMenuAction(
@@ -7440,9 +7319,6 @@ export default class ExcalidrawView
         ]);
       }
 
-      const selectedImages = this.getViewSelectedElements().filter(
-        (el) => el.type === "image",
-      );
       if (selectedImages.length > 0) {
         type ImageType = "svg" | "pdf" | "bitmap" | "excalidraw";
 
@@ -7489,46 +7365,19 @@ export default class ExcalidrawView
           return invertBitmap ?? false;
         };
 
-        const imageMenuState = (() => {
-          const ea = getEA(this);
-          try {
-            const imagesWithStatus = selectedImages
-              .map((el) => {
-                const embeddedFile = this.excalidrawData.getFile(el.fileId);
-                const imageType = getImageType(el, embeddedFile);
-                if (!imageType) {
-                  return null;
-                }
-                return {
-                  el,
-                  imageType,
-                  invertInDarkMode: getInvertInDarkMode(el, imageType),
-                };
-              })
-              .filter(Boolean) as {
-              el: ExcalidrawImageElement;
-              imageType: ImageType;
-              invertInDarkMode: boolean;
-            }[];
-            if (imagesWithStatus.length === 0) {
-              return null;
-            }
-            const reference = imagesWithStatus[0].invertInDarkMode;
-            if (
-              !imagesWithStatus.every(
-                (img) => img.invertInDarkMode === reference,
-              )
-            ) {
-              return null;
-            }
-            return { imagesWithStatus, invertInDarkMode: reference };
-          } finally {
-            ea.destroy();
+        const imagesWithStatus: {
+          el: ExcalidrawImageElement;
+          imageType: ImageType;
+          invertInDarkMode: boolean;
+        }[] = [];
+        for (const el of selectedImages) {
+          const imageType = getImageType(el, this.excalidrawData.getFile(el.fileId));
+          if (imageType) {
+            imagesWithStatus.push({ el, imageType, invertInDarkMode: getInvertInDarkMode(el, imageType) });
           }
-        })();
-
-        if (imageMenuState) {
-          const { imagesWithStatus, invertInDarkMode } = imageMenuState;
+        }
+        const invertInDarkMode = imagesWithStatus[0]?.invertInDarkMode;
+        if (imagesWithStatus.length && imagesWithStatus.every(img => img.invertInDarkMode === invertInDarkMode)) {
           const newInvertState = !invertInDarkMode;
           contextMenuActions.push([
             renderContextMenuAction(
@@ -7608,14 +7457,9 @@ export default class ExcalidrawView
         ]);
       }
 
-      if (
-        this.getViewSelectedElements().filter((el) => el.type === "embeddable")
-          .length === 1
-      ) {
-        const embeddableData = this.getEmbeddableLeafElementById(
-          this.getViewSelectedElements().find((el) => el.type === "embeddable")
-            .id,
-        );
+      const embeddables = selected.filter(el => el.type === "embeddable");
+      if (embeddables.length === 1) {
+        const embeddableData = this.getEmbeddableLeafElementById(embeddables[0].id);
         if (embeddableData?.node?.child?.file === this.file) {
           contextMenuActions.push([
             renderContextMenuAction(
@@ -7871,7 +7715,7 @@ export default class ExcalidrawView
     return this.embeddableMenu?.renderButtons(appState);
   }
 
-  public renderToolsPanel(observer: React.RefObject<ResizeObserver>) {
+  public renderToolsPanel() {
     const React = this.packages.react;
 
     return React.createElement(ToolsPanel, {
@@ -7879,7 +7723,6 @@ export default class ExcalidrawView
       visible: false,
       view: new WeakRef(this),
       centerPointer: () => this.setCurrentPositionToCenter(),
-      observer: new WeakRef(observer.current),
     });
   }
 
@@ -8006,9 +7849,6 @@ export default class ExcalidrawView
       }
       //end of aweful hack
 
-      if (this.toolsPanelRef && this.toolsPanelRef.current) {
-        this.toolsPanelRef.current.updatePosition();
-      }
       if (this.ownerDocument !== mainDocument) {
         this.refreshCanvasOffset(); //because resizeobserver in Excalidraw does not seem to work when in Obsidian Window
       }
@@ -8308,65 +8148,28 @@ export default class ExcalidrawView
     return api.getSceneElements();
   }
 
-  /**
-   *
-   * @param deepSelect: if set to true, child elements of the selected frame will also be selected
-   * @returns
-   */
-  public getViewSelectedElements(
-    includFrameChildren: boolean = true,
-  ): ExcalidrawElement[] {
-    const api = this.excalidrawAPI;
-    if (!api) {
-      return [];
+  /** Return selected elements and their bound labels in scene order. */
+  public getViewSelectedElements(includeFrameChildren = true): ExcalidrawElement[] {
+    const selection = this.excalidrawAPI?.getAppState()?.selectedElementIds;
+    if (!selection) return [];
+    const ids = new Set(Object.keys(selection));
+    if (!ids.size) return [];
+
+    const elements = this.getViewElements();
+    const frames = new Set<string>();
+    for (const element of elements) {
+      // Only expand direct selections. A frame's children may have their own bindings.
+      if (!Object.hasOwn(selection, element.id)) continue;
+      const label = getBoundTextElementId(element);
+      if (label) ids.add(label);
+      if (includeFrameChildren && element.type === "frame") frames.add(element.id);
     }
-    const selectedElements = api.getAppState()?.selectedElementIds;
-    if (!selectedElements) {
-      return [];
+    if (frames.size) {
+      for (const element of elements) {
+        if (frames.has(element.frameId)) ids.add(element.id);
+      }
     }
-    const selectedElementsKeys = Object.keys(selectedElements);
-    if (!selectedElementsKeys) {
-      return [];
-    }
-
-    const elementIDs = new Set<string>();
-
-    const elements: ExcalidrawElement[] = api
-      .getSceneElements()
-      .filter((e) => selectedElementsKeys.includes(e.id));
-
-    const containerBoundTextElmenetsReferencedInElements = elements
-      .filter(
-        (el) =>
-          el.boundElements &&
-          el.boundElements.filter((be) => be.type === "text").length > 0,
-      )
-      .map(
-        (el) =>
-          el.boundElements
-            .filter((be) => be.type === "text")
-            .map((be) => be.id)[0],
-      );
-
-    if (includFrameChildren && elements.some((el) => el.type === "frame")) {
-      elements
-        .filter((el) => el.type === "frame")
-        .forEach((frameEl) => {
-          api
-            .getSceneElements()
-            .filter((el) => el.frameId === frameEl.id)
-            .forEach((el) => elementIDs.add(el.id));
-        });
-    }
-
-    elements.forEach((el) => elementIDs.add(el.id));
-    containerBoundTextElmenetsReferencedInElements.forEach((id) =>
-      elementIDs.add(id),
-    );
-
-    return api
-      .getSceneElements()
-      .filter((el: ExcalidrawElement) => elementIDs.has(el.id));
+    return elements.filter(element => ids.has(element.id));
   }
 
   /**

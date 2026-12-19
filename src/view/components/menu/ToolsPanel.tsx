@@ -2,7 +2,8 @@ import clsx from "clsx";
 import { Notice, TFile } from "obsidian";
 import * as React from "react";
 import { ActionButton } from "./ActionButton";
-import { ICONS, saveIcon, stringToSVG } from "../../../constants/actionIcons";
+import { getScriptIcon } from "./scriptIcon";
+import { ICONS, saveIcon } from "../../../constants/actionIcons";
 import { DEVICE, SCRIPT_INSTALL_FOLDER } from "../../../constants/constants";
 import {
   insertLaTeXToView,
@@ -23,7 +24,6 @@ import { InsertPDFModal } from "src/shared/Dialogs/InsertPDFModal";
 import { ExportDialog } from "src/shared/Dialogs/ExportDialog";
 import { openExternalLink } from "src/utils/excalidrawViewUtils";
 import { UniversalInsertFileModal } from "src/shared/Dialogs/UniversalInsertFileModal";
-import { REM_VALUE } from "src/core/managers/StylesManager";
 import { getExcalidrawViews } from "src/utils/obsidianUtils";
 import { UIModeSettings } from "src/shared/Dialogs/UIModeSettings";
 import { getYouTubeUrl } from "src/constants/safeUrls";
@@ -34,7 +34,6 @@ type PanelProps = {
   visible: boolean;
   view: WeakRef<ExcalidrawView>;
   centerPointer: () => void;
-  observer: WeakRef<ResizeObserver>;
 };
 
 export type PanelState = {
@@ -50,30 +49,29 @@ export type PanelState = {
   scriptIconMap: ScriptIconMap | null;
 };
 
-const TOOLS_PANEL_WIDTH = () => REM_VALUE * 14.4;
-
 export class ToolsPanel extends React.Component<PanelProps, PanelState> {
-  pos1: number = 0;
-  pos2: number = 0;
-  pos3: number = 0;
-  pos4: number = 0;
-  penDownX: number = 0;
-  penDownY: number = 0;
-  previousWidth: number = 0;
-  previousHeight: number = 0;
-  onRightEdge: boolean = false;
-  onBottomEdge: boolean = false;
+  private dragPointer: number | null = null;
+  private startX = 0;
+  private startY = 0;
+  private startLeft = 0;
+  private startTop = 0;
+  private onRightEdge = false;
+  private onBottomEdge = false;
+  private observer: ResizeObserver;
   public containerRef: React.RefObject<HTMLDivElement>;
   private getView(): ExcalidrawView | null {
     return this.props.view?.deref() ?? null;
   }
 
+  componentDidMount(): void {
+    const host = this.containerRef.current;
+    this.observer = new host.ownerDocument.defaultView.ResizeObserver(() => this.updatePosition());
+    this.observer.observe(host);
+    this.observer.observe(host.firstElementChild);
+  }
+
   componentWillUnmount(): void {
-    if (this.containerRef.current) {
-      this.props.observer.deref()?.unobserve(this.containerRef.current);
-    }
-    this.setState({ scriptIconMap: null });
-    this.containerRef = null;
+    this.observer.disconnect();
   }
 
   constructor(props: PanelProps) {
@@ -133,72 +131,39 @@ export class ToolsPanel extends React.Component<PanelProps, PanelState> {
   }
 
   toggleVisibility(isMobileOrZen: boolean) {
-    this.setTopCenter(isMobileOrZen);
-    this.setState((prevState: PanelState) => {
-      return {
-        visible: !prevState.visible,
-      };
-    });
+    this.setState(
+      state => ({ visible: !state.visible }),
+      () => {
+        if (!this.state.visible) return;
+        const host = this.containerRef.current;
+        const width = host.firstElementChild.clientWidth;
+        // Leave space for the Elements panel in the desktop layout.
+        this.updatePosition(isMobileOrZen ? (host.clientWidth - width) / 2 : host.clientWidth / 2 + 2, 64);
+      },
+    );
   }
 
   setTheme(theme: "dark" | "light") {
-    this.setState(() => {
-      return {
-        theme,
-      };
-    });
+    this.setState({ theme });
   }
 
-  setTopCenter(isMobileOrZen: boolean) {
-    this.setState(() => {
-      return {
-        left:
-          (this.containerRef.current.clientWidth -
-            TOOLS_PANEL_WIDTH() -
-            (isMobileOrZen ? 0 : TOOLS_PANEL_WIDTH() + 4)) /
-            2 +
-          this.containerRef.current.parentElement.offsetLeft +
-          (isMobileOrZen ? 0 : TOOLS_PANEL_WIDTH() + 4),
-        top: 64 + this.containerRef.current.parentElement.offsetTop,
-      };
-    });
-  }
+  /** Keep the panel inside its overlay as the pane or the panel itself resizes. */
+  private updatePosition(left?: number, top?: number) {
+    const host = this.containerRef.current;
+    const island = host?.firstElementChild;
+    if (!island?.clientWidth || !host.clientHeight) return;
 
-  updatePosition(deltaY: number = 0, deltaX: number = 0) {
-    this.setState((prevState: PanelState) => {
-      const { clientWidth: width, clientHeight: height } = this.containerRef
-        .current.firstElementChild as HTMLElement;
-
-      const top = prevState.top - deltaY;
-      const left = prevState.left - deltaX;
-
-      const {
-        clientWidth: parentWidth,
-        clientHeight: parentHeight,
-        offsetTop: parentOffsetTop,
-        offsetLeft: parentOffsetLeft,
-      } = this.containerRef.current.parentElement;
-
-      this.previousHeight = parentHeight;
-      this.previousWidth = parentWidth;
-      this.onBottomEdge = top >= parentHeight - height + parentOffsetTop;
-      this.onRightEdge = left >= parentWidth - width + parentOffsetLeft;
-
-      return {
-        top:
-          top < parentOffsetTop
-            ? parentOffsetTop
-            : this.onBottomEdge
-              ? parentHeight - height + parentOffsetTop
-              : top,
-        left:
-          left < parentOffsetLeft
-            ? parentOffsetLeft
-            : this.onRightEdge
-              ? parentWidth - width + parentOffsetLeft
-              : left,
-      };
-    });
+    const maxLeft = Math.max(0, host.clientWidth - island.clientWidth);
+    const maxTop = Math.max(0, host.clientHeight - island.clientHeight);
+    left ??= this.onRightEdge ? maxLeft : this.state.left;
+    top ??= this.onBottomEdge ? maxTop : this.state.top;
+    left = Math.max(0, Math.min(maxLeft, left));
+    top = Math.max(0, Math.min(maxTop, top));
+    this.onRightEdge = left === maxLeft;
+    this.onBottomEdge = top === maxTop;
+    if (left !== this.state.left || top !== this.state.top) {
+      this.setState({ left, top });
+    }
   }
 
   actionOpenScriptInstallDialog() {
@@ -503,47 +468,39 @@ export class ToolsPanel extends React.Component<PanelProps, PanelState> {
     );
   }
 
-  private islandOnClick(event: React.MouseEvent<HTMLDivElement, MouseEvent>) {
+  private islandOnClick(event: React.MouseEvent<HTMLDivElement>) {
     event.preventDefault();
-    if (
-      Math.abs(this.penDownX - this.pos3) > 5 ||
-      Math.abs(this.penDownY - this.pos4) > 5
-    ) {
+    if (Math.abs(event.clientX - this.startX) > 5 || Math.abs(event.clientY - this.startY) > 5) {
       return;
     }
-    this.setState((prevState: PanelState) => {
-      return {
-        minimized: !prevState.minimized,
-      };
-    });
+    // A shorter panel should leave the handle where the user clicked it.
+    this.onBottomEdge = false;
+    this.setState(state => ({ minimized: !state.minimized }));
   }
 
-  private islandOnPointerDown(event: React.PointerEvent) {
-    const view = this.getView();
-    if (!view) {
-      return;
-    }
-
-    const onDrag = (e: PointerEvent) => {
-      e.preventDefault();
-      this.pos1 = this.pos3 - e.clientX;
-      this.pos2 = this.pos4 - e.clientY;
-      this.pos3 = e.clientX;
-      this.pos4 = e.clientY;
-      this.updatePosition(this.pos2, this.pos1);
-    };
-
-    const onPointerUp = () => {
-      view.ownerDocument?.removeEventListener("pointerup", onPointerUp);
-      view.ownerDocument?.removeEventListener("pointermove", onDrag);
-    };
-
+  private islandOnPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (this.dragPointer !== null || event.button !== 0) return;
     event.preventDefault();
-    this.penDownX = this.pos3 = event.clientX;
-    this.penDownY = this.pos4 = event.clientY;
-    view.ownerDocument.addEventListener("pointerup", onPointerUp);
-    view.ownerDocument.addEventListener("pointermove", onDrag);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    this.dragPointer = event.pointerId;
+    this.startX = event.clientX;
+    this.startY = event.clientY;
+    this.startLeft = this.state.left;
+    this.startTop = this.state.top;
   }
+
+  private islandOnPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (this.dragPointer !== event.pointerId) return;
+    event.preventDefault();
+    this.updatePosition(
+      this.startLeft + event.clientX - this.startX,
+      this.startTop + event.clientY - this.startY,
+    );
+  }
+
+  private endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (this.dragPointer === event.pointerId) this.dragPointer = null;
+  };
 
   render() {
     return (
@@ -560,7 +517,7 @@ export class ToolsPanel extends React.Component<PanelProps, PanelState> {
             left: `${this.state.left}px`,
             display:
               this.state.visible && !this.state.excalidrawViewMode
-                ? "block"
+                ? "flex"
                 : "none",
           }}
         >
@@ -568,6 +525,10 @@ export class ToolsPanel extends React.Component<PanelProps, PanelState> {
             className="excalidraw-toolsPanel-dragHandle"
             onClick={(e) => this.islandOnClick(e)}
             onPointerDown={(e) => this.islandOnPointerDown(e)}
+            onPointerMove={(e) => this.islandOnPointerMove(e)}
+            onPointerUp={this.endDrag}
+            onPointerCancel={this.endDrag}
+            onLostPointerCapture={this.endDrag}
           >
             <svg
               aria-hidden="true"
@@ -785,8 +746,7 @@ export class ToolsPanel extends React.Component<PanelProps, PanelState> {
                   />
                 </div>
               </fieldset>
-              {this.renderScriptButtons(false)}
-              {this.renderScriptButtons(true)}
+              {this.renderScriptButtons()}
             </div>
           </div>
         </div>
@@ -794,71 +754,54 @@ export class ToolsPanel extends React.Component<PanelProps, PanelState> {
     );
   }
 
-  private renderScriptButtons(isDownloaded: boolean) {
-    if (Object.keys(this.state.scriptIconMap).length === 0) {
-      return "";
-    }
-
-    const view = this.getView();
-    const plugin = view?.plugin;
-    if (!view || !plugin) {
+  private renderScriptButtons() {
+    const plugin = this.getView()?.plugin;
+    const { scriptIconMap } = this.state;
+    if (!plugin?._loaded || !scriptIconMap) {
       return null;
     }
 
-    if (!plugin._loaded) {
-      return null;
+    const downloadedRoot = `${plugin.settings.scriptFolderPath}/${SCRIPT_INSTALL_FOLDER}/`;
+    const user = new Map<string, string[]>();
+    const downloaded = new Map<string, string[]>();
+    for (const [path, { group }] of Object.entries(scriptIconMap)) {
+      const groups = path.startsWith(downloadedRoot) ? downloaded : user;
+      const paths = groups.get(group);
+      if (paths) {
+        paths.push(path);
+      } else {
+        groups.set(group, [path]);
+      }
     }
 
-    const downloadedScriptsRoot = `${plugin.settings.scriptFolderPath}/${SCRIPT_INSTALL_FOLDER}/`;
-
-    const filterCondition = (key: string): boolean =>
-      isDownloaded
-        ? key.startsWith(downloadedScriptsRoot)
-        : !key.startsWith(downloadedScriptsRoot);
-
-    if (
-      Object.keys(this.state.scriptIconMap).filter((k) => filterCondition(k))
-        .length === 0
-    ) {
-      return "";
-    }
-
-    const groups = new Set<string>();
-
-    Object.keys(this.state.scriptIconMap)
-      .filter((k) => filterCondition(k))
-      .forEach((k) => groups.add(this.state.scriptIconMap[k].group));
-
-    const scriptlist = Array.from(groups).sort((a, b) => (a > b ? 1 : -1));
-    scriptlist.push(scriptlist.shift());
-    return (
-      <>
-        {scriptlist.map((group, index) => (
-          <fieldset key={`${group}-${index}`}>
-            <legend>
-              {isDownloaded ? group : group === "" ? "User" : `User/${group}`}
-            </legend>
-            <div className="buttonList buttonListIcon">
-              {Object.entries(this.state.scriptIconMap)
-                .filter(([_, v]) => v.group === group)
-                .sort()
-                .map(([key, value]) => (
-                  <ActionButton
-                    key={key}
-                    title={value.name}
-                    action={() => void this.actionRunScript(key)}
-                    longpress={() => void this.actionPinScript(key, value.name)}
-                    icon={new WeakRef(
-                      value.svgString
-                        ? stringToSVG(value.svgString)
-                        : ICONS.cog,
-                    ).deref()}
-                  />
-                ))}
-            </div>
-          </fieldset>
-        ))}
-      </>
-    );
+    return [user, downloaded].flatMap((groups) => {
+      const isDownloaded = groups === downloaded;
+      const names = [...groups.keys()].sort();
+      // Preserve the panel's existing order, with the first group shown last.
+      if (names.length > 1) {
+        names.push(names.shift());
+      }
+      return names.map((group) => (
+        <fieldset key={`${isDownloaded}/${group}`}>
+          <legend>
+            {isDownloaded ? group : group === "" ? "User" : `User/${group}`}
+          </legend>
+          <div className="buttonList buttonListIcon">
+            {groups.get(group).sort().map((path) => {
+              const script = scriptIconMap[path];
+              return (
+                <ActionButton
+                  key={path}
+                  title={script.name}
+                  action={() => void this.actionRunScript(path)}
+                  longpress={() => void this.actionPinScript(path, script.name)}
+                  icon={getScriptIcon(script)}
+                />
+              );
+            })}
+          </div>
+        </fieldset>
+      ));
+    });
   }
 }

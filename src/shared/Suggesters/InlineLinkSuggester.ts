@@ -5,9 +5,9 @@ import type ExcalidrawPlugin from "src/core/main";
 import {
   getLinkSuggestionsFiltered,
   getSortedLinkMatches,
-  renderHeadingSuggestionRow,
+  getLinkSuggestionText,
   renderLinkSuggestion,
-  renderParagraphSuggestionRow,
+  renderTextWithHighlights,
   fuzzyMatchTextItems,
   fuzzyMatchParagraphsWithId,
 } from "src/shared/Suggesters/LinkSuggesterUtils";
@@ -455,7 +455,7 @@ export class InlineLinkSuggester
     if (this.isFrame(item)) {
       return item.label;
     }
-    return item.path + (item.alias ? `|${item.alias}` : "");
+    return getLinkSuggestionText(item);
   }
 
   onChooseItem(item: InlineSuggestion | undefined): void {
@@ -555,50 +555,32 @@ export class InlineLinkSuggester
       return;
     }
 
-    if (this.isHeading(item)) {
-      const note = item
-        ? this.app.metadataCache.fileToLinktext(
-            item.file,
-            this.getSourcePath() ?? "",
-            true,
-          )
-        : "";
-      renderHeadingSuggestionRow(
-        result as FuzzyMatch<HeadingSuggestion>,
-        note,
-        itemEl,
-      );
-      return;
-    }
-
-    if (this.isParagraph(item)) {
-      const note = item
-        ? this.app.metadataCache.fileToLinktext(
-            item.file,
-            this.getSourcePath() ?? "",
-            true,
-          )
-        : "";
-      renderParagraphSuggestionRow(
-        result as FuzzyMatch<ParagraphSuggestion>,
-        note,
-        itemEl,
-      );
-      return;
-    }
-
-    if (this.isFrame(item)) {
-      const frameItem = item;
+    if (this.isHeading(item) || this.isParagraph(item) || this.isFrame(item)) {
       const note = this.app.metadataCache.fileToLinktext(
-        frameItem.file,
+        item.file,
         this.getSourcePath() ?? "",
         true,
       );
-      this.renderFrameSuggestionRow(
-        result as FuzzyMatch<FrameSuggestion>,
-        note,
-        itemEl,
-      );
+      let title = this.getItemText(item);
+      let flair: string | undefined;
+      if (item.kind === "heading") {
+        flair = `H${item.level ?? 1}`;
+      } else if (item.kind === "frame") {
+        flair = `^${item.refKind}=${item.target}`;
+      } else if (item.id) {
+        flair = `^${item.id}`;
+        title = `${flair} ${title}`;
+      }
+
+      itemEl.addClass("suggestion-item");
+      itemEl.addClass("mod-complex");
+      const content = itemEl.createDiv("suggestion-content");
+      const titleEl = content.createDiv("suggestion-title");
+      renderTextWithHighlights(titleEl, title, result.match?.matches ?? []);
+      content.createDiv("suggestion-note").setText(note ?? "");
+      if (flair) {
+        itemEl.createDiv("suggestion-aux").createSpan("suggestion-flair").setText(flair);
+      }
       return;
     }
 
@@ -923,57 +905,6 @@ export class InlineLinkSuggester
     return display.replace(/^#+\s*/, "").trim();
   }
 
-  private renderFrameSuggestionRow(
-    result: FuzzyMatch<FrameSuggestion>,
-    note: string,
-    itemEl: HTMLElement,
-  ) {
-    const { item, match } = result || {};
-    itemEl.addClass("suggestion-item");
-    itemEl.addClass("mod-complex");
-
-    const contentEl = itemEl.createDiv("suggestion-content");
-    const titleEl = contentEl.createDiv("suggestion-title");
-    if (!item) {
-      titleEl.setText(this.emptyStateText);
-      itemEl.addClass("is-selected");
-      return;
-    }
-
-    this.renderTextWithHighlights(titleEl, item.label, match?.matches ?? []);
-
-    const noteEl = contentEl.createDiv("suggestion-note");
-    noteEl.setText(note ?? "");
-
-    const auxEl = itemEl.createDiv("suggestion-aux");
-    const flair = auxEl.createSpan("suggestion-flair");
-    flair.setText(`^${item.refKind}=${item.target}`);
-  }
-
-  private renderTextWithHighlights(
-    titleEl: HTMLElement,
-    text: string,
-    matches: [number, number][],
-  ) {
-    if (!matches?.length) {
-      titleEl.setText(text);
-      return;
-    }
-
-    const sorted = [...matches].sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < text.length; i++) {
-      const m = sorted.find((range) => range[0] === i);
-      if (m) {
-        const span = createSpan("suggestion-highlight");
-        span.appendText(text.substring(m[0], m[1]));
-        titleEl.appendChild(span);
-        i = m[1] - 1;
-        continue;
-      }
-      titleEl.appendText(text[i]);
-    }
-  }
-
   private async ensureParagraphHasId(
     item: ParagraphSuggestion,
   ): Promise<string | null> {
@@ -1011,9 +942,8 @@ export class InlineLinkSuggester
     // popScope is idempotent and uses the scope's acquisition window, not DOM visibility.
     this.app.keymap.popScope(this.scope);
     this.suggester.setSuggestions([]);
-    if (this.popper?.deref()) {
-      this.popper.deref().destroy();
-    }
+    this.popper?.destroy();
+    this.popper = null;
     this.suggestEl.detach();
     this.shouldNotOpen = false;
     window.setTimeout(() => {

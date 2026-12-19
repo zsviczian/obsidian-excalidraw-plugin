@@ -6,7 +6,7 @@ import { t } from "src/lang/helpers";
 export abstract class SuggestionModal<T> extends FuzzySuggestModal<T> {
   items: T[] = [];
   suggestions: HTMLDivElement[];
-  popper: WeakRef<PopperInstance>;
+  popper: PopperInstance | null = null;
   scope: Scope = new Scope(this.app.scope);
   suggester: Suggester<FuzzyMatch<T>>;
   suggestEl: HTMLDivElement;
@@ -88,41 +88,37 @@ export abstract class SuggestionModal<T> extends FuzzySuggestModal<T> {
   }
 
   open(): void {
-    // TODO: Figure out a better way to do this. Idea from Periodic Notes plugin
+    const host = this.inputEl.closest(".modal-container") ?? this.inputEl.ownerDocument.body;
+    if (this.popper && this.suggestEl.parentElement === host) {
+      void this.popper.update();
+      return;
+    }
+    // The input can move from a modal to a different document while open.
+    if (this.popper) {
+      this.popper.destroy();
+      this.app.keymap.popScope(this.scope);
+    }
     this.app.keymap.pushScope(this.scope);
-    //setTimeout(() => {
-    const modal = this.inputEl.closest(".modal");
-    const modalContainer =
-      this.inputEl.closest(".modal-container") ??
-      (modal?.parentElement?.matches(".modal-container")
-        ? modal.parentElement
-        : null);
-
-    const host = modalContainer ?? this.inputEl.ownerDocument.body;
-
     host.appendChild(this.suggestEl);
 
     const boundary = this.collisionBoundary ?? host;
 
-    this.popper = new WeakRef(
-      createPopper(this.inputEl, this.suggestEl, {
-        placement: "bottom-start",
-        strategy: host.matches(".modal-container") ? "absolute" : "fixed",
-        modifiers: [
-          { name: "offset", options: { offset: [0, 10] } },
-          { name: "flip", options: { fallbackPlacements: ["top"] } },
-          {
-            name: "preventOverflow",
-            options: {
-              boundary,
-              altBoundary: true,
-              padding: { left: 8, right: 8 },
-            },
+    this.popper = createPopper(this.inputEl, this.suggestEl, {
+      placement: "bottom-start",
+      strategy: host.matches(".modal-container") ? "absolute" : "fixed",
+      modifiers: [
+        { name: "offset", options: { offset: [0, 10] } },
+        { name: "flip", options: { fallbackPlacements: ["top"] } },
+        {
+          name: "preventOverflow",
+          options: {
+            boundary,
+            altBoundary: true,
+            padding: { left: 8, right: 8 },
           },
-        ],
-      }),
-    );
-    //},50);
+        },
+      ],
+    });
   }
 
   onEscape(): void {
@@ -131,12 +127,10 @@ export abstract class SuggestionModal<T> extends FuzzySuggestModal<T> {
   }
 
   close(): void {
-    // TODO: Figure out a better way to do this. Idea from Periodic Notes plugin
     this.app.keymap.popScope(this.scope);
     this.suggester.setSuggestions([]);
-    if (this.popper?.deref()) {
-      this.popper.deref().destroy();
-    }
+    this.popper?.destroy();
+    this.popper = null;
     this.inputEl.removeEventListener("input", this.handleInput);
     this.inputEl.removeEventListener("focus", this.handleFocus);
     this.inputEl.removeEventListener("blur", this.handleBlur);

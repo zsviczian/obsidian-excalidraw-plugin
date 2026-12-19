@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { constrainedViewportMetrics, viewportInput } from "./deviceViewport.mjs";
+import { restoreWindowBounds } from "./deviceRecovery.mjs";
+
+test("device cleanup compensates for single-pixel size rounding and leaves real clamps visible", () => {
+  const saved = {x: 341, y: 79, width: 1024, height: 802};
+  for (const [dx, dy, retries] of [[0, 0, 0], [0, 1, 1], [-1, 0, 1], [1, 1, 1], [0, -30, 0]]) {
+    let actual, calls = 0;
+    restoreWindowBounds({
+      setBounds(bounds) {
+        calls++;
+        actual = {...bounds, width: bounds.width + dx, height: bounds.height + dy};
+      },
+      getBounds: () => actual,
+    }, saved);
+    assert.equal(calls, 1 + retries);
+    assert.deepEqual(actual, dy === -30 ? {...saved, height: 772} : saved);
+  }
+});
 test("a display clamp keeps the requested viewport instead of changing a device profile", () => {
   const profile={width:1200,height:900};
   const metrics=constrainedViewportMetrics(profile,{width:1200,height:875,workArea:{width:1440,height:875}});

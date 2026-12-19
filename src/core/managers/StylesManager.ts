@@ -5,7 +5,6 @@ import { setStyleText } from "src/utils/htmlUtils";
 
 declare const mainDocument: Document;
 declare const deliberateCreateElement: (doc: Document, tagName: string) => HTMLStyleElement;
-export let REM_VALUE = 16;
 
 const STYLE_VARIABLES = [
   "--background-modifier-cover",
@@ -102,16 +101,6 @@ export class StylesManager {
   }
 
   private async harvestStyles() {
-    REM_VALUE = parseInt(
-      window
-        .getComputedStyle(mainDocument.body)
-        .getPropertyValue("--font-text-size")
-        .trim(),
-    );
-    if (isNaN(REM_VALUE)) {
-      REM_VALUE = 16;
-    }
-
     const body = mainDocument.body;
     const iframe: HTMLIFrameElement = mainDocument.body.createEl("iframe");
     iframe.hidden = true;
