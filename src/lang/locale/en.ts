@@ -2183,8 +2183,9 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `A newer version of Excalidraw is available in Community Plugins.\n\nYou are using ${PLUGIN_VERSION}.\nThe latest is`,
   SCRIPT_UPDATES_AVAILABLE: `Script updates available - check the script store.\n\n${DEVICE.isDesktop ? `This message is available in console.log (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}Only community scripts stored under the Downloaded folder are checked for updates. Copies elsewhere in your script folder are ignored.`,
+  ERROR_PNG_EXPORT: "Could not export PNG.",
   ERROR_PNG_TOO_LARGE:
-    "Error exporting PNG - PNG too large, try a smaller resolution",
+    "This PNG is too large to export. Try a lower scale, a smaller selection, or SVG.",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2289,6 +2290,11 @@ export default {
     "PDF config saved to plugin settings as default",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "Export PNG",
+  EXPORTDIALOG_PNG_PREPARING: "Preparing PNG export…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "Export a {width} × {height} PNG? This may take a long time, and some image viewers may be unable to open the result.",
+  EXPORTDIALOG_PNG_FULL_SIZE: "Export at full size",
+  EXPORTDIALOG_PNG_ENCODING: "Encoding PNG…",
   EXPORTDIALOG_SVGTOFILE: "Export SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG to Vault",
   EXPORTDIALOG_SVGTOVAULT: "SVG to Vault",

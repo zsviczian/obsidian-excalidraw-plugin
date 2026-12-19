@@ -57,7 +57,7 @@ import { log } from "./debugHelper";
 import { VersionMismatchPrompt } from "src/shared/Dialogs/VersionMismatch";
 import type { ExcalidrawSettings } from "src/core/settingsDefaults";
 import { FileData } from "src/types/embeddedFileLoaderTypes";
-import { ExportSettings } from "src/types/exportUtilTypes";
+import type { ExportSettings, LargePngFileExport } from "src/types/exportUtilTypes";
 import type { SceneArea } from "src/types/excalidrawAutomateTypes";
 import type { ExportSceneConfig } from "@zsviczian/excalidraw/types/excalidraw/scene/export";
 import { UIMode } from "src/shared/Dialogs/UIModeSettingComponent";
@@ -366,6 +366,7 @@ export async function getPNG<TScene extends SceneForExport>(
   overrideFiles?: BinaryFiles,
   allowFramePadding: boolean = false,
   area?: SceneArea,
+  largeFileExport?: LargePngFileExport,
 ): Promise<Blob> {
   try {
     const baseFiles = scene.files ?? {};
@@ -422,6 +423,7 @@ export async function getPNG<TScene extends SceneForExport>(
           ? 0
           : padding,
       mimeType: "image/png",
+      largeFileExport,
       getDimensions: (width: number, height: number) => ({
         width: width * scale,
         height: height * scale,
@@ -429,8 +431,23 @@ export async function getPNG<TScene extends SceneForExport>(
       }),
     });
   } catch (error) {
-    new Notice(t("ERROR_PNG_TOO_LARGE"));
-    errorlog({ where: "Utils.getPNG", error });
+    if (largeFileExport && (largeFileExport.signal.aborted || error?.name === "AbortError")) {
+      return null;
+    }
+    // Match the renderer's error name across Obsidian windows.
+    new Notice(
+      t(error?.name === "CANVAS_POSSIBLY_TOO_BIG"
+        ? "ERROR_PNG_TOO_LARGE"
+        : "ERROR_PNG_EXPORT"),
+    );
+    const exportTarget = exportSettings.isMask
+      ? "mask"
+      : area
+        ? "area"
+        : exportSettings.exportingFrame
+          ? "frame"
+          : "scene";
+    errorlog({ where: "Utils.getPNG", exportTarget, requestedScale: scale, error });
     return null;
   }
 }

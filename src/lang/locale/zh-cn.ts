@@ -2096,7 +2096,8 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `Excalidraw 的新版本已在社区插件中可用。\n\n您正在使用 ${PLUGIN_VERSION}。\n最新版本是`,
   SCRIPT_UPDATES_AVAILABLE: `脚本更新可用 - 请检查脚本商店。\n\n${DEVICE.isDesktop ? `此消息可在控制台日志中查看 (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}只检查 Downloaded 文件夹下的社区脚本更新。脚本文件夹中其他位置的副本会被忽略。`,
-  ERROR_PNG_TOO_LARGE: "导出 PNG 时出错 - PNG 文件过大，请尝试较小的分辨率",
+  ERROR_PNG_EXPORT: "无法导出 PNG。",
+  ERROR_PNG_TOO_LARGE: "此 PNG 太大，无法导出。请降低缩放比例、缩小选区或改用 SVG。",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2199,6 +2200,11 @@ export default {
   EXPORTDIALOG_SAVE_CONFIRMATION: "PDF 配置已保存为插件默认设置",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "导出 PNG",
+  EXPORTDIALOG_PNG_PREPARING: "正在准备导出 PNG…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "导出 {width} × {height} 的 PNG 吗？这可能需要很长时间，而且某些图片查看器可能无法打开该文件。",
+  EXPORTDIALOG_PNG_FULL_SIZE: "按完整尺寸导出",
+  EXPORTDIALOG_PNG_ENCODING: "正在编码 PNG…",
   EXPORTDIALOG_SVGTOFILE: "导出 SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG 保存到仓库",
   EXPORTDIALOG_SVGTOVAULT: "SVG 保存到仓库",

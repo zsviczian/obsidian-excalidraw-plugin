@@ -840,6 +840,14 @@
           ]
         },
         {
+          "layer": "source",
+          "path": "scripts/testing/pngExportErrors.test.mjs",
+          "cases": [
+            "node:scripts/testing/pngExportErrors.test.mjs::PNG export reserves the size notice for the renderer's size error",
+            "node:scripts/testing/pngExportErrors.test.mjs::the desktop file export confirms exact dimensions, shows progress, and cancels without downloading"
+          ]
+        },
+        {
           "layer": "native",
           "path": "scripts/testing/host/webDrop.mjs",
           "cases": [
