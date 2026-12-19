@@ -2087,8 +2087,9 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `Hay una versión más nueva de Excalidraw disponible en los Complementos de la Comunidad.\n\nEstás usando la versión ${PLUGIN_VERSION}.\nLa última versión es `,
   SCRIPT_UPDATES_AVAILABLE: `Hay actualizaciones de scripts disponibles; revisa la tienda de scripts.\n\n${DEVICE.isDesktop ? `Este mensaje está disponible en console.log (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}Solo se comprueban las actualizaciones de los scripts de la comunidad guardados bajo la carpeta Downloaded. Las copias situadas en otros lugares de la carpeta de scripts se ignoran.`,
+  ERROR_PNG_EXPORT: "No se pudo exportar el PNG.",
   ERROR_PNG_TOO_LARGE:
-    "Error al exportar PNG: El archivo PNG es demasiado grande, intenta una resolución más pequeña.",
+    "Este PNG es demasiado grande para exportarlo. Prueba con una escala menor, una selección más pequeña o SVG.",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2195,6 +2196,11 @@ export default {
     "Configuración de PDF guardada como predeterminada en los ajustes del complemento",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "Exportar PNG",
+  EXPORTDIALOG_PNG_PREPARING: "Preparando la exportación de PNG…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "¿Exportar un PNG de {width} × {height}? Puede tardar mucho y algunos visores de imágenes podrían no abrir el archivo.",
+  EXPORTDIALOG_PNG_FULL_SIZE: "Exportar a tamaño completo",
+  EXPORTDIALOG_PNG_ENCODING: "Codificando el PNG…",
   EXPORTDIALOG_SVGTOFILE: "Exportar SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG a la bóveda",
   EXPORTDIALOG_SVGTOVAULT: "SVG a la bóveda",

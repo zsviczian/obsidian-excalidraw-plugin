@@ -70,6 +70,13 @@ export interface ExportSettings {
   exportingFrame?: NonDeleted<ExcalidrawFrameElement>;
 }
 
+/** Matches the local component's optional PNG file export controls. */
+export interface LargePngFileExport {
+  confirm(size: { width: number; height: number }): Promise<boolean>;
+  signal: AbortSignal;
+  onProgress(fraction: number): void;
+}
+
 // Electron IPC interfaces
 export interface PrintToPDFOptions {
   includeName: boolean;

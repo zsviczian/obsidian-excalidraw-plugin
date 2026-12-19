@@ -288,7 +288,7 @@ import {
 import { isRedundantObservedSaveContent } from "./managers/saveContentClassification";
 import type { ViewMigrationDrawingState } from "../core/managers/ViewMigrationHandoffManager";
 import { ImageInfo } from "src/types/excalidrawAutomateTypes";
-import { PageOrientation, PageSize } from "src/types/exportUtilTypes";
+import type { LargePngFileExport, PageOrientation, PageSize } from "src/types/exportUtilTypes";
 import { CaptureUpdateAction } from "src/constants/constants";
 import { updateElementIdsInScene } from "src/utils/excalidrawSceneUtils";
 import { FileData } from "src/types/embeddedFileLoaderTypes";
@@ -979,8 +979,9 @@ export default class ExcalidrawView
   public async exportPNG(
     embedScene?: boolean,
     selectedOnly?: boolean,
+    largeFileExport?: LargePngFileExport,
   ): Promise<void> {
-    return this.exportManager.exportPNG(embedScene, selectedOnly);
+    return this.exportManager.exportPNG(embedScene, selectedOnly, largeFileExport);
   }
 
   public setPreventReload() {

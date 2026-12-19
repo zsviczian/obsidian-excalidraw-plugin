@@ -2015,7 +2015,8 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `Excalidraw 的新版本已在社群外掛中可用。\n\n您正在使用 ${PLUGIN_VERSION}。\n最新版本是`,
   SCRIPT_UPDATES_AVAILABLE: `指令碼更新可用 - 請檢查指令碼儲存。\n\n${DEVICE.isDesktop ? `此訊息可在控制台日誌中檢視 (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}只檢查 Downloaded 資料夾下的社群指令碼更新。指令碼資料夾中其他位置的副本會被忽略。`,
-  ERROR_PNG_TOO_LARGE: "匯出 PNG 時出錯 - PNG 檔案過大，請嘗試較小的解析度",
+  ERROR_PNG_EXPORT: "無法匯出 PNG。",
+  ERROR_PNG_TOO_LARGE: "此 PNG 太大，無法匯出。請降低縮放比例、縮小選取範圍或改用 SVG。",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2118,6 +2119,11 @@ export default {
   EXPORTDIALOG_SAVE_CONFIRMATION: "PDF 配置已儲存為外掛預設設定",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "匯出 PNG",
+  EXPORTDIALOG_PNG_PREPARING: "正在準備匯出 PNG…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "要匯出 {width} × {height} 的 PNG 嗎？這可能需要很長時間，而且部分圖片檢視器可能無法開啟該檔案。",
+  EXPORTDIALOG_PNG_FULL_SIZE: "以完整尺寸匯出",
+  EXPORTDIALOG_PNG_ENCODING: "正在編碼 PNG…",
   EXPORTDIALOG_SVGTOFILE: "匯出 SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG 儲存到倉庫",
   EXPORTDIALOG_SVGTOVAULT: "SVG 儲存到倉庫",
