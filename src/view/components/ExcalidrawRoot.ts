@@ -8,7 +8,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { Notice, setIcon } from "obsidian";
 import type { DrawingFontFamily } from "src/types/fontRegistry";
 import { systemFontName } from "src/core/managers/SystemFonts";
-import { DEVICE, obsidianToExcalidrawMap } from "../../constants/constants";
+import { DEVICE, getExcalidrawLangCode } from "../../constants/constants";
 import { t } from "../../lang/helpers";
 import { isMarkdownImageElement } from "../../shared/MarkdownImage";
 import { shouldRenderMermaid } from "../../utils/mermaidUtils";
@@ -255,7 +255,7 @@ export function createExcalidrawRootElement(
           onPointerUpdate: (p) => view.onPointerUpdate(p),
           libraryReturnUrl: "app://obsidian.md",
           autoFocus: true,
-          langCode: obsidianToExcalidrawMap[view.plugin.locale] ?? "en-EN",
+          langCode: getExcalidrawLangCode(view.plugin.locale),
           aiEnabled: view.plugin.settings.aiEnabled ?? true,
           onChange: (et, st, files) =>
             view.onChange(et as ExcalidrawElement[], st, files),
