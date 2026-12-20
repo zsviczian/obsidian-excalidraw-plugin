@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: zsviczian/excalidraw
-          ref: 5b41f9d84965db309ba684383a2062bc1ffc2fe9
+          ref: 1648a5ba6cf624c01cafb4b8283090aec9c9d2c3
           path: .test-work/checkouts/fork
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -33,9 +33,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: corepack enable
-      - run: yarn --cwd .test-work/checkouts/fork install --frozen-lockfile
+      - working-directory: .test-work/checkouts/fork
+        run: pnpm install --frozen-lockfile
       - run: npm ci --prefix .test-work/checkouts/extras
-      - run: yarn --cwd .test-work/checkouts/fork playwright install --with-deps chromium
+      - working-directory: .test-work/checkouts/fork
+        run: pnpm exec playwright install --with-deps chromium
       - name: Independent portable regression
         run: npm run test:regression:portable
       - name: Verify the ordinary build and paired declarations
