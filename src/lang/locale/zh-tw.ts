@@ -540,7 +540,7 @@ export default {
     "警告：Excalidraw 遇到了未知的問題!\n\n" +
     "您最近的更改可能無法儲存。\n\n" +
     "為了安全起見，請按以下步驟操作：\n" +
-    "1) 使用 Ctrl/CMD+A 選擇您的繪圖，然後使用 Ctrl/CMD+C 進行復制。\n" +
+    "1) 使用 Ctrl/CMD+A 選擇您的繪圖，然後使用 Ctrl/CMD+C 進行複製。\n" +
     "2) 然後在新窗格中，透過 Ctrl/CMD 點選 Excalidraw 功能區按鈕建立一個空白繪圖。\n" +
     "3) 最後，使用 Ctrl/CMD+V 將您的作品貼上到新檔案中。",
   ARIA_LABEL_TRAY_MODE:
@@ -766,7 +766,7 @@ export default {
   AI_ENABLED_DESC: "重新開啟 Excalidraw 後生效。",
   AI_VERBOSE_LOGGING_NAME: "啟用詳細 AI 日誌",
   AI_VERBOSE_LOGGING_DESC:
-    "將詳細的 AI 請求和響應診斷資訊寫入開發者控制台。除非您正在排查問題，否則請保持關閉。",
+    "將詳細的 AI 請求和回應診斷資訊寫入開發者控制台。除非您正在排查問題，否則請保持關閉。",
   AI_PROVIDER_NAME: "定義可用的提供商",
   AI_PROVIDER_DESC:
     "配置可供下方模型列表使用的提供商。文字、視覺和影像模型各自獨立選擇提供商。",
@@ -884,11 +884,11 @@ export default {
   AI_IMAGE_MODEL_MODAL_EDIT_TITLE: "編輯影像模型",
   AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_NAME: "AI 預設 outgoing token 預算",
   AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_DESC:
-    "AIRequest.maxOutgoingTokens 的預設值。Excalidraw 以此為近似預算來限制傳送的文字，優先修剪較長的提示詞或較早的聊天曆史。這也會影響隨影像請求傳送的文字。",
+    "AIRequest.maxOutgoingTokens 的預設值。Excalidraw 以此為近似預算來限制傳送的文字，優先修剪較長的提示詞或較早的聊天歷史。這也會影響隨影像請求傳送的文字。",
   AI_PROVIDER_DEFAULT_MAX_OUTGOING_TOKENS_PLACEHOLDER: "例如：8000",
   AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_NAME: "AI 預設 response token 上限",
   AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_DESC:
-    "AIRequest.maxTokens 的預設值。它限制模型返回的文字或多模態響應，不影響直接影像生成或影像編輯 endpoints。",
+    "AIRequest.maxTokens 的預設值。它限制模型返回的文字或多模態回應，不影響直接影像生成或影像編輯 endpoints。",
   AI_PROVIDER_DEFAULT_MAX_RESPONSE_TOKENS_PLACEHOLDER: "例如：4096",
   // AI Usage Metering - AIUsageModal
   AI_USAGE_MODAL_TITLE: "AI 用量（本次會話）",
@@ -938,7 +938,7 @@ export default {
   AUTOSAVE_INTERVAL_DESKTOP_DESC:
     "每隔多長時間自動儲存一次。如果繪圖檔案沒有發生改變，將不會儲存。" +
     "當 Obsidian 應用內的焦點離開活動檔案，如關閉某個標籤頁、點選功能區、切換到其他標籤頁等時，也會觸發自動儲存；" +
-    "直接退出 Obsidian 應用（不管是終結程序還是點關閉按鈕）不會觸發自動儲存。",
+    "直接退出 Obsidian 應用（不管是結束程式還是點關閉按鈕）不會觸發自動儲存。",
   AUTOSAVE_INTERVAL_MOBILE_NAME: "移動端自動儲存時間間隔",
   AUTOSAVE_INTERVAL_MOBILE_DESC:
     "建議在移動端設定更短的時間間隔。" +
@@ -958,7 +958,7 @@ export default {
     "“新建繪圖並嵌入到當前 Markdown 文件中”系列命令建立的檔名字首",
   FILENAME_PREFIX_EMBED_DESC:
     "執行“新建繪圖並嵌入到當前 Markdown 文件中”系列命令時，" +
-    "建立的繪圖檔名是否以當前文件名作為字首？<br>" +
+    "建立的繪圖檔名是否以當前檔名作為字首？<br>" +
     "<b>開啟：</b>是。<b>關閉：</b>否。",
   FILENAME_POSTFIX_NAME:
     "“新建繪圖並嵌入到當前 Markdown 文件中”系列命令建立的檔名的中間部分",
@@ -1009,12 +1009,12 @@ export default {
   DEFAULT_OPEN_MODE_DESC:
     "設定 Excalidraw 的執行模式：普通模式（Normal）/禪模式（Zen）/檢視模式（View）。<br>" +
     "可為某個繪圖單獨設定，方法是在其 frontmatter 中新增如 <code>excalidraw-default-mode: normal/zen/view</code> 的鍵值對。",
-  PHONE_FOOTER_SAFE_AREA_PADDING_NAME: "手機端控制元件額外底部邊距",
+  PHONE_FOOTER_SAFE_AREA_PADDING_NAME: "手機端控制項額外底部邊距",
   PHONE_FOOTER_SAFE_AREA_PADDING_DESC:
-    "為 Excalidraw 底部控制元件新增額外底部空白邊距，保持縮放和撤銷按鈕位於系統導航欄上方。僅在手機端生效。",
-  TABLET_FOOTER_SAFE_AREA_PADDING_NAME: "平板端控制元件額外底部邊距",
+    "為 Excalidraw 底部控制項新增額外底部空白邊距，保持縮放和撤銷按鈕位於系統導航欄上方。僅在手機端生效。",
+  TABLET_FOOTER_SAFE_AREA_PADDING_NAME: "平板端控制項額外底部邊距",
   TABLET_FOOTER_SAFE_AREA_PADDING_DESC:
-    "為 Excalidraw 底部控制元件新增額外底部空白邊距，保持縮放和撤銷按鈕位於系統導航欄上方。僅在平板端生效。",
+    "為 Excalidraw 底部控制項新增額外底部空白邊距，保持縮放和撤銷按鈕位於系統導航欄上方。僅在平板端生效。",
   DEFAULT_PEN_MODE_NAME: "觸控筆模式（Pen mode）",
   DEFAULT_PEN_MODE_DESC: "開啟繪圖時，是否自動開啟觸控筆模式？",
   ENABLE_DOUBLE_CLICK_TEXT_EDITING_NAME: "啟用雙擊文字建立",
@@ -1309,7 +1309,7 @@ export default {
     `如果您不想要邊框，請留空。`,
   MD_CSS_NAME: "MD-Embed 的預設 CSS 樣式表",
   MD_CSS_DESC:
-    "MD-Embed 影像所採用的 CSS 樣式表文件名。需包含副檔名，如 md-embed.css。" +
+    "MD-Embed 影像所採用的 CSS 樣式表檔名。需包含副檔名，如 md-embed.css。" +
     "允許使用 Markdown 文件（如 md-embed-css.md），但其內容應符合 CSS 語法。<br>" +
     "如果您要查詢 CSS 所作用的 HTML 節點，請在 Obsidian 開發者控制台（Ctrl+Shift+I）中鍵入命令：" +
     "<code>ExcalidrawAutomate.mostRecentMarkdownSVG</code> —— 這將顯示 Excalidraw 最近生成的 SVG。<br>" +
@@ -1368,7 +1368,7 @@ export default {
       TAG_AUTOEXPORT
     }'>自動匯出 SVG/PNG 副本</a> 選項配合使用。如果嵌入到 Markdown 文件中的繪圖檔案存在同名的 SVG/PNG 副本，則將其作為預覽圖，而不再重新生成。<br>` +
     `該項能夠提高 Markdown 文件的開啟速度，尤其是當嵌入到 Markdown 文件中的繪圖檔案中含有大量圖片或 MD-Embed 時。` +
-    `但是，該項也可能導致預覽圖無法立即響應繪圖檔案或者 Obsidian 主題的修改。<br>` +
+    `但是，該項也可能導致預覽圖無法立即回應繪圖檔案或者 Obsidian 主題的修改。<br>` +
     `該項僅作用於嵌入到 Markdown 文件中的繪圖。` +
     `該項無法提升繪圖檔案的開啟速度。詳見 <a href="${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_RELEASES_TAG}/1.6.23" target='_blank'>此說明</a>。`,
   EMBED_PREVIEW_IMAGETYPE_NAME: "預覽圖的格式",
@@ -1442,8 +1442,8 @@ export default {
     "選擇在文件中嵌入繪圖時插入 Excalidraw、PNG 還是 SVG。",
   EXPORT_SYNC_NAME: "保持 SVG/PNG 檔名與繪圖檔案同步",
   EXPORT_SYNC_DESC:
-    "開啟後，當繪圖檔案被重新命名時，外掛將同步更新同文件夾下的同名 .SVG 和 .PNG 檔案。" +
-    "當繪圖檔案被刪除時，外掛將自動刪除同文件夾下的同名 .SVG 和 .PNG 檔案。",
+    "開啟後，當繪圖檔案被重新命名時，外掛將同步更新同資料夾下的同名 .SVG 和 .PNG 檔案。" +
+    "當繪圖檔案被刪除時，外掛將自動刪除同資料夾下的同名 .SVG 和 .PNG 檔案。",
   EXPORT_SVG_NAME: "自動匯出 SVG 副本",
   EXPORT_SVG_DESC:
     "自動匯出和繪圖檔案同名的 SVG 副本。" +
@@ -1825,9 +1825,9 @@ export default {
   HOTKEY_BUTTON_REMOVE: "移除",
 
   //openDrawings.ts
-  SELECT_FILE: "選擇一個檔案後按回車",
-  SELECT_COMMAND: "選擇一個命令後按回車",
-  SELECT_FILE_WITH_OPTION_TO_SCALE: `選擇一個檔案後按回車，或者 ${labelSHIFT()}+${labelMETA()}+Enter 以 100% 尺寸嵌入。`,
+  SELECT_FILE: "選擇一個檔案後按 Enter",
+  SELECT_COMMAND: "選擇一個命令後按 Enter",
+  SELECT_FILE_WITH_OPTION_TO_SCALE: `選擇一個檔案後按 Enter，或者 ${labelSHIFT()}+${labelMETA()}+Enter 以 100% 尺寸嵌入。`,
   NO_MATCH: "查詢不到匹配的檔案",
   NO_MATCHING_COMMAND: "查詢不到匹配的命令",
   SELECT_FILE_TO_LINK: "選擇要以連結形式插入到當前繪圖中的檔案",
@@ -1835,7 +1835,7 @@ export default {
   SELECT_DRAWING: "選擇要以影像形式嵌入到當前繪圖中的圖片或繪圖檔案",
   TYPE_FILENAME: "輸入要選擇的繪圖名稱",
   SELECT_FILE_OR_TYPE_NEW:
-    "選擇已有繪圖，或者輸入新繪圖檔案的名稱，然後按回車。",
+    "選擇已有繪圖，或者輸入新繪圖檔案的名稱，然後按 Enter。",
   SELECT_TO_EMBED: "選擇要嵌入到當前 Markdown 文件中的繪圖",
   SELECT_MD: "選擇要以影像形式嵌入到當前繪圖中的 Markdown 文件",
 
@@ -1871,7 +1871,7 @@ export default {
   FONT_INFO_TITLE: "從網際網路載入 v2.5.3 字型",
   FONT_INFO_DETAILED: `
       <p>
-        為了提高 Obsidian 的啟動時間並管理大型 <strong>CJK 字體系列</strong>，
+        為了提高 Obsidian 的啟動時間並管理大型 <strong>CJK 字型系列</strong>，
         我已將 CJK 字型移出外掛的 <code>main.js</code>。預設情況下，CJK 字型將從網際網路載入。
         這通常不會造成問題，因為 Obsidian 在首次使用後會快取這些檔案。
       </p>
@@ -1897,9 +1897,9 @@ export default {
     `,
 
   //ObsidianMenu.tsx
-  GOTO_FULLSCREEN: "進入全屏模式",
-  EXIT_FULLSCREEN: "退出全屏模式",
-  TOGGLE_FULLSCREEN: "切換全屏模式",
+  GOTO_FULLSCREEN: "進入全螢幕模式",
+  EXIT_FULLSCREEN: "退出全螢幕模式",
+  TOGGLE_FULLSCREEN: "切換全螢幕模式",
   TOGGLE_DISABLEBINDING: "開啟或關閉繫結",
   TOGGLE_FRAME_RENDERING: "開啟或關閉畫框渲染",
   TOGGLE_FRAME_CLIPPING: "開啟或關閉畫框裁切",
