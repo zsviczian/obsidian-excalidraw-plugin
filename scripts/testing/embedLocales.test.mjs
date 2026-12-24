@@ -69,3 +69,18 @@ test("preview configuration and scope explanations have maintained translations"
     for (const token of ["{drawing}","{count}"]) assert.ok(strings.get("PREVIEW_SHARED_HELP").includes(token));
   }
 });
+
+test("Chinese pen settings are complete and keep stroke width apart from outline width", () => {
+  let expected;
+  for (const language of ["en", "zh-cn", "zh-tw"]) {
+    const path = new URL(`../../src/lang/locale/${language}.ts`, import.meta.url);
+    const tree = ts.createSourceFile(path.pathname, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true), strings = new Map();
+    const visit = node => {
+      if (ts.isPropertyAssignment(node) && node.name.text?.startsWith("PEN_SETTINGS_")) strings.set(node.name.text, node.initializer.text);
+      ts.forEachChild(node, visit);
+    };
+    visit(tree); expected ??= [...strings.keys()].sort();
+    assert.deepEqual([...strings.keys()].sort(), expected, language);
+    assert.notEqual(strings.get("PEN_SETTINGS_STROKE_WIDTH"), strings.get("PEN_SETTINGS_OUTLINE_WIDTH"), language);
+  }
+});
