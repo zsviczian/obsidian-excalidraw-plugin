@@ -11,6 +11,7 @@ export async function runContextMenuScenario({ cli, drawingPath }) {
   const fixture = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
   const block = /```json\n([\s\S]*?)\n```/;
   const scene = JSON.parse(fixture.match(block)[1]);
+  delete scene.appState.disableContextMenu;
   const base = { ...scene.elements[0], x: 0, y: 0, width: 100, height: 70, frameId: null, customData: undefined };
   scene.elements = [
     { ...base, id: "menu-back", type: "rectangle", index: "a0", backgroundColor: "#ffc9c9" },
@@ -60,6 +61,8 @@ async function exercise(c, env, context) {
   for (const mode of ["full", "tray"])
     await c.case(`native:context-menu:${context}:${mode}`, ["P07", "P08"], async () => {
       p.settings.desktopUIMode = mode;
+      const checkTouchToggle = context === "main" && mode === "full";
+      p.settings.disableContextMenu = checkTouchToggle;
       const view = await env.openDrawing("Context menu " + mode);
       const api = view.excalidrawAPI;
       const menu = () => doc.querySelector(".context-menu");
@@ -91,8 +94,24 @@ async function exercise(c, env, context) {
 
       view.setUIMode(mode);
       await c.waitFor(() => view.contentEl.querySelector(".excalidraw")?.classList.contains("excalidraw--tray") === (mode === "tray"), "actual editor layout " + mode);
-      api.updateScene({ appState: { selectedElementIds: {}, disableContextMenu: false }, captureUpdate: "NEVER" });
+      api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: "NEVER" });
       try {
+        if (checkTouchToggle) {
+          check(api.getAppState().disableContextMenu, "A drawing without an override did not inherit the disabled default");
+          check(app.commands.executeCommandById("obsidian-excalidraw-plugin:toggle-enable-context-menu"), "Context menu command was unavailable");
+          await c.waitFor(() => !api.getAppState().disableContextMenu, "command enables the current drawing's context menu");
+          api.setActiveTool({ type: api.getAppState().preferredSelectionTool.type });
+          const point = viewportPoint(140, 115);
+          await input("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
+          try {
+            await c.waitFor(() => button("copyDrawingLink"), "long press opens the menu immediately after the command");
+            check(p.settings.disableContextMenu, "Command changed the vault default");
+          } finally {
+            await input("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          }
+          await key("Escape", "Escape", 27);
+          await close("touch toggle");
+        }
         await open(140, 115, "copyDrawingLink");
         const canvas = ["copyDrawingLink", "insertMarkdownImage", "insertCard", "insertAnyFile", "pasteCodeblock", "toggleMarkerFrames"];
         check(canvas.every(id => button(id)), "Missing host canvas action");

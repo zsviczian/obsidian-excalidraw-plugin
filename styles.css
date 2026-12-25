@@ -17,6 +17,13 @@
   padding-top: 0;
 }
 
+.excalidraw-native-chrome-cover {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: transparent;
+}
+
 svg.excalidraw-svg {
   width: 100%;
 }

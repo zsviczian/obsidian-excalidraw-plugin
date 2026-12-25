@@ -2505,6 +2505,7 @@ export default class ExcalidrawView
     this.ownWriteReloadGuard.destroy();
     this.sameFileEditGate.destroy();
     this.clearExcalidrawInitializeTimer();
+    this.fullscreenManager?.exitFullscreen();
     if (!this.dropManager && !this.excalidrawRoot) {
       return;
     } //the view is already closed
@@ -2515,8 +2516,6 @@ export default class ExcalidrawView
     if (!this.file) {
       return;
     }
-
-    this.exitFullscreen();
 
     if (!this.semaphores.windowMigrating) {
       await this.forceSaveIfRequired();
@@ -4085,6 +4084,10 @@ export default class ExcalidrawView
     this.clearOwnWriteReloadSuppression();
     const penEnabled = this.plugin.isPenMode();
     const api = this.excalidrawAPI;
+    const disableContextMenu =
+      appState.disableContextMenu ??
+      (isReloading ? api?.getAppState().disableContextMenu : undefined) ??
+      this.plugin.settings.disableContextMenu;
     if (api) {
       //isLoaded flags that a new file is being loaded, isLoaded will be true after loadDrawing completes
       const viewModeEnabled = requestedViewModeEnabled ?? (
@@ -4135,6 +4138,7 @@ export default class ExcalidrawView
           penDetected: penEnabled,
           allowPinchZoom: this.plugin.settings.allowPinchZoom,
           allowWheelZoom: this.plugin.settings.allowWheelZoom,
+          disableContextMenu,
           pinnedScripts: this.plugin.settings.pinnedScripts,
           customPens: this.plugin.settings.customPens.slice(
             0,
@@ -4188,6 +4192,7 @@ export default class ExcalidrawView
             penDetected: penEnabled,
             allowPinchZoom: this.plugin.settings.allowPinchZoom,
             allowWheelZoom: this.plugin.settings.allowWheelZoom,
+            disableContextMenu,
             pinnedScripts: this.plugin.settings.pinnedScripts,
             customPens: this.plugin.settings.customPens.slice(
               0,
@@ -8031,6 +8036,17 @@ export default class ExcalidrawView
     const disableContextMenu = api.getAppState().disableContextMenu;
     this.updateScene({
       appState: { disableContextMenu: !disableContextMenu },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }
+
+  /** Applies a changed default to a drawing that has no saved override. */
+  public updateContextMenuDefault() {
+    if (this.excalidrawData?.scene?.appState?.disableContextMenu != null) {
+      return;
+    }
+    this.updateScene({
+      appState: { disableContextMenu: this.plugin.settings.disableContextMenu },
       captureUpdate: CaptureUpdateAction.NEVER,
     });
   }

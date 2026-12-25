@@ -376,6 +376,12 @@ Use the layered test commands and explicit acceptance limits documented below. F
 
 Follow the mandatory [validation requirements](CODING_STANDARDS.md#validation-requirements). The testing guides below define commands and native environments.
 
+### Local delivery
+
+Read `.test-work/local-delivery.md` when present for the maintainer's standing
+deployment preferences. Apply those preferences after validation. The native
+test vault remains the target for native tests.
+
 ### Obsidian CLI runtime lane
 
 Do not infer that CLI is disabled from a transient `Command "eval" not found`

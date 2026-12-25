@@ -651,6 +651,19 @@
       ]
     },
     {
+      "name": "Layer Manager",
+      "file": "LayerManager.md",
+      "installUrl": "https://raw.githubusercontent.com/zsviczian/obsidian-excalidraw-plugin/master/ea-scripts/LayerManager.md",
+      "iconUrl": "https://raw.githubusercontent.com/zsviczian/obsidian-excalidraw-plugin/master/ea-scripts/LayerManager.svg",
+      "author": "@tryingET",
+      "authorUrl": "https://github.com/tryingET",
+      "sourceUrl": "https://github.com/tryingET/obsidian-plugins/tree/97f506cb72beb6fa5a8a01e2453dedb6ac7216ed/packages/obsidian-excalidraw-layer-manager",
+      "descriptionHtml": "Organize drawing elements, groups, and frames in a side panel. Reorder items, toggle visibility, lock elements, and locate them on the canvas. Use Shortcut Studio to look up and practice keyboard shortcuts.",
+      "categories": [
+        "Layout and Organization"
+      ]
+    },
+    {
       "name": "Lighten background color",
       "file": "Lighten background color.md",
       "installUrl": "https://raw.githubusercontent.com/zsviczian/obsidian-excalidraw-plugin/master/ea-scripts/Lighten%20background%20color.md",
