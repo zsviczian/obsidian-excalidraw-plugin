@@ -2,6 +2,7 @@ import { WorkspaceWindow } from "obsidian";
 import type ExcalidrawPlugin from "src/core/main";
 import { getAllWindowDocuments } from "../../utils/obsidianUtils";
 import { setStyleText } from "src/utils/htmlUtils";
+import { setStyle } from "src/utils/styleUtils";
 
 declare const mainDocument: Document;
 declare const deliberateCreateElement: (doc: Document, tagName: string) => HTMLStyleElement;
@@ -31,170 +32,160 @@ const STYLE_VARIABLES = [
   "--titlebar-background-focused",
 ];
 const EXCALIDRAW_CONTAINER_CLASS = "excalidraw__embeddable__outer";
+const HARVEST_TIMEOUT_MS = 10_000;
+
+function waitForStyleResource(
+  element: HTMLIFrameElement | HTMLLinkElement,
+  signal: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const finish = () => {
+      element.removeEventListener("load", finish);
+      element.removeEventListener("error", finish);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    element.addEventListener("load", finish);
+    element.addEventListener("error", finish);
+    signal.addEventListener("abort", finish);
+  });
+}
 
 export class StylesManager {
   private stylesMap = new Map<
     Document,
     { light: HTMLStyleElement; dark: HTMLStyleElement }
   >();
-  private styleLight: string;
-  private styleDark: string;
+  private styles: { light: string; dark: string } | null = null;
+  private harvestController: AbortController | null = null;
   private plugin: ExcalidrawPlugin;
 
   constructor(plugin: ExcalidrawPlugin) {
     this.plugin = plugin;
     plugin.app.workspace.onLayoutReady(async () => {
       await plugin.awaitInit();
-      await this.harvestStyles();
-      getAllWindowDocuments(plugin.app).forEach((doc) =>
-        this.copyPropertiesToTheme(doc),
-      );
+      if (this.plugin !== plugin) return;
 
-      //initialize
       plugin.registerEvent(
-        plugin.app.workspace.on("css-change", () => this.onCSSChange()),
+        plugin.app.workspace.on("css-change", () => this.harvestStyles()),
       );
 
       plugin.registerEvent(
-        plugin.app.workspace.on("window-open", (win) => this.onWindowOpen(win)),
+        plugin.app.workspace.on("window-open", (win) => this.copyPropertiesToTheme(win.doc)),
       );
 
       plugin.registerEvent(
-        plugin.app.workspace.on("window-close", (win) =>
-          this.onWindowClose(win),
+        plugin.app.workspace.on("window-close", (win: WorkspaceWindow) =>
+          this.stylesMap.delete(win.doc),
         ),
       );
-    });
-  }
-
-  private async onCSSChange() {
-    const harvest = async () => {
       await this.harvestStyles();
-      getAllWindowDocuments(this.plugin.app).forEach((doc) => {
-        this.copyPropertiesToTheme(doc);
-      });
-    };
-
-    if (!this.plugin.app.workspace.layoutReady) {
-      this.plugin.app.workspace.onLayoutReady(async () => {
-        await harvest();
-      });
-      return;
-    }
-    await harvest();
-  }
-
-  private onWindowOpen(win: WorkspaceWindow) {
-    this.stylesMap.set(win.doc, {
-      light: mainDocument.head.querySelector(
-        `style[id="excalidraw-embedded-light"]`,
-      ),
-      dark: mainDocument.head.querySelector(
-        `style[id="excalidraw-embedded-dark"]`,
-      ),
     });
-    //this.copyPropertiesToTheme(win.doc);
-  }
-
-  private onWindowClose(win: WorkspaceWindow) {
-    this.stylesMap.delete(win.doc);
   }
 
   private async harvestStyles() {
+    if (!this.plugin) return;
+    this.harvestController?.abort();
+    const controller = new AbortController();
+    this.harvestController = controller;
+    const { signal } = controller;
     const body = mainDocument.body;
-    const iframe: HTMLIFrameElement = mainDocument.body.createEl("iframe");
-    iframe.hidden = true;
-
-    const iframeLoadedPromise = new Promise<void>((resolve) => {
-      iframe.addEventListener("load", () => resolve());
+    const iframe = createFragment().createEl("iframe", {
+      cls: "excalidraw-display-none",
+      attr: { srcdoc: "<!DOCTYPE html>", "aria-hidden": "true" },
     });
+    const timeout = window.setTimeout(() => controller.abort(), HARVEST_TIMEOUT_MS);
+    try {
+      const loaded = waitForStyleResource(iframe, signal);
+      body.appendChild(iframe);
+      await loaded;
+      if (signal.aborted || !iframe.contentDocument || !iframe.contentWindow) return;
 
-    const iframeDoc = iframe.contentWindow.document;
-    const iframeWin = iframe.contentWindow;
-
-    iframeDoc.open();
-    iframeDoc.close(); // Closes the stream to clear out the default page skeleton
-    const targetHead = iframeDoc.head;
-    // Obsidian's DOM helpers are not installed on elements from the iframe realm.
-    targetHead.replaceChildren();
-    Array.from(mainDocument.head.children).forEach((child) => {
-      targetHead.appendChild(child.cloneNode(true));
-    });
-
-    await iframeLoadedPromise;
-
-    const iframeBody = iframeDoc.body;
-    iframeBody.setAttribute("style", body.getAttribute("style"));
-    iframeBody.setAttribute("class", body.getAttribute("class"));
-
-    const setTheme = (theme: "theme-light" | "theme-dark") => {
-      iframeBody.classList.remove("theme-light");
-      iframeBody.classList.remove("theme-dark");
-      iframeBody.classList.add(theme);
-    };
-
-    const getCSSVariables = (): string => {
-      const computedStyles = iframeWin.getComputedStyle(iframeBody);
-      const allVariables: { [key: string]: string } = {};
-      for (const variable of STYLE_VARIABLES) {
-        allVariables[variable] = computedStyles.getPropertyValue(variable);
+      const iframeDoc = iframe.contentDocument;
+      const iframeWin = iframe.contentWindow;
+      const pending: Promise<void>[] = [];
+      for (const child of mainDocument.head.querySelectorAll<HTMLStyleElement | HTMLLinkElement>("style, link[rel~=stylesheet]")) {
+        const clone = child.cloneNode(true) as HTMLStyleElement | HTMLLinkElement;
+        if (clone instanceof HTMLLinkElement) {
+          if (clone.disabled) continue;
+          // Listen before insertion, including when Chromium serves the sheet from cache.
+          pending.push(waitForStyleResource(clone, signal));
+        }
+        iframeDoc.head.appendChild(clone);
       }
-      const cm = this.plugin.ea.getCM(
-        computedStyles.getPropertyValue("--background-primary"),
-      );
-      if(cm) {
-        cm.alphaTo(0.9);
-        allVariables["--background-primary"] = cm.stringHEX();
-      }
-      return Object.entries(allVariables)
-        .map(([key, value]) => `${key}: ${value} !important;`)
-        .join(" ");
-    };
+      await Promise.all(pending);
+      if (signal.aborted) return;
 
-    setTheme("theme-light");
-    this.styleLight = getCSSVariables();
-    setTheme("theme-dark");
-    this.styleDark = getCSSVariables();
-    body.removeChild(iframe);
+      const iframeBody = iframeDoc.body;
+      setStyle(iframeBody, { cssText: body.style.cssText });
+      iframeBody.className = body.className;
+      const readTheme = (theme: "theme-light" | "theme-dark"): string | null => {
+        iframeBody.classList.remove("theme-light", "theme-dark");
+        iframeBody.classList.add(theme);
+        const computed = iframeWin.getComputedStyle(iframeBody);
+        if (!computed.getPropertyValue("--text-normal").trim()) return null;
+        const variables: Record<string, string> = {};
+        for (const variable of STYLE_VARIABLES) {
+          const value = computed.getPropertyValue(variable).trim();
+          if (value) variables[variable] = value;
+        }
+        const color = this.plugin.ea.getCM(computed.getPropertyValue("--background-primary"));
+        if (color) {
+          color.alphaTo(0.9);
+          variables["--background-primary"] = color.stringHEX();
+        }
+        return Object.entries(variables)
+          .map(([key, value]) => `${key}: ${value} !important;`)
+          .join(" ");
+      };
+      const light = readTheme("theme-light");
+      const dark = readTheme("theme-dark");
+      if (light && dark) {
+        this.styles = { light, dark };
+        getAllWindowDocuments(this.plugin.app).forEach((doc) => this.copyPropertiesToTheme(doc));
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      controller.abort();
+      iframe.remove();
+      if (this.harvestController === controller) {
+        this.harvestController = null;
+      }
+    }
   }
 
   private copyPropertiesToTheme(doc: Document) {
-    const styleTags = this.stylesMap.get(doc);
-    if (styleTags) {
-      setStyleText(
-        styleTags.light,
-        `.${EXCALIDRAW_CONTAINER_CLASS} .theme-light {\n${this.styleLight}\n}`,
-      );
-      setStyleText(
-        styleTags.dark,
-        `.${EXCALIDRAW_CONTAINER_CLASS} .theme-dark {\n${this.styleDark}\n}`,
-      );
-    } else {
-      const lightStyleTag = deliberateCreateElement(doc, "style");
-      lightStyleTag.setAttribute("id", "excalidraw-embedded-light");
-      setStyleText(
-        lightStyleTag,
-        `.${EXCALIDRAW_CONTAINER_CLASS} .theme-light {\n${this.styleLight}\n}`,
-      );
-      doc.head.appendChild(lightStyleTag);
-
-      const darkStyleTag = deliberateCreateElement(doc, "style");
-      darkStyleTag.setAttribute("id", "excalidraw-embedded-dark");
-      setStyleText(
-        darkStyleTag,
-        `.${EXCALIDRAW_CONTAINER_CLASS} .theme-dark {\n${this.styleDark}\n}`,
-      );
-      doc.head.appendChild(darkStyleTag);
-
-      this.stylesMap.set(doc, { light: lightStyleTag, dark: darkStyleTag });
+    if (!this.styles) return;
+    const ensureStyle = (id: string) => {
+      const existing = doc.head.querySelector<HTMLStyleElement>(`style[id="${id}"]`);
+      if (existing) return existing;
+      const style = deliberateCreateElement(doc, "style");
+      style.id = id;
+      doc.head.appendChild(style);
+      return style;
+    };
+    const tags = this.stylesMap.get(doc) ?? {
+      light: ensureStyle("excalidraw-embedded-light"),
+      dark: ensureStyle("excalidraw-embedded-dark"),
+    };
+    this.stylesMap.set(doc, tags);
+    for (const theme of ["light", "dark"] as const) {
+      setStyleText(tags[theme], `.${EXCALIDRAW_CONTAINER_CLASS} .theme-${theme} {\n${this.styles[theme]}\n}`);
     }
   }
 
   public destroy() {
-    for (const [doc, styleTags] of this.stylesMap) {
-      doc.head.removeChild(styleTags.light);
-      doc.head.removeChild(styleTags.dark);
+    this.harvestController?.abort();
+    for (const { light, dark } of this.stylesMap.values()) {
+      light.remove();
+      dark.remove();
     }
+    this.stylesMap.clear();
+    this.styles = null;
     this.plugin = null;
   }
 }

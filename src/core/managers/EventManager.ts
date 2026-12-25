@@ -28,6 +28,7 @@ import {
   VIEW_TYPE_EXCALIDRAW,
 } from "src/constants/constants";
 import ExcalidrawView from "src/view/ExcalidrawView";
+import { ViewFullscreenManager } from "src/view/managers/ViewFullscreenManager";
 import { t } from "src/lang/helpers";
 import {
   getChangedTopLevelDependencyFileIDs,
@@ -287,6 +288,9 @@ export class EventManager {
   public async onActiveLeafChangeHandler(leaf: WorkspaceLeaf) {
     //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/723
 
+    if (leaf?.view?.containerEl) {
+      ViewFullscreenManager.onActiveViewChange(leaf.view.containerEl);
+    }
     if (this.debunceActiveLeafChangeHandlerTimer) {
       return;
     }

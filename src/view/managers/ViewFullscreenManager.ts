@@ -34,6 +34,14 @@ export class ViewFullscreenManager {
 
   public constructor(private readonly host: ViewFullscreenHost) {}
 
+  /** Reveal the workspace when Obsidian activates a different view in this window. */
+  public static onActiveViewChange(container: HTMLElement): void {
+    const fullscreen = ViewFullscreenManager.active.get(container.ownerDocument);
+    if (fullscreen && !container.contains(fullscreen.host.contentEl)) {
+      fullscreen.exitFullscreen();
+    }
+  }
+
   private addClass(element: Element, name: string): void {
     if (element.hasClass(name)) return;
     element.addClass(name);
