@@ -26,6 +26,7 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 - **Narrow drawing panes.** Diamond, Line, and Sticky note are the first tools to move into **More tools** as the toolbar runs out of space, including in desktop Tray. [#13013](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/13013)
 
 ## Fixed
+- Excalidraw fullscreen hides Obsidian’s native mobile controls until you exit. [#3131](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3131)
 - Visual Resource Manager includes bottom padding to stay clear of Obsidian’s status bar. [#3117](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3117)
 - Small inline drawing embeds keep their place in the surrounding text when the embed toolbar appears on desktop. [#3117](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3117)
 - Obsidian’s **Close** command (CMD/CTRL+W) saves edits to a Markdown image before closing its popout. [#3117](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3117)

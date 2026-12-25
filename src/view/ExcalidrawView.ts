@@ -2505,6 +2505,7 @@ export default class ExcalidrawView
     this.ownWriteReloadGuard.destroy();
     this.sameFileEditGate.destroy();
     this.clearExcalidrawInitializeTimer();
+    this.fullscreenManager?.exitFullscreen();
     if (!this.dropManager && !this.excalidrawRoot) {
       return;
     } //the view is already closed
@@ -2515,8 +2516,6 @@ export default class ExcalidrawView
     if (!this.file) {
       return;
     }
-
-    this.exitFullscreen();
 
     if (!this.semaphores.windowMigrating) {
       await this.forceSaveIfRequired();
