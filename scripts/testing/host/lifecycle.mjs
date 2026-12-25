@@ -65,11 +65,15 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
   };
   await c.case("native:lifecycle-two-split-fullscreen", ["P03", "P08"], async () => {
     check(main.view.packages === survivor.view.packages && main.view.excalidrawAPI !== survivor.view.excalidrawAPI, "private runtime or per-editor API identity differs");
-    await edit(main, 456); check(survivor.view.excalidrawAPI.getSceneElements()[0].x !== 456, "two drawings share scene state");
+    app.workspace.setActiveLeaf(main, { focus: true });
     const view = main.view; view.gotoFullscreen();
     check(view.isFullscreen() && view.contentEl.hasClass("excalidraw-fullscreen-content"), "fullscreen did not enter");
-    view.exitFullscreen(); check(!view.isFullscreen() && !view.contentEl.hasClass("excalidraw-fullscreen-content"), "fullscreen classes leaked");
-    return { assertions: ["split editors share one runtime and distinct APIs", "one drawing's edit does not affect the other", "fullscreen enters and restores owned classes"] };
+    app.workspace.setActiveLeaf(survivor, { focus: true });
+    await c.waitFor(() => !view.isFullscreen() && !view.contentEl.hasClass("excalidraw-fullscreen-content"), "activation restores fullscreen classes");
+    check(survivor.view.contentEl.getBoundingClientRect().width > 0, "active drawing is still hidden");
+    app.workspace.setActiveLeaf(main, { focus: true });
+    await edit(main, 456); check(survivor.view.excalidrawAPI.getSceneElements()[0].x !== 456, "two drawings share scene state");
+    return { assertions: ["split editors share one runtime and distinct APIs", "one drawing's edit does not affect the other", "activating another drawing exits fullscreen and reveals it"] };
   });
   await c.case("native:lifecycle-dirty-main-to-popout", ["P02", "P03"], async () => {
     const retired = main.view;

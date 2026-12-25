@@ -2952,6 +2952,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/stylesManager.test.mjs",
+      "mode": "isolated-or-extracted"
+    },
+    {
       "path": "scripts/testing/suggestionModal.source.test.mjs",
       "mode": "direct-module-or-tooling"
     },

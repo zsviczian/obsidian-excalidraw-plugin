@@ -720,6 +720,10 @@
       "name": "Images and embedded content",
       "anchors": [
         {
+          "path": "src/core/managers/StylesManager.ts",
+          "symbol": "export class StylesManager"
+        },
+        {
           "path": "src/utils/ExcalidrawExtrasGateway.ts",
           "symbol": "export class ExcalidrawExtrasGateway"
         },
@@ -785,6 +789,14 @@
         }
       ],
       "tests": [
+        {
+          "layer": "source",
+          "path": "scripts/testing/stylesManager.test.mjs",
+          "cases": [
+            "node:scripts/testing/stylesManager.test.mjs::theme harvesting waits for all stylesheet load or error events and applies both themes",
+            "node:scripts/testing/stylesManager.test.mjs::superseding a harvest or unloading settles pending stylesheet waits"
+          ]
+        },
         {
           "layer": "native",
           "path": "scripts/testing/host/imageGeometry.mjs",
@@ -1952,6 +1964,7 @@
           "layer": "source",
           "path": "scripts/testing/fullscreen.test.mjs",
           "cases": [
+            "node:scripts/testing/fullscreen.test.mjs::activating another tab restores the workspace in that window",
             "node:scripts/testing/fullscreen.test.mjs::native fullscreen inserts one marked body child and removes only its own cover",
             "node:scripts/testing/fullscreen.test.mjs::legacy fullscreen hides the HTML navbar without inserting a native cover",
             "node:scripts/testing/fullscreen.test.mjs::native fullscreen leaves no cover on failed entry, ownership transfer, or migration"

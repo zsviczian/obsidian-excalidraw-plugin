@@ -37,6 +37,7 @@ function fixture(depth=0,header=true) {
     }
     querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)]);}
     querySelector(s){return this.querySelectorAll(s)[0]??null;}
+    contains(element) { return this === element || this.children.some(child => child.contains(element)); }
   }
   doc.body=new Element();doc.querySelectorAll=s=>doc.body.querySelectorAll(s);
   const root=new Element('workspace-split mod-root',doc.body),siblings=[];
@@ -76,6 +77,20 @@ test('missing optional controls and another window are safe',()=>{
   const f=fixture(2,false),other=fixture(1);f.manager.gotoFullscreen();
   assert.equal(other.manager.isFullscreen(),false);other.manager.exitFullscreen();
   assert.equal(f.manager.isFullscreen(),true);f.manager.exitFullscreen();
+});
+test('activating another tab restores the workspace in that window', () => {
+  const {manager, host, siblings} = fixture(2);
+  const otherWindow = fixture();
+  manager.gotoFullscreen();
+
+  manager.constructor.onActiveViewChange(host.contentEl.parentElement);
+  manager.constructor.onActiveViewChange(otherWindow.host.contentEl.parentElement);
+  assert.ok(manager.isFullscreen(), 'activation in the same view or another window keeps fullscreen');
+  assert.ok(siblings.every(el => el.hasClass('excalidraw-hidden')));
+
+  manager.constructor.onActiveViewChange(siblings.at(-1));
+  assert.ok(!manager.isFullscreen());
+  assert.ok(siblings.every(el => !el.hasClass('excalidraw-hidden')));
 });
 test('another drawing takes over fullscreen without leaking classes; migration cleanup uses the entry document',()=>{
   const f=fixture(2),otherWindow=fixture();
