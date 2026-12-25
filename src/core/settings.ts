@@ -2796,7 +2796,15 @@ export class ExcalidrawSettingTab extends PluginSettingTab {
         name: t("DISABLE_CONTEXT_MENU_NAME"),
         desc: t("DISABLE_CONTEXT_MENU_DESC"),
         aliases: ["context menu", "right click menu"],
-        control: { type: "toggle", key: "disableContextMenu", negate: true },
+        control: {
+          type: "toggle",
+          key: "disableContextMenu",
+          negate: true,
+          after: () =>
+            getExcalidrawViews(this.app, true).forEach((view) =>
+              view.updateContextMenuDefault(),
+            ),
+        },
       },
       {
         name: t("SHOW_DRAWING_OR_MD_IN_READING_MODE_NAME"),
