@@ -26,7 +26,8 @@ export const createObsidianExcalidrawHostAdapter = (
   getZoomStep: () => plugin.settings.zoomStep,
   getZoomMin: () => plugin.settings.zoomMin,
   getZoomMax: () => plugin.settings.zoomMax,
-  isContextMenuDisabled: () => plugin.settings.disableContextMenu,
+  // The drawing's app state controls the menu for both touch and mouse input.
+  isContextMenuDisabled: () => false,
   shouldSyncElementLinkWithText: () => plugin.settings.syncElementLinkWithText,
   loadFontFromFile: (filename) => plugin.loadFontFromFile(filename),
   managesFontAsset: (family) => family === "Xiaolai",
