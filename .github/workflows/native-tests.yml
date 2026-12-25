@@ -51,10 +51,23 @@ jobs:
         run: |
           git diff --exit-code
           git diff --cached --exit-code
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+      - name: Resolve the fork release
+        id: fork-release
+        shell: bash
+        run: |
+          version="$(node -p 'require("./package.json").dependencies["@zsviczian/excalidraw"]')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected an exact @zsviczian/excalidraw version in package.json." >&2
+            exit 1
+          fi
+          echo "ref=refs/tags/v${version}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: zsviczian/excalidraw
-          ref: 1648a5ba6cf624c01cafb4b8283090aec9c9d2c3
+          ref: ${{ steps.fork-release.outputs.ref }}
           path: .test-work/checkouts/fork
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -69,9 +82,6 @@ jobs:
           ref: ${{ inputs.kplex_sha }}
           path: .test-work/checkouts/kplex
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
       - name: Prove session ownership before any native mutation
         run: node scripts/testing/host/requireIsolatedSession.mjs
       - run: npm ci
