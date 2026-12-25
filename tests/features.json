@@ -1949,6 +1949,15 @@
           ]
         },
         {
+          "layer": "source",
+          "path": "scripts/testing/fullscreen.test.mjs",
+          "cases": [
+            "node:scripts/testing/fullscreen.test.mjs::native fullscreen inserts one marked body child and removes only its own cover",
+            "node:scripts/testing/fullscreen.test.mjs::legacy fullscreen hides the HTML navbar without inserting a native cover",
+            "node:scripts/testing/fullscreen.test.mjs::native fullscreen leaves no cover on failed entry, ownership transfer, or migration"
+          ]
+        },
+        {
           "layer": "native",
           "path": "scripts/testing/host/workflowFixes.mjs",
           "cases": [
