@@ -135,7 +135,11 @@ export async function runDeviceMatrix({
         `(()=>{const theme=${JSON.stringify(profile.theme === "dark" ? "obsidian" : "moonstone")};if(app.vault.getConfig('theme')!==theme)app.changeTheme(theme);return JSON.stringify(true);})()`,
       );
       debuggerSession = acquireDebuggerSession(cli);
-      const nativeViewport = read(`JSON.stringify((()=>{const w=${owner},win=app.workspace.containerEl.ownerDocument.defaultView;return {width:win.innerWidth,height:win.innerHeight,workArea:win.require('@electron/remote').screen.getDisplayMatching(w.getBounds()).workArea}})())`);
+      const nativeViewport = read(`JSON.stringify((()=>{
+        const w=${owner},win=app.workspace.containerEl.ownerDocument.defaultView;
+        const {workArea,scaleFactor}=win.require('@electron/remote').screen.getDisplayMatching(w.getBounds());
+        return {width:win.innerWidth,height:win.innerHeight,workArea,scaleFactor};
+      })())`);
       viewportMetrics = constrainedViewportMetrics(profile, nativeViewport);
       const viewportEmulated = viewportMetrics !== null;
       if (viewportMetrics) cli("dev:cdp", "method=Emulation.setDeviceMetricsOverride", "params="+JSON.stringify(viewportMetrics));

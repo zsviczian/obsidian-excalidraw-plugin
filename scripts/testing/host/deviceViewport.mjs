@@ -1,7 +1,16 @@
-/** Preserve declared CSS viewport dimensions when the desktop display clamps a native window. */
+/** Preserve declared CSS viewport dimensions when the display clamps or rounds a native window. */
 export function constrainedViewportMetrics(profile, measured) {
   if (measured.width === profile.width && measured.height === profile.height) return null;
-  if (profile.width <= measured.workArea.width && profile.height <= measured.workArea.height) return null;
+  if (profile.width <= measured.workArea.width && profile.height <= measured.workArea.height) {
+    // At 150% Windows scaling, Electron rounds 875 DIP to 1313 physical
+    // pixels and the renderer reports 876 CSS pixels. A request for 874
+    // gives 874. Only compensate mismatches explained by that round trip.
+    const scale = measured.scaleFactor;
+    const rounded = (target, actual) => target === actual ||
+      (scale > 1 && !Number.isInteger(target * scale) &&
+        Math.ceil(Math.round(target * scale) / scale) === actual);
+    if (!rounded(profile.width, measured.width) || !rounded(profile.height, measured.height)) return null;
+  }
   return {
     width: profile.width,
     height: profile.height,
