@@ -1851,6 +1851,16 @@
           ]
         },
         {
+          "layer": "source",
+          "path": "scripts/testing/frameCommandNotices.test.mjs",
+          "cases": [
+            "node:scripts/testing/frameCommandNotices.test.mjs::frame rendering command announces the applied state in both directions",
+            "node:scripts/testing/frameCommandNotices.test.mjs::frame clipping command announces localized changes on the active view",
+            "node:scripts/testing/frameCommandNotices.test.mjs::frame commands do not announce an unapplied change",
+            "node:scripts/testing/frameCommandNotices.test.mjs::frame clipping notices are present in every shipped language"
+          ]
+        },
+        {
           "layer": "native",
           "path": "scripts/testing/host/issueRegressions.mjs",
           "cases": [

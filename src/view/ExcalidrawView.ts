@@ -1658,36 +1658,40 @@ export default class ExcalidrawView
   }
 
   toggleFrameRendering() {
-    const frameRenderingSt = this.excalidrawAPI.getAppState().frameRendering;
-    this.updateScene({
-      appState: {
-        frameRendering: {
-          ...frameRenderingSt,
-          enabled: !frameRenderingSt.enabled,
-        },
-      },
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
-    new Notice(
-      frameRenderingSt.enabled
-        ? t("FRAME_CLIPPING_ENABLED")
-        : t("FRAME_CLIPPING_DISABLED"),
+    this.toggleFrameOption(
+      "enabled",
+      "FRAME_CLIPPING_ENABLED",
+      "FRAME_CLIPPING_DISABLED",
     );
   }
 
   toggleFrameClipping() {
-    const frameRenderingSt = this.excalidrawAPI.getAppState().frameRendering;
+    this.toggleFrameOption(
+      "clip",
+      "FRAME_CLIP_NOTICE_ENABLED",
+      "FRAME_CLIP_NOTICE_DISABLED",
+    );
+  }
+
+  private toggleFrameOption(
+    option: "enabled" | "clip",
+    enabledNotice: Parameters<typeof t>[0],
+    disabledNotice: Parameters<typeof t>[0],
+  ) {
+    const api = this.excalidrawAPI;
+    if (!api) return;
+    const frameRendering = api.getAppState().frameRendering;
+    const enabled = !frameRendering[option];
     this.updateScene({
-      appState: {
-        frameRendering: { ...frameRenderingSt, clip: !frameRenderingSt.clip },
-      },
+      appState: { frameRendering: { ...frameRendering, [option]: enabled } },
       captureUpdate: CaptureUpdateAction.NEVER,
     });
-    new Notice(
-      frameRenderingSt.clip
-        ? "Frame Clipping: Enabled"
-        : "Frame Clipping: Disabled",
-    );
+    if (
+      this.excalidrawAPI === api &&
+      api.getAppState().frameRendering[option] === enabled
+    ) {
+      new Notice(t(enabled ? enabledNotice : disabledNotice));
+    }
   }
 
   /** Enters fullscreen through the view-scoped fullscreen manager. */
