@@ -557,6 +557,8 @@ export default {
     "Значения обрезки прямоугольника PDF: <code>left, bottom, right, top</code>. Например: <code>#rect=0,0,500,500</code><br>",
   FRAME_CLIPPING_ENABLED: "Рендеринг кадров: Включено",
   FRAME_CLIPPING_DISABLED: "Рендеринг кадров: Отключено",
+  FRAME_CLIP_NOTICE_ENABLED: "Обрезка кадров: включена",
+  FRAME_CLIP_NOTICE_DISABLED: "Обрезка кадров: отключена",
   ARROW_BINDING_INVERSE_MODE:
     "Инвертированный режим: Привязка стрелок по умолчанию теперь отключена. Используйте CTRL/CMD, чтобы временно включить привязку, когда это необходимо.",
   ARROW_BINDING_NORMAL_MODE:

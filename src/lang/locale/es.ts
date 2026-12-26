@@ -558,6 +558,8 @@ export default {
     "Los valores de recorte de rectángulo de PDF son: <code>left, bottom, right, top</code>. Ej.: <code>#rect=0,0,500,500</code><br>",
   FRAME_CLIPPING_ENABLED: "Renderizado de marcos: Habilitado",
   FRAME_CLIPPING_DISABLED: "Renderizado de marcos: Deshabilitado",
+  FRAME_CLIP_NOTICE_ENABLED: "Recorte de marcos: activado",
+  FRAME_CLIP_NOTICE_DISABLED: "Recorte de marcos: desactivado",
   ARROW_BINDING_INVERSE_MODE:
     "Modo Invertido: La vinculación de flechas predeterminada está ahora deshabilitada. Usa CTRL/CMD para habilitar temporalmente la vinculación cuando sea necesario.",
   ARROW_BINDING_NORMAL_MODE:

@@ -532,6 +532,8 @@ export default {
     "PDF 矩形裁剪值為：<code>左, 下, 右, 上</code>。例如：<code>#rect=0,0,500,500</code><br>",
   FRAME_CLIPPING_ENABLED: "畫框渲染：已啟用",
   FRAME_CLIPPING_DISABLED: "畫框渲染：已停用",
+  FRAME_CLIP_NOTICE_ENABLED: "畫框裁切：已啟用",
+  FRAME_CLIP_NOTICE_DISABLED: "畫框裁切：已停用",
   ARROW_BINDING_INVERSE_MODE:
     "反轉模式：預設方向按鍵已停用。需要時請使用 Ctrl/CMD 臨時啟用。",
   ARROW_BINDING_NORMAL_MODE:

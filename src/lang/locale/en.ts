@@ -571,6 +571,8 @@ export default {
     "PDF rect crop values are: <code>left, bottom, right, top</code>. Eg.: <code>#rect=0,0,500,500</code><br>",
   FRAME_CLIPPING_ENABLED: "Frame Rendering: Enabled",
   FRAME_CLIPPING_DISABLED: "Frame Rendering: Disabled",
+  FRAME_CLIP_NOTICE_ENABLED: "Frame clipping: enabled",
+  FRAME_CLIP_NOTICE_DISABLED: "Frame clipping: disabled",
   ARROW_BINDING_INVERSE_MODE:
     "Inverted Mode: Default arrow binding is now disabled. Use CTRL/CMD to temporarily enable binding when needed.",
   ARROW_BINDING_NORMAL_MODE:
