@@ -15,10 +15,15 @@ import { parseEnv } from 'node:util';
 import { buildReactRuntime } from './scripts/buildReactRuntime.mjs';
 import { localExcalidrawTypePaths } from './scripts/excalidrawTypeSource.mjs';
 import { chromaParserOnly } from './scripts/chromaParser.mjs';
+import { colorMasterShared } from './scripts/colorMaster.mjs';
+import { compressPayload } from './scripts/compressPayload.mjs';
+import { localeAssignment, packedPluginData, restorePluginData, startupTemplate } from './scripts/packPluginData.mjs';
 import ts from 'typescript';
 
 function compressDeflateBase64(code) {
-  // Compress using Node's native zlib at maximum compression
+  // Both gzip and zlib use the existing synchronous Pako inflater. Keep
+  // source-map-heavy development rebuilds on the faster Node compressor.
+  if (isProd) return compressPayload(code);
   const compressed = zlib.deflateSync(Buffer.from(code, "utf-8"), { level: 9 });
   return compressed.toString("base64");
 }
@@ -52,16 +57,8 @@ console.log(`Running: ${process.env.NODE_ENV}; isProd: ${isProd}; isLib: ${isLib
 
 
 // Add non-English locales here to embed them as compressed payloads in main.js.
-// When adding a locale file:
-// 1) add its code to this list, 2) build once, 3) if build fails because the locale
-const LANGUAGES = ['ru', 'zh-cn', 'zh-tw', 'es']; //english is not compressed as it is always loaded by default
-
-function trimLastSemicolon(input) {
-  if (input.endsWith(";")) {
-    return input.slice(0, -1);
-  }
-  return input;
-}
+// English is always loaded, and supplies the shared key order in production.
+const LANGUAGES = ['ru', 'zh-cn', 'zh-tw', 'es'];
 
 function minifyCode(code) {
   const minified = minify(code, {
@@ -85,9 +82,7 @@ function minifyCode(code) {
 function compressLanguageFile(lang) {
   const inputDir = "./src/lang/locale";
   const filePath = `${inputDir}/${lang}.ts`;
-  let content = fs.readFileSync(filePath, "utf-8");
-  content = trimLastSemicolon(content.split("export default")[1].trim());
-  return compressDeflateBase64(minifyCode(`x = ${content};`));
+  return compressDeflateBase64(minifyCode(localeAssignment(filePath, isProd)));
 }
 
 const excalidrawSource = isLib ? "" : fs.readFileSync(
@@ -135,12 +130,7 @@ if (!isLib) {
 
 const manifestStr = isLib ? "" : fs.readFileSync("manifest-beta.json", "utf-8");
 const manifest = isLib ? {} : JSON.parse(manifestStr);
-const startupScriptBase64 = isLib
-  ? ""
-  : Buffer.from(
-    fs.readFileSync("src/constants/assets/startupScript.md", "utf-8"),
-    "utf-8",
-  ).toString("base64");
+const startupScriptSource = isLib ? "" : fs.readFileSync("src/constants/assets/startupScript.md", "utf8");
 if (!isLib) {
   console.log(manifest.version);
 }
@@ -265,7 +255,8 @@ const packageString = isLib
   // justified exceptions.
   `const deliberateFetch = async (payload, init) => await fetch(payload, init);\n` +
   `const PLUGIN_VERSION="${manifest.version}";\n` +
-  `const STARTUP_SCRIPT_BASE64="${startupScriptBase64}";\n` +
+  (isProd ? restorePluginData.toString() + "\n" : "") +
+  `const readStartupTemplate = ${isProd ? startupTemplate(startupScriptSource) : "()=>" + JSON.stringify(startupScriptSource)};\n` +
   // Scanner compatibility shim: intentional diagnostic logging.
   // Excalidraw does not use console.log for routine application output. Remaining log calls
   // are deliberate diagnostic/debug information used for troubleshooting.
@@ -321,8 +312,10 @@ function pairedTypeOptions(config) {
 }
 
 const getRollupPlugins = (tsconfig, ...plugins) => [
+  ...(isProd ? [colorMasterShared()] : []),
   chromaParserOnly(),
   typescript(pairedTypeOptions(tsconfig)),
+  ...(isProd ? [packedPluginData()] : []),
   json(),
   replace({
     preventAssignment: true,
@@ -371,7 +364,7 @@ const BUILD_CONFIG = {
         brotliSize: true,
       }),*/
     ] : [
-      postprocess([[/var React = require\('react'\);/, packageString]]),
+      postprocess([[/var React = require\('react'\);/, () => packageString]]),
     ]),
     copyBuildFiles(['manifest.json'], DIST_FOLDER),
   ),

@@ -26,6 +26,13 @@ test("a display clamp keeps the requested viewport instead of changing a device 
 test("matching windows and unexplained viewport mismatches do not receive an emulation bypass", () => {
   assert.equal(constrainedViewportMetrics({width:1200,height:900},{width:1200,height:900,workArea:{width:1440,height:1000}}),null);
   assert.equal(constrainedViewportMetrics({width:1200,height:900},{width:1100,height:900,workArea:{width:1440,height:1000}}),null);
+  const narrow = { width: 900, height: 875 };
+  const measured = { width: 900, height: 876, scaleFactor: 1.5, workArea: { width: 1707, height: 960 } };
+  assert.deepEqual(constrainedViewportMetrics(narrow, measured),
+    { ...narrow, scale: 1, mobile: false, deviceScaleFactor: 0 });
+  assert.equal(constrainedViewportMetrics(narrow, { ...measured, scaleFactor: 1 }), null);
+  assert.equal(constrainedViewportMetrics(narrow, { ...measured, width: 901 }), null);
+  assert.equal(constrainedViewportMetrics(narrow, { ...measured, height: 874 }), null);
 });
 
 test("scaled native input lands on the CSS hit-test point without mutating the request",()=>{

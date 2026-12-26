@@ -4,7 +4,7 @@ import {
   historyKeymap,
   indentWithTab,
 } from "@codemirror/commands";
-import { css } from "@codemirror/lang-css";
+import { cssLanguage } from "@codemirror/lang-css";
 import {
   bracketMatching,
   HighlightStyle,
@@ -257,7 +257,8 @@ export class CSSCodeEditor {
           indentOnInput(),
           bracketMatching(),
           syntaxHighlighting(obsidianCSSHighlightStyle),
-          css(),
+          // This editor uses parsing and indentation, without completion UI.
+          cssLanguage,
           EditorView.lineWrapping,
           highlightActiveLine(),
           keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
