@@ -17,6 +17,18 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 
 <div class="ex-coffee-div"><a href="${URLs.KO_FI_COM_ZSOLT}"><img src="${URLs.CDN_KO_FI_COM_CDN_KOFI3_PNG}" border="0" alt="Buy Me a Coffee at ko-fi.com"  height=45></a></div>
 `,
+"2.30.2": `
+## Obsidian 1.16 mobile fixes
+- Fullscreen correctly hides Obsidian’s mobile controls and restores them when you exit fullscreen or switch tabs. [#3131](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3131) [#3133](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3133)
+
+## Amazing new features
+- Install **Layer Manager** from the **Script Store** to reorder, hide, or lock drawing elements in the sidepanel. [#3122](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3122) 🙏[@tryingET](${URLs.GITHUB_COM}/tryingET)
+- Support for extra-large PNG exports. Save large scenes as full-size PNGs. [#3125](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3125)
+
+## Also improved
+- Embedded notes in drawings load their light and dark styling more reliably. [#3133](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3133)
+- Temporarily disable/enable context menu on mobile devices, available via the Obsidian Command Palette, is fixed. [#3132](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3132)
+`,
 "2.30.1": `
 ## New and improved
 - **System fonts on desktop.** In **Configure fonts**, select **Allow system font access**, then **Manage system fonts** to add installed fonts to the picker. Drawings may use a fallback on devices missing the font, and you can opt in to embedding eligible fonts in SVG exports. [#3111](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3111)
