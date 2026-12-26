@@ -39,6 +39,9 @@ async function exercise(control, drawingPath, popout, realRenderer) {
   let leaf = main;
   if (popout) {
     leaf = app.workspace.openPopoutLeaf(); c.pop = leaf;
+    // As in the lifecycle test, let Obsidian move the empty leaf before loading a drawing.
+    await waitFor(() => leaf.view.containerEl.ownerDocument !== app.workspace.containerEl.ownerDocument,
+      "empty formula popout migration");
     await leaf.setViewState({ type: "excalidraw", state: { file: drawingPath } });
   }
   app.workspace.setActiveLeaf(leaf, { focus: true });
@@ -199,7 +202,7 @@ async function cleanup(control) {
     else {
       const owner = {waitForCleanup:async(predicate,label)=>{const end=Date.now()+10000;while(!predicate()){if(Date.now()>end)throw Error(label);await new Promise(resolve=>setTimeout(resolve,25));}}};
       const view = c.pop.view;
-      await owner.waitForCleanup(() => !view.isPersistenceBusy(), "formula popout persistence settled");
+      await owner.waitForCleanup(() => view.getViewType() === "empty" || !view.isPersistenceBusy(), "formula popout persistence settled");
       await closeOwnedPopout(owner,c.pop);
     }
   }

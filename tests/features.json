@@ -23,6 +23,23 @@
       ],
       "tests": [
         {
+          "layer": "artifact",
+          "path": "scripts/testing/packedData.test.mjs",
+          "cases": [
+            "node:scripts/testing/packedData.test.mjs::the data packer rejects duplicate keys, ambiguous placeholders and unsupported expressions",
+            "node:scripts/testing/packedData.test.mjs::gzip bootstrap preserves the UTF-8 startup template, visible links and private runtimes",
+            "node:scripts/testing/packedData.test.mjs::shipped translations match every source label and English fallback across devices"
+          ]
+        },
+        {
+          "layer": "artifact",
+          "path": "scripts/testing/compressPayload.test.mjs",
+          "cases": [
+            "node:scripts/testing/compressPayload.test.mjs::payloads preserve UTF-8 and binary bytes with a reproducible gzip header",
+            "node:scripts/testing/compressPayload.test.mjs::the production encoder beats level-9 zlib on a real locale"
+          ]
+        },
+        {
           "layer": "source",
           "path": "scripts/testing/eventManagerSaving.source.test.mjs",
           "cases": [
@@ -789,6 +806,15 @@
         }
       ],
       "tests": [
+        {
+          "layer": "source",
+          "path": "scripts/testing/sharedPluginHelpers.test.mjs",
+          "cases": [
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::the asset pool orders indexed loads, accepts void and retains partial results",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::crop-image checks Canvas selection without side effects, replaces images and appends PDF pages",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::annotate-image checks Canvas selection without side effects, replaces images and appends PDF pages"
+          ]
+        },
         {
           "layer": "source",
           "path": "scripts/testing/stylesManager.test.mjs",
@@ -1907,6 +1933,13 @@
       "tests": [
         {
           "layer": "source",
+          "path": "scripts/testing/sharedDependencyParity.test.mjs",
+          "cases": [
+            "node:scripts/testing/sharedDependencyParity.test.mjs::the sidepanel CSS editor keeps highlighting syntax and indentation without completion data"
+          ]
+        },
+        {
+          "layer": "source",
           "path": "scripts/testing/host/deviceViewport.test.mjs",
           "cases": [
             "node:scripts/testing/host/deviceViewport.test.mjs::device cleanup compensates for single-pixel size rounding and leaves real clamps visible"
@@ -2435,6 +2468,21 @@
         }
       ],
       "tests": [
+        {
+          "layer": "source",
+          "path": "scripts/testing/sharedDependencyParity.test.mjs",
+          "cases": [
+            "node:scripts/testing/sharedDependencyParity.test.mjs::ColorMaster's shared graph matches the public entries across every EA plugin",
+            "node:scripts/testing/sharedDependencyParity.test.mjs::rounded line centerlines retain RoughGenerator operations without its unused shapes"
+          ]
+        },
+        {
+          "layer": "artifact",
+          "path": "scripts/testing/packedData.test.mjs",
+          "cases": [
+            "node:scripts/testing/packedData.test.mjs::packed help, release notes, empty scene and every sword rank match their source"
+          ]
+        },
         {
           "layer": "source",
           "path": "scripts/testing/cli.test.mjs",

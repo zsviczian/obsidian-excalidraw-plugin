@@ -266,11 +266,11 @@ async function exercise(c, env, original, modifier, context) {
     const legacy = await clone("Drawings/Legacy.excalidraw", "Route-Legacy.excalidraw");
     const sourcePath = env.prefix + "/Route-Drawing.excalidraw.md";
     const ea = p.ea.getAPI(view);
-    let chosen;
+    let first, chosen;
     try {
-      const a = ea.addFrame(0, 0, 200, 150, "Duplicate frame");
+      first = ea.addFrame(0, 0, 200, 150, "Duplicate frame");
       chosen = ea.addFrame(1200, 0, 280, 190, "Duplicate frame");
-      ea.addElementsToFrame(a, [ea.addRect(30, 30, 70, 60)]);
+      ea.addElementsToFrame(first, [ea.addRect(30, 30, 70, 60)]);
       ea.addElementsToFrame(chosen, [ea.addRect(1240, 50, 80, 40)]);
       ea.addFrame(2000, 0, 200, 150);
       await ea.create({ exactPath: sourcePath, silent: true });
@@ -318,7 +318,10 @@ async function exercise(c, env, original, modifier, context) {
     const select = modal.querySelector("select");
     const options = [...select.options];
     check(options.filter(option => option.textContent.startsWith("Duplicate frame (")).length === 2, "Same-name frames are ambiguous or missing");
-    check(options.length === 3 && !options.some(option => /unnamed/i.test(option.textContent)), "Unexpected or unnamed frame offered");
+    const expected = ["", "#^frame=", "#^frame=" + first, "#^frame=" + chosen];
+    check(options.length === expected.length && options.every((option, i) => option.value === expected[i]) &&
+      options[1].label === p.getLabel("FRAME_WHOLE") && !options.some(option => /unnamed/i.test(option.textContent)),
+      "Expected default, whole scene and both named frames only");
     const count = scene().length;
     // Select the second frame using the real focused select control.
     select.focus();

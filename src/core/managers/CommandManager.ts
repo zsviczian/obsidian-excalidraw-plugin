@@ -1665,48 +1665,8 @@ export class CommandManager {
           this.app.workspace.getActiveViewOfType(ExcalidrawView);
         const markdownView =
           this.app.workspace.getActiveViewOfType(MarkdownView);
-        type CanvasNodeLike = {
-          //2026.05.15
-          nodeEl: {
-            hasClass(className: string): boolean;
-          };
-          file?: TFile;
-          url?: string;
-          child?: View;
-          canvas: {
-            createFileNode(options: {
-              pos: { x: number; y: number };
-              file: TFile;
-            }): void;
-          };
-          setFile(file: TFile): void;
-          x: number;
-          y: number;
-          width: number;
-        };
-        type CanvasViewLike = View & {
-          getViewType(): string;
-          file: TFile;
-          canvas: {
-            nodes: CanvasNodeLike[];
-          };
-        };
-        const activeView = this.app.workspace.getMostRecentLeaf()?.view;
-        const isCanvasViewLike = (
-          view: typeof activeView,
-        ): view is CanvasViewLike =>
-          Boolean(
-            view &&
-            view.getViewType() === "canvas" &&
-            "canvas" in view &&
-            Array.isArray(
-              (view as { canvas?: { nodes?: CanvasNodeLike[] } }).canvas?.nodes,
-            ),
-          );
-        const canvasView = isCanvasViewLike(activeView)
-          ? activeView
-          : undefined;
-        const isCanvas = canvasView && canvasView.getViewType() === "canvas";
+        const canvasView = this.app.workspace.getMostRecentLeaf()?.view;
+        const isCanvas = isCanvasView(canvasView);
         if (!excalidrawView && !markdownView && !isCanvas) {
           return false;
         }
@@ -1786,13 +1746,8 @@ export class CommandManager {
           })();
         }
 
-        const carveout = async (
-          isFile: boolean,
-          sourceFile: TFile,
-          imageFile: TFile,
-          imageURL: string,
-          replacer: (link: string, file?: TFile, size?: string | null) => void,
-          ref?: string,
+        const carveout: ImageCarveout = async (
+          isFile, sourceFile, imageFile, imageURL, replacer, ref,
         ) => {
           const ea = getEA();
           const imageID = await ea.addImage(
@@ -1849,62 +1804,8 @@ export class CommandManager {
         };
 
         if (isCanvas) {
-          const selectedNodes: CanvasNodeLike[] = [];
-          canvasView.canvas.nodes.forEach((node: CanvasNodeLike) => {
-            if (node.nodeEl.hasClass("is-focused")) {
-              selectedNodes.push(node);
-            }
-          });
-          if (selectedNodes.length !== 1) {
-            return false;
-          }
-          const node = selectedNodes[0];
-          let extension = "";
-          let isExcalidraw = false;
-          if (node.file) {
-            extension = node.file.extension;
-            isExcalidraw = this.isExcalidrawFile(node.file);
-          }
-          if (node.url) {
-            extension = getURLImageExtension(node.url);
-          }
-          const page =
-            extension === "pdf"
-              ? getActivePDFPageNumberFromPDFView(node?.child)
-              : undefined;
-          if (!page && !IMAGE_TYPES.contains(extension) && !isExcalidraw) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-
-          const replacer = (link: string, file: TFile) => {
-            if (node.file) {
-              if (node.file.extension === "pdf") {
-                node.canvas.createFileNode({
-                  pos: { x: node.x + node.width + 10, y: node.y },
-                  file,
-                });
-              } else {
-                node.setFile(file);
-              }
-            }
-            if (node.url) {
-              node.canvas.createFileNode({
-                pos: { x: node.x + 20, y: node.y + 20 },
-                file,
-              });
-            }
-          };
-          void carveout(
-            Boolean(node.file),
-            canvasView.file,
-            node.file,
-            node.url,
-            replacer,
-            page ? `page=${page}` : undefined,
-          );
+          const result = this.handleCanvasImage(canvasView, checking, carveout);
+          if (result !== undefined) return result;
         }
 
         if (markdownView) {
@@ -1998,58 +1899,14 @@ export class CommandManager {
       checkCallback: (checking: boolean) => {
         const markdownView =
           this.app.workspace.getActiveViewOfType(MarkdownView);
-        type CanvasNodeLike = {
-          nodeEl: {
-            hasClass(className: string): boolean;
-          };
-          file?: TFile;
-          url?: string;
-          child?: View;
-          canvas: {
-            createFileNode(options: {
-              pos: { x: number; y: number };
-              file: TFile;
-            }): void;
-          };
-          setFile(file: TFile): void;
-          x: number;
-          y: number;
-          width: number;
-        };
-        type CanvasViewLike = View & {
-          getViewType(): string;
-          file: TFile;
-          canvas: {
-            nodes: CanvasNodeLike[];
-          };
-        };
-        const activeView = this.app.workspace.getMostRecentLeaf()?.view;
-        const isCanvasViewLike = (
-          view: typeof activeView,
-        ): view is CanvasViewLike =>
-          Boolean(
-            view &&
-            view.getViewType() === "canvas" &&
-            "canvas" in view &&
-            Array.isArray(
-              (view as { canvas?: { nodes?: CanvasNodeLike[] } }).canvas?.nodes,
-            ),
-          );
-        const canvasView = isCanvasViewLike(activeView)
-          ? activeView
-          : undefined;
-        const isCanvas = canvasView && canvasView.getViewType() === "canvas";
+        const canvasView = this.app.workspace.getMostRecentLeaf()?.view;
+        const isCanvas = isCanvasView(canvasView);
         if (!markdownView && !isCanvas) {
           return false;
         }
 
-        const carveout = async (
-          isFile: boolean,
-          sourceFile: TFile,
-          imageFile: TFile,
-          imageURL: string,
-          replacer: (link: string, file?: TFile, size?: string | null) => void,
-          ref?: string,
+        const carveout: ImageCarveout = async (
+          isFile, sourceFile, imageFile, imageURL, replacer, ref,
         ) => {
           const ea = getEA();
           const imageID = await ea.addImage(
@@ -2139,62 +1996,8 @@ export class CommandManager {
         };
 
         if (isCanvas) {
-          const selectedNodes: CanvasNodeLike[] = [];
-          canvasView.canvas.nodes.forEach((node: CanvasNodeLike) => {
-            if (node.nodeEl.hasClass("is-focused")) {
-              selectedNodes.push(node);
-            }
-          });
-          if (selectedNodes.length !== 1) {
-            return false;
-          }
-          const node = selectedNodes[0];
-          let extension = "";
-          let isExcalidraw = false;
-          if (node.file) {
-            extension = node.file.extension;
-            isExcalidraw = this.isExcalidrawFile(node.file);
-          }
-          if (node.url) {
-            extension = getURLImageExtension(node.url);
-          }
-          const page =
-            extension === "pdf"
-              ? getActivePDFPageNumberFromPDFView(node?.child)
-              : undefined;
-          if (!page && !IMAGE_TYPES.contains(extension) && !isExcalidraw) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-
-          const replacer = (link: string, file: TFile) => {
-            if (node.file) {
-              if (node.file.extension === "pdf") {
-                node.canvas.createFileNode({
-                  pos: { x: node.x + node.width + 10, y: node.y },
-                  file,
-                });
-              } else {
-                node.setFile(file);
-              }
-            }
-            if (node.url) {
-              node.canvas.createFileNode({
-                pos: { x: node.x + 20, y: node.y + 20 },
-                file,
-              });
-            }
-          };
-          void carveout(
-            Boolean(node.file),
-            canvasView.file,
-            node.file,
-            node.url,
-            replacer,
-            page ? `page=${page}` : undefined,
-          );
+          const result = this.handleCanvasImage(canvasView, checking, carveout);
+          if (result !== undefined) return result;
         }
 
         if (markdownView) {
@@ -2641,4 +2444,113 @@ export class CommandManager {
       },
     });
   }
+
+  /** Check a single focused Canvas node, and only start the selected action on execution. */
+  private handleCanvasImage(
+    canvasView: CanvasViewLike,
+    checking: boolean,
+    carveout: ImageCarveout,
+  ): boolean | void {
+    const selectedNodes: CanvasNodeLike[] = [];
+    canvasView.canvas.nodes.forEach((node: CanvasNodeLike) => {
+      if (node.nodeEl.hasClass("is-focused")) {
+        selectedNodes.push(node);
+      }
+    });
+    if (selectedNodes.length !== 1) {
+      return false;
+    }
+    const node = selectedNodes[0];
+    let extension = "";
+    let isExcalidraw = false;
+    if (node.file) {
+      extension = node.file.extension;
+      isExcalidraw = this.isExcalidrawFile(node.file);
+    }
+    if (node.url) {
+      extension = getURLImageExtension(node.url);
+    }
+    const page =
+      extension === "pdf"
+        ? getActivePDFPageNumberFromPDFView(node?.child)
+        : undefined;
+    if (!page && !IMAGE_TYPES.contains(extension) && !isExcalidraw) {
+      return false;
+    }
+    if (checking) {
+      return true;
+    }
+
+    const replacer = (link: string, file: TFile) => {
+      if (node.file) {
+        if (node.file.extension === "pdf") {
+          node.canvas.createFileNode({
+            pos: { x: node.x + node.width + 10, y: node.y },
+            file,
+          });
+        } else {
+          node.setFile(file);
+        }
+      }
+      if (node.url) {
+        node.canvas.createFileNode({
+          pos: { x: node.x + 20, y: node.y + 20 },
+          file,
+        });
+      }
+    };
+    void carveout(
+      Boolean(node.file),
+      canvasView.file,
+      node.file,
+      node.url,
+      replacer,
+      page ? `page=${page}` : undefined,
+    );
+  }
+}
+
+type CanvasNodeLike = {
+  nodeEl: {
+    hasClass(className: string): boolean;
+  };
+  file?: TFile;
+  url?: string;
+  child?: View;
+  canvas: {
+    createFileNode(options: {
+      pos: { x: number; y: number };
+      file: TFile;
+    }): void;
+  };
+  setFile(file: TFile): void;
+  x: number;
+  y: number;
+  width: number;
+};
+type CanvasViewLike = View & {
+  getViewType(): string;
+  file: TFile;
+  canvas: {
+    nodes: CanvasNodeLike[];
+  };
+};
+
+type ImageCarveout = (
+  isFile: boolean,
+  sourceFile: TFile,
+  imageFile: TFile,
+  imageURL: string,
+  replacer: (link: string, file?: TFile, size?: string | null) => void,
+  ref?: string,
+) => Promise<void>;
+
+/** Canvas is an unpublished API. Retain the command's node-list guard. */
+function isCanvasView(view: View | undefined): view is CanvasViewLike {
+  return Boolean(
+    view &&
+    view.getViewType() === "canvas" &&
+    "canvas" in view &&
+    Array.isArray((view as CanvasViewLike).canvas?.nodes),
+  );
 }

@@ -324,92 +324,92 @@
     {
       "name": "annotate-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 1996
+      "line": 1897
     },
     {
       "name": "insert-editable-markdown-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2292
+      "line": 2095
     },
     {
       "name": "edit-selected-markdown-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2307
+      "line": 2110
     },
     {
       "name": "refresh-scene-images",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2330
+      "line": 2133
     },
     {
       "name": "insert-image",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2356
+      "line": 2159
     },
     {
       "name": "import-svg",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2374
+      "line": 2177
     },
     {
       "name": "release-notes",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2392
+      "line": 2195
     },
     {
       "name": "view-autostart-scripts",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2406
+      "line": 2209
     },
     {
       "name": "tray-mode",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2414
+      "line": 2217
     },
     {
       "name": "insert-md",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2439
+      "line": 2242
     },
     {
       "name": "insert-pdf",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2457
+      "line": 2260
     },
     {
       "name": "insert-pdf",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2476
+      "line": 2279
     },
     {
       "name": "universal-add-file",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2507
+      "line": 2310
     },
     {
       "name": "universal-card",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2529
+      "line": 2332
     },
     {
       "name": "insert-LaTeX-symbol",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2547
+      "line": 2350
     },
     {
       "name": "toggle-excalidraw-view",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2565
+      "line": 2368
     },
     {
       "name": "convert-to-excalidraw",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2598
+      "line": 2401
     },
     {
       "name": "convert-excalidraw",
       "path": "src/core/managers/CommandManager.ts",
-      "line": 2630
+      "line": 2433
     }
   ],
   "publicEA": [
@@ -2584,6 +2584,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/compressPayload.test.mjs",
+      "mode": "direct-module-or-tooling"
+    },
+    {
       "path": "scripts/testing/contracts.test.mjs",
       "mode": "direct-module-or-tooling"
     },
@@ -2872,6 +2876,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/packedData.test.mjs",
+      "mode": "isolated-or-extracted"
+    },
+    {
       "path": "scripts/testing/pairwise.test.mjs",
       "mode": "direct-module-or-tooling"
     },
@@ -2938,6 +2946,14 @@
     {
       "path": "scripts/testing/settings/settingsWriter.test.mjs",
       "mode": "direct-module-or-tooling"
+    },
+    {
+      "path": "scripts/testing/sharedDependencyParity.test.mjs",
+      "mode": "direct-module-or-tooling"
+    },
+    {
+      "path": "scripts/testing/sharedPluginHelpers.test.mjs",
+      "mode": "isolated-or-extracted"
     },
     {
       "path": "scripts/testing/sidepanel.source.test.mjs",

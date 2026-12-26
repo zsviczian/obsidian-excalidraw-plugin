@@ -530,8 +530,9 @@ async function exerciseLatexInk(c, env, template, modifier) {
     await c.waitFor(async () => selected()?.customData?.latex?.includes("color{blue}") && (await env.decode(dataURL(selected()))).blue > 0, "explicit TeX blue after pencil edit");
     api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
     const stroke = () => [...view.contentEl.querySelectorAll('.color-picker-container')].find(panel => panel.querySelector('button[aria-label="Stroke"]') && panel.getBoundingClientRect().width > 0);
+    const edit = () => view.contentEl.querySelector('.tray-selection-actions button[aria-label="Edit"]');
     if (api.getEditorInterface().desktopUIMode === "tray" && !stroke()) {
-      await click(() => view.contentEl.querySelector('.App-toolbar-content button[aria-label="Edit"]'));
+      await click(edit);
     }
     await c.waitFor(() => {
       const panel = stroke();
@@ -558,7 +559,7 @@ async function exerciseLatexInk(c, env, template, modifier) {
     api.updateScene({ appState: { selectedElementIds: { [duplicateId]: true } }, captureUpdate: "NEVER" });
     await c.waitFor(() => api.getAppState().selectedElementIds[duplicateId], "duplicate selected for recoloring");
     if (api.getEditorInterface().desktopUIMode === "tray" && !stroke()) {
-      await click(() => view.contentEl.querySelector('.App-toolbar-content button[aria-label="Edit"]'));
+      await click(edit);
     }
     await click(() => stroke()?.querySelector('[data-testid="color-top-pick-#2f9e44"]'));
     const duplicate = () => images().find(element => element.id === duplicateId);

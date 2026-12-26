@@ -3,6 +3,7 @@ import type {
   Fonts,
 } from "@zsviczian/excalidraw/types/excalidraw/fonts/Fonts";
 import { PromisePool, promiseTry } from "./utils";
+import { log } from "./debugHelper";
 
 type CJKRange = [number, number];
 
@@ -106,6 +107,8 @@ export async function preloadXiaolaiSubsets(
     }
   }
 
-  await new PromisePool(loads(), 5).all();
+  await new PromisePool(loads(), 5).all((error) =>
+    log("Error in PromisePool.all:", error),
+  );
   return loaded;
 }

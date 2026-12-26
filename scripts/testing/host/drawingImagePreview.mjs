@@ -59,6 +59,8 @@ export async function exerciseDrawingImagePreview(c, env, template, drawing, con
     select.dispatchEvent(new win.Event("change", { bubbles: true }));
     const before = new Set(view.getViewElements().map(element => element.id));
     await click([...select.closest(".modal").querySelectorAll("button")].find(button => button.textContent === p.getLabel("UIFM_BTN_IMAGE")));
+    // On touch, the closing command modal can still be present when the drop opens its own selector.
+    await c.waitFor(() => !select.isConnected, "previous insertion selector has closed");
     let added;
     await c.waitFor(() => (added = view.getViewElements().find(element => !before.has(element.id) && element.type === "image")), "whole scene inserted as an image");
     check(link(added.id).endsWith("#^frame=") && added.width / added.height > 2, "insertion applied the thumbnail crop to the whole-scene image");
