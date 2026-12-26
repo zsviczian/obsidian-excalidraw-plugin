@@ -607,6 +607,14 @@ export class CommandManager {
     });
 
     this.addCommand({
+      id: "excalidraw-quick-open",
+      name: t("QUICK_OPEN_DRAWING"),
+      callback: () => {
+        this.openDialog.start(openDialogAction.openFile, false);
+      },
+    });
+
+    this.addCommand({
       id: "excalidraw-insert-transclusion",
       name: t("TRANSCLUDE"),
       checkCallback: (checking: boolean) => {
