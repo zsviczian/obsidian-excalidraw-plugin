@@ -38,6 +38,15 @@ Padding is independent of the selected view. For example,
 scene with that padding. Switching views retains the padding override. Thumbnail
 contents stay clipped to the original frame rectangle before padding is added.
 
+Select one rectangle, ellipse, or diamond and choose **Clipped Area** in
+**Set link alias**. The embed shows the drawing inside the selected shape and is
+transparent outside the contour. **Outer padding** expands that contour in scene
+units and can reveal nearby content. The same popover includes **Show reference
+shape**. Turn it off to reveal the drawing under the shape while keeping its
+bound text visible. For example,
+`![[Drawing#^clippedarea=elementID,hideShape=true,padding=20|300]]` hides the shape
+and expands the contour by 20 units. Resetting padding keeps the shape visibility.
+
 ## Drawing images inside a scene
 
 Select a drawing-backed image and use **Configure drawing preview** (scan-eye)
@@ -54,6 +63,9 @@ whether to update **All images** or **Only this image**. Only edited settings ar
 applied, preserving each copy's other view, padding and anchor choices. Each
 image retains its center; unanchored images retain their area when the aspect
 ratio changes. Anchored images follow their new intrinsic dimensions.
+
+Clipped Area images also have **Show reference shape** beside **Outer padding**.
+When applying to all copies, visibility changes only affect Clipped Area links.
 
 Configuration is saved in each image's embedded-file link, including `|100%`.
 Independent references are created internally; the source drawing is never
@@ -106,6 +118,10 @@ The prepared test vault must be open, trusted, and CLI-enabled. See
 [native testing](OBSIDIAN_RUNTIME_TESTING.md). A prepared build with an unmet
 host prerequisite is not a native test pass. Physical touch devices and other
 desktop operating systems remain separate manual environments.
+
+Run `node scripts/testing/host/verify.mjs --clipped-area` to check Clipped Area
+pixels in SVG and PNG, unique inline masks, and source editing in the main
+window and a popout. `--embed-regressions` includes these cases.
 
 For frame metadata, thumbnails, navigation and source controls, run
 `node scripts/testing/host/verify.mjs --frame-semantics`. Add

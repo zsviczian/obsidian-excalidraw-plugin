@@ -51,9 +51,9 @@ export class DrawingEmbedSource implements EmbedSourceBinding {
     return this.commit(text, "input.excalidraw-embed-resize");
   }
 
-  /** A separate capability changes only padding; general replacement keeps its target guard. */
-  replacePadding(padding: number | null): boolean {
-    const text = rewriteEmbedPadding(this.text, padding);
+  /** Commit the padding popover's edited options in one isolated transaction. */
+  replacePadding(padding: number | null | undefined, hideShape?: boolean): boolean {
+    const text = rewriteEmbedPadding(this.text, padding, hideShape);
     if (!text || !this.isCurrent() || this.validateRange && !this.validateRange(this.from, this.to)) return false;
     if (text === this.text) return true;
     return this.commit(text, "input.excalidraw-embed-padding");

@@ -2856,11 +2856,12 @@ export default class ExcalidrawView
           ? `#^area=${state.subpath.substring(6)}`
           : state.subpath,
     );
-    if (filenameParts.hasBlockref) {
+    const elementRef = filenameParts.hasClippedArearef ? filenameParts.blockref ?? filenameParts.sectionref : filenameParts.blockref;
+    if (filenameParts.hasBlockref || filenameParts.hasClippedArearef) {
       window.setTimeout(() => {
         void (async () => {
           await waitForExcalidraw();
-          if (filenameParts.blockref && !filenameParts.hasGroupref) {
+          if (elementRef && !filenameParts.hasGroupref && !filenameParts.hasClippedArearef) {
             if (
               !this.getScene()?.elements.find(
                 (el: ExcalidrawElement) => el.id === filenameParts.blockref,
@@ -2878,7 +2879,7 @@ export default class ExcalidrawView
           }
           window.setTimeout(() => {
             void this.zoomToElementId(
-              filenameParts.blockref,
+              elementRef,
               filenameParts.hasGroupref,
             );
           });
@@ -2886,7 +2887,7 @@ export default class ExcalidrawView
       });
     }
 
-    if (filenameParts.hasSectionref) {
+    if (filenameParts.hasSectionref && !filenameParts.hasClippedArearef) {
       query = [`# ${filenameParts.sectionref}`];
     } else if (state.line && state.line > 0) {
       query = [this.data.split("\n")[state.line]]; //was -1 https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/2503

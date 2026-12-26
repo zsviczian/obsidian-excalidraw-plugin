@@ -8,6 +8,7 @@ import { DrawingEmbedSource } from "./embedSource";
 import { readDrawingEmbedToken } from "./embedDimensions";
 import { readTableEmbedToken } from "./tableEmbedSource";
 import type { LocatedDrawingEmbed } from "src/types/drawingEmbedTypes";
+import { getEmbeddedFilenameParts } from "src/utils/embeddedFilenameParts";
 
 interface OwnedEmbed {
   image: HTMLElement;
@@ -27,6 +28,15 @@ function isSourceMode(view: EditorView): boolean {
 function decodeTarget(target: string): string {
   const unescaped = target.replace(/\\([\\[\]()<>!| ])/g, "$1");
   try { return decodeURI(unescaped); } catch { return unescaped; }
+}
+
+function sameTarget(left: string, right: string): boolean {
+  if (left === right) return true;
+  const first = getEmbeddedFilenameParts(left), second = getEmbeddedFilenameParts(right);
+  const id = first.blockref ?? first.sectionref;
+  return first.hasClippedArearef && second.hasClippedArearef && !!id &&
+    first.filepath === second.filepath && id === (second.blockref ?? second.sectionref) &&
+    first.padding === second.padding && Boolean(first.hideShape) === Boolean(second.hideShape);
 }
 
 function widgetRange(view: EditorView, element: HTMLElement): { from: number; to: number } | null {
@@ -124,7 +134,7 @@ export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin, renderLive
             embed.parentElement?.closest(".internal-embed, .cm-table-widget, .cm-preview-code-block")) continue;
         const token = readWidgetToken(this.view, embed);
         const src = embed.getAttribute("src");
-        if (!token || !src || decodeTarget(src) !== decodeTarget(token.target)) continue;
+        if (!token || !src || !sameTarget(decodeTarget(src), decodeTarget(token.target))) continue;
         const owner = new Component();
         const sourcePath = source.path;
         const win = embed.ownerDocument.defaultView;
@@ -170,9 +180,11 @@ export function createDrawingEmbedExtension(plugin: ExcalidrawPlugin, renderLive
         if (!token) continue;
         const from = token.from;
         const target = decodeTarget(token.target), hash = target.indexOf("#");
-        const path = hash < 0 ? target : target.slice(0, hash), reference = hash < 0 ? "" : target.slice(hash);
-        const drawing = plugin.app.metadataCache.getFirstLinkpathDest(path, sourceFile.path);
-        if (!drawing || !plugin.isExcalidrawFile(drawing) || decodeTarget(drawing.path + reference) !== decodeTarget(actions.target)) continue;
+        const parts = getEmbeddedFilenameParts(target);
+        const path = parts.hasClippedArearef ? parts.filepath : hash < 0 ? target : target.slice(0, hash);
+        const reference = parts.hasClippedArearef ? parts.linkpartReference : hash < 0 ? "" : target.slice(hash);
+        const drawing = !path && parts.hasClippedArearef ? sourceFile : plugin.app.metadataCache.getFirstLinkpathDest(path, sourceFile.path);
+        if (!drawing || !plugin.isExcalidrawFile(drawing) || !sameTarget(drawing.path + reference, decodeTarget(actions.target))) continue;
         const sourcePath = sourceFile.path, ownerDocument = view.dom.ownerDocument;
         const row = cell?.parentElement as HTMLTableRowElement | undefined;
         const rowIndex = row?.rowIndex, columnIndex = cell?.cellIndex;

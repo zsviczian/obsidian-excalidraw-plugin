@@ -104,6 +104,7 @@ const nativeCLI = coreScenarios || process.argv.includes("--native-cli");
 const embedRecovery = coreScenarios || process.argv.includes("--embed-recovery");
 const embedControls = coreScenarios || process.argv.includes("--embed-controls");
 const embedRegressions = coreScenarios || process.argv.includes("--embed-regressions");
+const clippedArea = process.argv.includes("--clipped-area");
 const embedReliability = coreScenarios || process.argv.includes("--embed-reliability");
 const frameSemantics = coreScenarios || process.argv.includes("--frame-semantics");
 const contextMenu = coreScenarios || process.argv.includes("--context-menu");
@@ -196,6 +197,7 @@ const flags = [
   "--ai-and-embeds",
   "--embed-controls",
   "--embed-regressions",
+  "--clipped-area",
   "--embed-reliability",
   "--frame-semantics",
   "--context-menu",
@@ -396,7 +398,7 @@ try {
         ...(nativeCLI ? [runNativeCLIScenario] : []),
         ...(embedRecovery ? [runEmbedRecoveryScenario] : []),
         ...(embedControls ? [runEmbedControlsScenario] : []),
-        ...(embedRegressions ? [runEmbedRegressionsScenario] : []),
+        ...(embedRegressions || clippedArea ? [context => runEmbedRegressionsScenario({ ...context, onlyClippedArea: !embedRegressions })] : []),
         ...(embedReliability ? [runEmbedReliabilityScenario] : []),
         ...(frameSemantics ? [runFrameSemanticsScenario] : []),
         ...(contextMenu ? [runContextMenuScenario] : []),

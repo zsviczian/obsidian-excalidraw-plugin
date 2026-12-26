@@ -3,6 +3,8 @@ import { t } from "src/lang/helpers";
 import { NamedExcalidrawFrameElement } from "src/types/excalidrawElementTypes";
 import { ScriptEngine } from "../Scripts";
 import ExcalidrawView from "src/view/ExcalidrawView";
+import { getSelectedClippedAreaShape } from "src/utils/clippedAreaGeometry";
+import { CLIPPED_AREA_PREFIX } from "src/utils/embeddedFilenameParts";
 
 /**
  *
@@ -48,6 +50,9 @@ export async function copyLinkToSelectedElementToClipboard(
   const hasFrame = frames.length === 1;
   const hasMarkerFrame = hasFrame && frames[0].frameRole === "marker";
   const hasGroup = elements.some((el) => el.groupIds && el.groupIds.length > 0);
+  const clipShape = getSelectedClippedAreaShape(elements);
+  let showShape = true;
+  if (prefix === CLIPPED_AREA_PREFIX && !clipShape) return;
 
   // Feature 1: UIFM_ANCHOR checkbox (persisted)
   let anchorTo100 = Boolean(view.plugin.settings.copyLinkToElemenetAnchorTo100);
@@ -71,6 +76,14 @@ export async function copyLinkToSelectedElementToClipboard(
       action: () => {
         cancelled = false;
         prefix = "area=";
+      },
+    },
+    clippedArea: {
+      caption: t("CLIPPED_AREA"),
+      action: () => {
+        cancelled = false;
+        prefix = CLIPPED_AREA_PREFIX;
+        elementId = clipShape.id;
       },
     },
     link: {
@@ -152,6 +165,10 @@ export async function copyLinkToSelectedElementToClipboard(
         ...(hasFrame ? [button.frame] : []),
       ];
   }
+  if (clipShape) {
+    const position = prefix === CLIPPED_AREA_PREFIX ? 0 : buttons.indexOf(button.area) + 1;
+    buttons.splice(position, 0, button.clippedArea);
+  }
 
   let alias: string;
   try {
@@ -182,6 +199,14 @@ export async function copyLinkToSelectedElementToClipboard(
 
         const anchorText = anchorRow.createSpan();
         anchorText.textContent = t("UIFM_ANCHOR");
+
+        if (clipShape) {
+          const row = wrapper.createEl("label", { cls: "excalidraw-copylinkprompt-label" });
+          const checkbox = row.createEl("input", { attr: { type: "checkbox" } });
+          checkbox.checked = showShape;
+          checkbox.onchange = () => { showShape = checkbox.checked; };
+          row.createSpan({ text: t("CLIPPED_AREA_SHOW_SHAPE") });
+        }
 
         if (frameNameIsValid) {
           const frameRow = wrapper.createEl("label");
@@ -221,8 +246,9 @@ export async function copyLinkToSelectedElementToClipboard(
     alias = "100%";
   }
 
+  const visibility = prefix === CLIPPED_AREA_PREFIX && !showShape ? ",hideShape=true" : "";
   await navigator.clipboard.writeText(
-    `${prefix.length > 0 ? "!" : ""}[[${view.file.path}#^${prefix}${elementId}${alias ? `|${alias}` : ``}]]`,
+    `${prefix.length > 0 ? "!" : ""}[[${view.file.path}#^${prefix}${elementId}${visibility}${alias ? `|${alias}` : ``}]]`,
   );
   new Notice(t("INSERT_LINK_TO_ELEMENT_READY"));
 }

@@ -2713,6 +2713,14 @@ button.excalidraw-font-picker {
   font-size: var(--font-ui-smaller);
 }
 
+.excalidraw-embed-padding-shape {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  min-height: var(--input-height);
+}
+
 .modal.excalidraw-drawing-preview-popover {
   width: 340px;
   max-width: calc(100vw - 16px);
