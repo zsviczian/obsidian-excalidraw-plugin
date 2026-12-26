@@ -53,6 +53,21 @@ test("padding never writes through a stale source, owner or physical table-cell 
   }
 });
 
+test("one clipped-area gesture writes both overrides with one undo and preserves raw Markdown syntax", () => {
+  const token = '![Caption|200](<../100% Map#%5Eclippedarea%3Dshape%2Cpadding%3D0> "Keep title")';
+  const next = '![Caption|200](<../100% Map#%5Eclippedarea%3Dshape,hideShape=true,padding=5.5> "Keep title")';
+  const doc = token + "\n" + token;
+  let state = EditorState.create({ doc, extensions: [history()] });
+  const view = { get state() { return state; }, dispatch(spec) { state = (spec instanceof Transaction ? spec : state.update(spec)).state; } };
+  const source = new DrawingEmbedSource(view, token.length + 1, doc.length, token, () => true);
+  assert.equal(source.replacePadding(5.5, true), true);
+  assert.equal(state.doc.toString(), token + "\n" + next);
+  assert.equal(undo(view), true);
+  assert.equal(state.doc.toString(), doc);
+  assert.equal(rewriteEmbedPadding("![[Map#^clippedarea=shape,padding=0\\|Alias\\|100%]]", undefined, true),
+    "![[Map#^clippedarea=shape,hideShape=true,padding=0\\|Alias\\|100%]]");
+});
+
 async function fixture({ value = 10, target = "Map", getMax } = {}) {
   const dom = embedTestDOM(), timers = new Map(), requests = [], discarded = [], writes = [];
   let id = 0, current = true, closed = 0;

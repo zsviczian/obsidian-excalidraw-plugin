@@ -284,6 +284,7 @@ For more details, see this [video](https://youtu.be/yZQoJg2RCKI)
   - If the `group=` prefix is found, Excalidraw will select the group of elements in the
       same group as the element referenced by the elementID (block reference) or the section heading.
   - If the `area=` prefix is found, Excalidraw will insert a cutout of the image around the referenced element.
+  - Choose **Clipped Area** in **Set link alias** to crop an embed to a rectangle, ellipse, or diamond. For example, `![[file#^clippedarea=elementID,hideShape=true,padding=20|300]]` hides the reference shape and reveals up to 20 scene units beyond its outline. Without `hideShape=true`, the shape is drawn as usual. Without `padding=`, the drawing uses its export padding. SVG and PNG previews are transparent outside the contour.
   - You can append `,padding=N` to `area=`, `group=`, `frame=`, and `clippedframe=` image references to override the exported image padding, e.g. `![[file#^area=elementID,padding=120]]`. For `area=`, the value also controls how far around the referenced element Excalidraw searches for surrounding elements. Use `padding=0` for no added margin. This works with both SVG and PNG previews.
   - Referencing the elementID of a text element without the `group=` or `area=` prefix will
       transclude the element as plain text. Referencing a non-Text Element (e.g. rectangle,

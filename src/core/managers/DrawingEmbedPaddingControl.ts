@@ -16,6 +16,7 @@ export class DrawingEmbedPaddingControl extends Component {
   private payload: HTMLElement | null = null;
   private value: number | null;
   private changed = false;
+  private hideShape: boolean | undefined;
 
   constructor(
     private readonly frame: HTMLElement,
@@ -35,7 +36,8 @@ export class DrawingEmbedPaddingControl extends Component {
     this.frame.addClass("excalidraw-embed-padding-open");
     this.opener.setAttribute("aria-expanded", "true");
     const doc = this.frame.ownerDocument, win = doc.defaultView;
-    const area = getDrawingPreviewParts(this.actions.target ?? "")?.hasArearef;
+    const parts = getDrawingPreviewParts(this.actions.target ?? "");
+    const area = parts.hasArearef;
     const label = t(area ? "PREVIEW_AREA_EXPANSION" : "PREVIEW_OUTER_PADDING");
     this.popup = doc.body.createDiv({ cls: "excalidraw-embed-padding-popover", attr: { role: "dialog", "aria-label": label } });
     const row = this.popup.createDiv({ cls: "excalidraw-embed-padding-row" });
@@ -68,7 +70,20 @@ export class DrawingEmbedPaddingControl extends Component {
     setIcon(reset, "rotate-ccw");
     setTooltip(reset, t("EMBED_RESET_PADDING"));
     this.registerDomEvent(reset, "click", () => { this.value = null; this.changed = true; this.close(true); });
-    this.popup.createDiv({ cls: "excalidraw-embed-padding-help", text: t(area ? "PREVIEW_AREA_HELP" : "PREVIEW_PADDING_HELP") });
+    if (parts.hasClippedArearef) {
+      const shape = this.popup.createEl("label", { cls: "excalidraw-embed-padding-shape" });
+      const checkbox = shape.createEl("input", { attr: { type: "checkbox" } });
+      checkbox.checked = !parts.hideShape;
+      shape.createSpan({ text: t("CLIPPED_AREA_SHOW_SHAPE") });
+      this.registerDomEvent(checkbox, "change", () => {
+        if (!this.current()) { this.close(false); return; }
+        const hidden = !checkbox.checked;
+        this.hideShape = hidden === Boolean(parts.hideShape) ? undefined : hidden;
+        this.queuePreview();
+      });
+    }
+    this.popup.createDiv({ cls: "excalidraw-embed-padding-help", text: t(area ? "PREVIEW_AREA_HELP" :
+      parts.hasClippedArearef ? "CLIPPED_AREA_PADDING_HELP" : "PREVIEW_PADDING_HELP") });
     this.registerDomEvent(this.popup, "pointerdown", event => event.stopPropagation());
     this.registerDomEvent(this.popup, "click", event => event.stopPropagation());
     this.registerDomEvent(doc, "pointerdown", event => {
@@ -123,7 +138,7 @@ export class DrawingEmbedPaddingControl extends Component {
     const current = () => this.current() && generation === this.generation;
     if (!current()) return;
     try {
-      const image = await this.actions.padding.create(this.value, current);
+      const image = await this.actions.padding.create(this.changed ? this.value : undefined, current, this.hideShape);
       if (!image) return;
       if (!current()) { this.actions.discard(image); return; }
       this.overlay ??= this.frame.createDiv({ cls: "excalidraw-embed-padding-preview" });
@@ -144,9 +159,9 @@ export class DrawingEmbedPaddingControl extends Component {
   /** Closing commits once; Escape, stale ownership and component unload cancel. */
   close(commit: boolean, restoreFocus = true): void {
     if (!this.active) return;
-    const save = commit && this.changed && this.current();
+    const save = commit && (this.changed || this.hideShape !== undefined) && this.current();
     this.unload();
-    if (save && !this.source.replacePadding(this.value)) new Notice(t("EMBED_SOURCE_CHANGED"));
+    if (save && !this.source.replacePadding(this.changed ? this.value : undefined, this.hideShape)) new Notice(t("EMBED_SOURCE_CHANGED"));
     if (restoreFocus && this.opener.isConnected) this.opener.focus({ preventScroll: true });
   }
 

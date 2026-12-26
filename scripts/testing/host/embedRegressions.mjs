@@ -7,21 +7,27 @@ import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs"
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
-export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
+export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "clipped-area", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
 
-export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
+export async function runEmbedRegressionsScenario({ cli, drawingPath, onlyClippedArea = false }) {
   const template = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
   // Synthetic CFF OpenType fixture. The browser can draw A, but hhea ascender and descender are zero.
   const font = readFileSync(new URL("../../../tests/fixtures/local-font-zero-height.otf", import.meta.url)).toString("base64");
   const tests = [], consoleErrors = [], windowErrors = [], browserIdle = [];
   for (const id of ["main", "popout"]) {
-    const execute = new Function(`return async function(c,path,context,template,modifier,font){
+    const execute = new Function(`return async function(c,path,context,template,modifier,font,onlyClippedArea){
       const env=await (${behaviorEnvironment.toString()})(c,path,context,template,${completeConsoleErrors.toString()},${settleBrowserDiagnostics.toString()});
       (${collectBehaviorCases.toString()})(c);
+      if (onlyClippedArea) {
+        const runCase = c.case;
+        c.case = async (id, ...args) => {
+          if (id === "native:embed-regressions:" + context.id + ":clipped-area") await runCase(id, ...args);
+        };
+      }
       await (${exercise.toString()})(c,env,template,modifier,context.id,font);
       return {tests:c.tests,consoleErrors:c.externalConsoleErrors||[],windowErrors:env.windowErrors,browserIdle:env.browserIdle};
     }`)();
-    const result = await runInAppTask({ cli, execute, args: [drawingPath, { id, input: "mouse" }, template, process.platform === "darwin" ? 4 : 2, font],
+    const result = await runInAppTask({ cli, execute, args: [drawingPath, { id, input: "mouse" }, template, process.platform === "darwin" ? 4 : 2, font, onlyClippedArea],
       timeoutMs: 180000, cleanupMs: 60000, onRequest: behaviorInputDriver(cli),
       onProgress: phase => { if (phase) process.stdout.write("Embed regressions: " + phase + "\n"); },
     });
@@ -29,6 +35,7 @@ export async function runEmbedRegressionsScenario({ cli, drawingPath }) {
   }
   assert.equal(consoleErrors.length, 0); assert.equal(splitWindowErrors(windowErrors).unexpected.length, 0);
   assert.ok(browserIdle.every(item => item.status === "passed"));
+  if (onlyClippedArea) assert.deepEqual(tests.map(result => result.testId), embedRegressionCaseIds.filter(id => id.endsWith(":clipped-area")));
   const failed = tests.filter(test => test.status === "failed");
   if (failed.length) {
     const error = new Error("Editor and embed regressions failed: " + failed.map(test => test.testId).join(", "));
@@ -281,6 +288,161 @@ async function exercise(c, env, template, modifier, context, font) {
     await key("Escape","Escape",27);
     check(JSON.stringify(view.getViewElements())===original,"area range inspection changed the scene");
     return { assertions: ["whole drawing exposes the outer-padding icon", "one small readout below each slider keeps native drag geometry fixed", "area range uses saved scene bounds and stays at 5100 during dragging", "outer padding is capped at 100 and legacy 750 remains intact until edited", "both padding sliders use one-unit steps", "drawing settings explain named frames and outline the rendered image", "native slider keys create a live export preview without writing", "Enter changes only the second repeated area reference", "one native undo restores the complete original source", "Escape cancels and removes the popup", "clicking another embed toolbar persists whole-drawing padding and retains the width alias", "a published drawing on the Markdown side of a drawing retains the padding preview across a window blur", "the drawing bytes are unchanged"] };
+  });
+
+  await c.case(`native:embed-regressions:${context}:clipped-area`, ["P02", "P05"], async () => {
+    const source = JSON.parse(template.match(/```json\n([\s\S]*?)\n```/)[1]);
+    const base = { ...source.elements[0], strokeWidth: 1, roughness: 0, roundness: null, fillStyle: "solid", opacity: 100 };
+    source.elements = [
+      { ...base, id: "blue", x: -40, y: -25, width: 80, height: 50, backgroundColor: "#1971c2", index: "a0" },
+      { ...base, id: "band", x: 108, y: 33, width: 12, height: 10, backgroundColor: "#e03131", index: "a1" },
+      { ...base, id: "crop", type: "ellipse", x: -120, y: -25, width: 240, height: 50, backgroundColor: "#2f9e44",
+        index: "a2", boundElements: [{ id: "label", type: "text" }] },
+      { ...base, id: "label", type: "text", x: -18, y: -10, width: 36, height: 20, backgroundColor: "transparent",
+        text: "Label", originalText: "Label", fontFamily: 1, fontSize: 16, lineHeight: 1.25, autoResize: true,
+        textAlign: "center", verticalAlign: "middle", containerId: "crop", index: "a3" },
+      { ...base, id: "diamond", type: "diamond", x: 400, y: 120, width: 100, height: 100, index: "a4" },
+      { ...base, id: "roundrect", type: "rectangle", x: 700, y: 120, width: 100, height: 100, angle: Math.PI / 4,
+        roundness: { type: 3 }, index: "a5" },
+    ];
+    const file = await create("assets/deep/Contour.excalidraw.md", template
+      .replace("excalidraw-plugin: parsed", "excalidraw-plugin: parsed\nexcalidraw-export-padding: 30\nexcalidraw-export-transparent: false")
+      .replace(/```json\n[\s\S]*?\n```/, "```json\n" + JSON.stringify(source) + "\n```"));
+    await c.waitFor(() => p.isExcalidrawFile(file), "contour drawing metadata");
+    const original = await app.vault.read(file);
+    const target = file.path + "#^clippedarea=crop";
+    const settings = { withTheme: false, withBackground: true, isMask: false };
+    const hidden = target + ",hideShape=true,padding=30";
+    const visible = await p.ea.createSVG(target + ",padding=30", false, settings);
+    const detached = await p.ea.renderMarkdownDrawingEmbed(hidden, { sourcePath: note.path, format: "svg", theme: "light" });
+    const svg = detached?.svg;
+    check(visible?.querySelector("mask[id]") && svg?.querySelector("mask[id]"), "both vector exports need an alpha mask");
+    check(svg.querySelector("text")?.textContent.includes("Label") &&
+      svg.querySelector("text").outerHTML === visible.querySelector("text")?.outerHTML, "hiding shape changed its bound text");
+    const defaultSize = (await p.ea.createSVG(target, false, settings)).viewBox.baseVal;
+    const tightSize = (await p.ea.createSVG(target + ",padding=0", false, settings)).viewBox.baseVal;
+    check(defaultSize.width === 300 && defaultSize.height === 110 &&
+      tightSize.width === 240 && tightSize.height === 50, "frontmatter padding or explicit zero is incorrect");
+    for (const id of ["missing", "label"]) {
+      check(await p.ea.renderMarkdownDrawingEmbed(file.path + "#^clippedarea=" + id, { sourcePath: note.path }) === null,
+        "an unavailable clipped area fell back to the full scene");
+    }
+    const raster = (element) => new win.Blob([element.outerHTML], { type: "image/svg+xml" });
+    for (const [blob, scale, shapeVisible, background] of [
+      [raster(visible), 1, true, true], [raster(svg), 1, false, true],
+      [await p.ea.createPNG(hidden, 2, settings), 2, false, true],
+      [await p.ea.createPNG(hidden, 1, { ...settings, withBackground: false }), 1, false, false],
+    ]) {
+      check(blob?.size > 0, "clipped-area export did not produce image data");
+      const url = win.URL.createObjectURL(blob);
+      const image = new win.Image();
+      image.src = url;
+      const canvas = doc.createElement("canvas");
+      try {
+        try { await image.decode(); }
+        catch (error) { throw new Error(`Could not decode clipped area ${blob.type} (${blob.size} bytes)`, { cause: error }); }
+        check(image.naturalWidth === 300 * scale && image.naturalHeight === 110 * scale, "contour viewport changed with export format");
+        canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+        const pixels = canvas.getContext("2d");
+        pixels.drawImage(image, 0, 0);
+        const pixel = (x, y) => [...pixels.getImageData((x + 150) * scale, (y + 55) * scale, 1, 1).data];
+        const band = pixel(113, 38), center = pixel(0, -15);
+        check(band[0] > 170 && band[1] < 100 && band[3] > 240, "off-axis content within the Euclidean offset band was lost");
+        check(pixel(115, 43)[3] === 0 && pixel(145, 49)[3] === 0, "offset mask leaked beyond the ellipse");
+        check(pixel(-75, 0)[3] === (background ? 255 : 0), "configured background was changed inside the contour");
+        check(shapeVisible ? center[1] > center[2] : center[2] > center[1], "the reference shape did not render in its normal stack position");
+      } finally { win.URL.revokeObjectURL(url); canvas.width = 0; }
+    }
+    for (const [id, padding, size, inside, outside] of [
+      ["diamond", 20, 140, [79, 5], [83, 2]],
+      ["roundrect", 0, 124, [62, 62], [1, 1]],
+    ]) {
+      const blob = await p.ea.createPNG(file.path + `#^clippedarea=${id},hideShape=true,padding=${padding}`, 1, settings);
+      const bitmap = await win.createImageBitmap(blob);
+      const canvas = doc.createElement("canvas");
+      try {
+        check(bitmap.width === size && bitmap.height === size, `${id} lost the tight viewport`);
+        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        const pixels = canvas.getContext("2d");
+        pixels.drawImage(bitmap, 0, 0);
+        check(pixels.getImageData(...inside, 1, 1).data[3] === 255 && pixels.getImageData(...outside, 1, 1).data[3] === 0,
+          `${id} contour did not preserve the rounded corner`);
+      } finally { bitmap.close(); canvas.width = 0; }
+    }
+
+    const token = `![[${file.path}#^clippedarea=crop,padding=30|200]]`;
+    const content = token + "\n\n" + token + "\n\nEnd\n";
+    const clipsNote = await create("notes/Clipped area.md", content);
+    p.settings.previewImageType = "SVG";
+    await open(clipsNote, "source");
+    const masks = () => [...root()?.querySelectorAll(".excalidraw-embedded-img mask[id]") ?? []];
+    await c.waitFor(() => masks().length === 2, "both inline clipped-area SVGs render");
+    check(masks()[0].id !== masks()[1].id, "inline SVG mask ids collide");
+    const toolbars = () => [...root()?.querySelectorAll('[data-excalidraw-embed-action="padding"]') ?? []];
+    await c.waitFor(() => toolbars().length === 2, "clipped area has padding controls without frames");
+    const checkbox = () => doc.querySelector(".excalidraw-embed-padding-popover input[type=checkbox]");
+    const openPadding = async () => {
+      const button = toolbars()[1];
+      button.closest(".excalidraw-embed-controls-frame").scrollIntoView({ block: "center" });
+      button.focus();
+      await click(button);
+    };
+    await openPadding();
+    await c.waitFor(() => checkbox()?.checked, "reference shape is visible by default");
+    await click(checkbox());
+    await c.waitFor(() => root()?.querySelector(".excalidraw-embed-padding-preview mask"), "visibility change previews before committing");
+    check(leaf.view.editor.getValue() === content, "preview wrote the source before closing");
+    await key("Escape", "Escape", 27);
+    check(leaf.view.editor.getValue() === content, "Escape saved the draft visibility");
+    await openPadding();
+    await c.waitFor(() => checkbox()?.checked, "reopen the original visibility");
+    await click(checkbox());
+    await key("Enter", "Enter", 13);
+    const expected = token + "\n\n" + token.replace(",padding=", ",hideShape=true,padding=") + "\n\nEnd\n";
+    await c.waitFor(() => leaf.view.editor.getValue() === expected, "visibility committed only the second embed and retained its padding");
+    leaf.view.editor.cm.focus();
+    await key("z", "KeyZ", 90, modifier);
+    await c.waitFor(() => leaf.view.editor.getValue() === content, "one undo restores the original link");
+    for (const type of ["SVGIMG", "PNG"]) {
+      p.settings.previewImageType = type;
+      await leaf.setViewState({ type: "empty", state: {} });
+      await open(clipsNote, "source");
+      await c.waitFor(() => images().length === 2 && images().every(image => image.tagName === "IMG" && decoded(image)),
+        `both clipped-area ${type} previews decode in Live Preview`);
+    }
+    check(await app.vault.read(file) === original, "clipped-area settings changed the destination drawing");
+    const view = await env.openDrawing("Contour consumer", {}, template);
+    const ea = p.ea.getAPI(view);
+    let imageId;
+    try {
+      imageId = await ea.addImage(0, 0, target + ",padding=30", false, false);
+      await ea.addElementsToView(false, true, true);
+    } finally { ea.destroy(); }
+    const scene = JSON.stringify(view.getViewElements());
+    await view.drawingImagePreview.open(imageId);
+    const popup = () => doc.querySelector(".excalidraw-drawing-preview-popover");
+    await c.waitFor(() => popup()?.querySelector("img")?.naturalWidth > 0, "nested clipped drawing preview decoded");
+    const visibility = [...popup().querySelectorAll(".setting-item")]
+      .find(item => item.querySelector(".setting-item-name")?.textContent === "Show reference shape");
+    const toggle = visibility?.querySelector(".checkbox-container");
+    check(toggle?.classList.contains("is-enabled"), "nested clipped-area shape is visible by default");
+    await click(toggle);
+    check(!toggle.classList.contains("is-enabled"), "nested visibility did not update its draft");
+    const select = popup().querySelector("select");
+    const switchView = value => {
+      select.value = value;
+      select.dispatchEvent(new win.Event("change", { bubbles: true }));
+    };
+    switchView("whole");
+    check(visibility.getBoundingClientRect().height === 0, "whole scene displayed a clipped-area option");
+    switchView("current");
+    check(visibility.getBoundingClientRect().height > 0 && !toggle.classList.contains("is-enabled"),
+      "returning to the current view did not restore the visibility draft");
+    await key("Escape", "Escape", 27);
+    check(!popup() && JSON.stringify(view.getViewElements()) === scene, "canceling nested preview changed the scene");
+    return { assertions: ["native SVG and PNG share the Euclidean ellipse offset", "sharp diamond offsets round their vertices", "rotated rounded rectangles use tight bounds", "background clips and bound text stays visible",
+      "default and zero padding, missing and unsupported targets", "inline masks are unique", "frameless toolbar previews, cancels and commits one undoable source change",
+      "nested preview restores the visibility draft on view changes and cancels without editing the scene"] };
   });
 
   await c.case(`native:embed-regressions:${context}:arrow-area`, ["P02", "P05"], async () => {

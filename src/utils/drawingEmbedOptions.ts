@@ -17,7 +17,8 @@ export function isDrawingImageReference(src: string): boolean {
 /** Resolve against the containing note, including same-file image references. */
 export function resolveDrawingEmbedTarget(app: App, src: string, sourcePath: string): TFile | null {
   if (!src) return null;
-  const filename = src.split("#", 1)[0];
+  const parts = getEmbeddedFilenameParts(src);
+  const filename = parts.hasClippedArearef ? parts.filepath : src.split("#", 1)[0];
   return filename ? app.metadataCache.getFirstLinkpathDest(filename, sourcePath)
     : isDrawingImageReference(src) ? app.vault.getFileByPath(sourcePath) : null;
 }

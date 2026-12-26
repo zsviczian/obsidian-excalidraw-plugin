@@ -3,7 +3,8 @@ import test from "node:test";
 import LZString from "lz-string";
 import { sourceHarness } from "./sourceHarness.mjs";
 
-const constants = { JSON_parse: value => JSON.parse(value.replaceAll("&#91;", "[")), MD_MARKDOWN_IMAGES: "Markdown Images" };
+const constants = { JSON_parse: value => JSON.parse(value.replaceAll("&#91;", "[")), MD_MARKDOWN_IMAGES: "Markdown Images",
+  ROUNDNESS: { LEGACY: 1, PROPORTIONAL_RADIUS: 2, ADAPTIVE_RADIUS: 3 } };
 const decompress = value => LZString.decompressFromBase64(value.replace(/\s/g, ""));
 const graph = sourceHarness({
   "src/constants/constants": constants, "../constants/constants": constants,
@@ -13,6 +14,7 @@ const graph = sourceHarness({
 });
 const { getDrawingPaddingMax } = await graph.importModule("src/utils/drawingPadding.ts");
 const { readDrawingPreviewElements } = await graph.importModule("src/utils/drawingPreviewScene.ts");
+const { getClippedArea, getSelectedClippedAreaShape } = await graph.importModule("src/utils/clippedAreaGeometry.ts");
 test.after(() => graph.close());
 const bounds = elements => ({ minX: Math.min(...elements.map(el => el.x)), minY: Math.min(...elements.map(el => el.y)),
   maxX: Math.max(...elements.map(el => el.x + el.width)), maxY: Math.max(...elements.map(el => el.y + el.height)) });
@@ -53,4 +55,37 @@ test("bounded drawing reads count decoded scene characters against the preview b
 
   assert.equal((await readDrawingPreviewElements(vault, file, json.length))[0].id, "area");
   await assert.rejects(readDrawingPreviewElements(vault, file, json.length - 1), /geometry exceeds the preview budget/);
+});
+
+test("clipped-area bounds follow translated and rotated ellipse, rectangle and diamond contours", () => {
+  const square = rect("shape", 20, -40, 100, 100, { angle: Math.PI / 4 });
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} should equal ${expected}`);
+  const sharp = getClippedArea(square);
+  close(sharp.width, 100 * Math.SQRT2);
+  const rounded = getClippedArea({ ...square, roundness: { type: constants.ROUNDNESS.ADAPTIVE_RADIUS } });
+  close(rounded.width, 87.5 * Math.SQRT2);
+  close(rounded.x + rounded.width / 2, 70);
+  close(rounded.y + rounded.height / 2, 10);
+  const ellipse = getClippedArea({ ...square, type: "ellipse", width: 240, height: 50 });
+  close(ellipse.width, Math.hypot(240, 50) / Math.SQRT2);
+  close(ellipse.height, ellipse.width);
+  const circle = getClippedArea({ ...square, type: "ellipse" });
+  close(circle.width, 100);
+  const diamond = { ...square, type: "diamond", angle: 0, width: 160, height: 80 };
+  close(getClippedArea(diamond).height, 80);
+  const roundedDiamond = getClippedArea({ ...diamond, roundness: { type: constants.ROUNDNESS.PROPORTIONAL_RADIUS } });
+  close(roundedDiamond.height, 80 - 41 / 8);
+});
+
+test("clipped-area authoring accepts a shape plus its own text and rejects independent or open elements", () => {
+  const shape = rect("shape", 0, 0, 100, 60, { angle: 0 });
+  const label = { type: "text", id: "label", containerId: shape.id };
+  assert.equal(getSelectedClippedAreaShape([label, shape]), shape);
+  assert.equal(getSelectedClippedAreaShape([shape, { ...label, containerId: "another" }]), undefined);
+  assert.equal(getSelectedClippedAreaShape([shape, { ...shape, id: "second" }]), undefined);
+  for (const invalid of [{ ...shape, type: "line" }, { ...shape, type: "image" }, { ...shape, width: 0 },
+    { ...shape, isDeleted: true }, { ...shape, type: "ellipse", arc: { start: 0, sweep: 1 } }]) {
+    assert.equal(getSelectedClippedAreaShape([invalid]), undefined);
+    assert.equal(getClippedArea(invalid), undefined);
+  }
 });

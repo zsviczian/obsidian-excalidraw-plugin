@@ -4,6 +4,8 @@ export type FILENAMEPARTS = {
   hasGroupref: boolean;
   hasTaskbone: boolean;
   hasArearef: boolean;
+  hasClippedArearef?: boolean;
+  hideShape?: boolean;
   hasFrameref: boolean;
   hasClippedFrameref: boolean;
   hasSectionref: boolean;

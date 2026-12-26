@@ -446,6 +446,7 @@ const replaceSVGColors = (
   // Modify the fill and stroke attributes of child nodes
   const childNodes = (node: ChildNode) => {
     if (isInstanceOfSVGElement(node)) {
+      if (node.tagName === "mask" && node.id.startsWith("excalidraw-area-mask-")) return;
       const oldFill = node.getAttribute("fill")?.toLocaleLowerCase();
       const oldStroke = node.getAttribute("stroke")?.toLocaleLowerCase();
 
@@ -641,6 +642,7 @@ export class EmbeddedFile {
         !(
           this.filenameparts.hasGroupref ||
           this.filenameparts.hasArearef ||
+          this.filenameparts.hasClippedArearef ||
           this.filenameparts.hasFrameref ||
           this.filenameparts.hasClippedFrameref ||
           this.filenameparts.blockref === "as-image" && this.plugin.isExcalidrawFile(this.file)
@@ -1029,7 +1031,7 @@ export class EmbeddedFilesLoader {
       depth + 1,
       getExportPadding(this.plugin, file),
     );
-    if (this.terminate) return { dataURL: "" as DataURL, hasSVGwithBitmap: false };
+    if (this.terminate || !generatedSVG) return { dataURL: "" as DataURL, hasSVGwithBitmap: false };
     const svg = replaceSVGColors(
       generatedSVG,
       inFile instanceof EmbeddedFile ? inFile.colorMap : null,
