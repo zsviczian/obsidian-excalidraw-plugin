@@ -505,6 +505,7 @@ builds against 11de891b. Native acceptance is tracked with the combined branch.
 | --- | --- | ---: | --- |
 | A4a | Guarded event and file manager startup after disposal. The delayed readiness tests first reproduced 11 late subscriptions, a click listener and a metadata scan. All six tests then passed, including live saves and file classification. | 4,673,975 | Reload while managers wait for readiness. |
 | A4b | Captured the key listener's document at effect attachment. Enter and Escape formerly reached a retired source after adoption. Both tests now pass through 25 two-way migrations. | 4,673,965 | Exercise editing in each destination with the original window still open. |
+| A5a | The drawer waiter transfers ownership to the file observer. Disable, destroy and repeat enable used to leave live observers. All five tests pass with one tag per drawing. | 4,673,954 | Toggle file tags before and after the mobile drawer opens. |
 
 ## Executive recommendation
 

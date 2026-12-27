@@ -84,10 +84,7 @@ export class ObserverManager {
       this.workspaceDrawerRightObserver.disconnect();
       this.workspaceDrawerRightObserver = null;
     }
-    if (this.fileExplorerObserver) {
-      this.fileExplorerObserver.disconnect();
-      this.fileExplorerObserver = null;
-    }
+    this.experimentalFileTypeDisplayToggle(false);
 
     this.plugin = null;
     this.app = null;
@@ -151,14 +148,12 @@ export class ObserverManager {
   }
 
   public experimentalFileTypeDisplayToggle(enabled: boolean) {
+    // The drawer waiter hands this slot to the file observer once containers exist.
+    this.fileExplorerObserver?.disconnect();
+    this.fileExplorerObserver = null;
     if (enabled) {
       void this.experimentalFileTypeDisplay();
-      return;
     }
-    if (this.fileExplorerObserver) {
-      this.fileExplorerObserver.disconnect();
-    }
-    this.fileExplorerObserver = null;
   }
 
   /**
@@ -222,7 +217,7 @@ export class ObserverManager {
       });
     };
 
-    this.fileExplorerObserver = DEBUGGING
+    const fileExplorerObserver = DEBUGGING
       ? new CustomMutationObserver(
           fileExplorerObserverFn,
           "fileExplorerObserver",
@@ -237,9 +232,11 @@ export class ObserverManager {
         return false;
       }
 
+      this.fileExplorerObserver?.disconnect();
+      this.fileExplorerObserver = fileExplorerObserver;
       containers.forEach((container) => {
         container.querySelectorAll(".nav-file-title").forEach(insertFiletype); //apply tags to items already shown
-        this.fileExplorerObserver.observe(container, {
+        fileExplorerObserver.observe(container, {
           childList: true,
           subtree: true,
           attributes: true,
@@ -254,6 +251,7 @@ export class ObserverManager {
       // On mobile, the file explorer lives inside drawers and may not be in the DOM yet.
       const waitForFileExplorer = new MutationObserver(
         (mutations, observer) => {
+          if (this.fileExplorerObserver !== observer) return;
           for (const mutation of mutations) {
             if (mutation.type !== "childList") {
               continue;
@@ -268,14 +266,12 @@ export class ObserverManager {
             if (!hasContainer) {
               continue;
             }
-            if (attachObserversToContainers()) {
-              observer.disconnect();
-              break;
-            }
+            if (attachObserversToContainers()) break;
           }
         },
       );
 
+      this.fileExplorerObserver = waitForFileExplorer;
       waitForFileExplorer.observe(mainDocument.body, {
         childList: true,
         subtree: true,
