@@ -3582,3 +3582,4 @@ This progress and action log records isolated builds against plugin `11de891b` (
 | Step | Source and build status | Evidence and highest-risk host check |
 | --- | --- | --- |
 | A3a | Passed, 4,673,926 bytes | Skip the text layout map when no live text exists. ID reads for 10,000 shapes and a second refresh with deleted-only text fell from 20,001 to zero. Verify text mode changes and bound label positions in main and popout views. |
+| A3b | Passed, 4,673,960 bytes | Skip the unique-ID index when the Markdown text registry is empty. Shape-only serialization reads fell from 30,000 to 10,000. Recheck links, compression and deleted records after save and reopen. |

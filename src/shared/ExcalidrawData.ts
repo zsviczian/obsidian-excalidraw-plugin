@@ -1669,33 +1669,29 @@ export class ExcalidrawData {
       outString += `\n^_dummy!_\n\n`;
     }
     const textElementLinks = new Map<string, string>();
-    const uniqueSceneElementsById = new Map<
-      string,
-      ExcalidrawElement | null
-    >();
-    for (const element of this.scene.elements) {
-      uniqueSceneElementsById.set(
-        element.id,
-        uniqueSceneElementsById.has(element.id) ? null : element,
-      );
-    }
-    for (const key of this.textElements.keys()) {
-      //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/566
-      const element = uniqueSceneElementsById.get(key) as Mutable<
-        ExcalidrawTextElement
-      > | null;
-      const elementString = this.textElements.get(key).raw;
-      if (
-        element &&
-        element.link &&
-        (!syncTextLinks || element.rawText === element.originalText)
-      ) {
-        //if(element[0].link.match(/^\[\[[^\]]*]]$/g)) { //apply this only to markdown links
-        textElementLinks.set(key, element.link);
-        //elementString = `%%***>>>text element-link:${element[0].link}<<<***%%` + elementString;
-        //}
+    if (this.textElements.size) {
+      // Only a unique scene match can contribute a text link (#566).
+      const uniqueSceneElementsById = new Map<string, ExcalidrawElement | null>();
+      for (const element of this.scene.elements) {
+        uniqueSceneElementsById.set(
+          element.id,
+          uniqueSceneElementsById.has(element.id) ? null : element,
+        );
       }
-      outString += `${elementString} ^${key}\n\n`;
+      for (const key of this.textElements.keys()) {
+        const element = uniqueSceneElementsById.get(key) as Mutable<
+          ExcalidrawTextElement
+        > | null;
+        const elementString = this.textElements.get(key).raw;
+        if (
+          element &&
+          element.link &&
+          (!syncTextLinks || element.rawText === element.originalText)
+        ) {
+          textElementLinks.set(key, element.link);
+        }
+        outString += `${elementString} ^${key}\n\n`;
+      }
     }
 
     if (this.elementLinks.size > 0 || textElementLinks.size > 0) {

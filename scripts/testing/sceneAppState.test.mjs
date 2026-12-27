@@ -275,6 +275,7 @@ test("shape-only serialization preserves the scene and exact Markdown header", t
     equations: new Map(), files: new Map(), markdownImages: new Map(),
   });
   t.diagnostic("Shape-only serializer ID reads: " + reads);
+  assert.equal(reads, elements.length, "only serialization reads a shape's ID");
   assert.equal(outString, "# Excalidraw Data\n\n## Text Elements\n## Element Links\n42: [[Keep]]\n\n");
   assert.equal(sceneJSONstring, JSON.stringify({ elements }, null, "\t"));
 });
