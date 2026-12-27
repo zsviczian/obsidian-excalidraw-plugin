@@ -960,7 +960,18 @@
             "node:scripts/testing/pdfImport.test.mjs::PDF loader renders missing PDF reference",
             "node:scripts/testing/pdfImport.test.mjs::PDF loader renders explicit PDF page",
             "node:scripts/testing/pdfImport.test.mjs::PDF loader renders explicit PDF crop",
-            "node:scripts/testing/pdfImport.test.mjs::the previous plain-PDF null-reference path fails the loader evidence"
+            "node:scripts/testing/pdfImport.test.mjs::the previous plain-PDF null-reference path fails the loader evidence",
+            "node:scripts/testing/pdfImport.test.mjs::PDF crop releases both canvases after copying rotation 0",
+            "node:scripts/testing/pdfImport.test.mjs::PDF crop releases both canvases after copying rotation 90",
+            "node:scripts/testing/pdfImport.test.mjs::PDF crop releases both canvases after copying rotation 180",
+            "node:scripts/testing/pdfImport.test.mjs::PDF crop releases both canvases after copying rotation 270",
+            "node:scripts/testing/pdfImport.test.mjs::PDF rendering releases every temporary canvas on cancel",
+            "node:scripts/testing/pdfImport.test.mjs::PDF rendering releases every temporary canvas on null",
+            "node:scripts/testing/pdfImport.test.mjs::PDF rendering releases every temporary canvas on throw",
+            "node:scripts/testing/pdfImport.test.mjs::PDF rendering releases every temporary canvas on render",
+            "node:scripts/testing/pdfImport.test.mjs::PDF rendering releases every temporary canvas on retry",
+            "node:scripts/testing/pdfImport.test.mjs::PDF rendering releases every temporary canvas on cache",
+            "node:scripts/testing/pdfImport.test.mjs::PDF PNGs retain bytes, metadata and render scale on fresh, warm and upgraded reads"
           ]
         },
         {
