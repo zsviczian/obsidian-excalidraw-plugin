@@ -86,7 +86,7 @@ test("clipped SVG and PNG cull distant vectors before export and preserve edge i
   const f = fixture();
   f.elements([
     ...Array.from({ length: 1000 }, (_, i) => box('far' + i, 5000 + i, 100, {
-      type: ['line', 'arrow', 'freedraw', 'text', 'rectangle'][i % 5], groupIds: ['group'], fontSize: 20,
+      type: ['line', 'arrow', 'freedraw', 'text', 'rectangle'][i % 5], groupIds: ['group'], fontSize: 20, angle: i % 2,
     })),
     box('corner', 0, 0), box('deleted', 100, 100, { isDeleted: true }),
     box('frame', 500, 500, { type: 'frame' }),

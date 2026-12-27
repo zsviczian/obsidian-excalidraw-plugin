@@ -1,7 +1,6 @@
 import type { ExcalidrawElement, ExcalidrawLineElement } from "@zsviczian/excalidraw/types/element/src/types";
-import { getCommonBoundingBox } from "src/constants/constants";
 import type { DrawingExportArea } from "src/types/clippedAreaTypes";
-import { getBoundTextElementId } from "./excalidrawElementUtils";
+import { estimateBounds, getBoundTextElementId } from "./excalidrawElementUtils";
 
 /** Allow for ink outside the geometric bounds, including the fork's frame titles and arrowheads. */
 function paintMargin(element: ExcalidrawElement): number {
@@ -62,15 +61,14 @@ export function getClippedAreaElements(
     const { x, y, width, height, type } = element;
     const margin = paintMargin(element);
     let minX = x, minY = y, maxX = x + width, maxY = y + height;
-    if (type === "line" || type === "arrow" || type === "freedraw") {
-      // The first point can be anywhere in a stroke's bounds. Reject distant
-      // strokes before the fork computes curved paths or rotates every point.
+    const stroke = type === "line" || type === "arrow" || type === "freedraw";
+    if (stroke || element.angle || width < 0 || height < 0) {
+      // Avoid computing curves or rotating points for distant elements. The
+      // first point of a stroke can be anywhere within its unrotated bounds.
       const label = type === "arrow" ? byId.get(getBoundTextElementId(element)) : undefined;
-      const reach = 2 * (Math.abs(width) + Math.abs(height)) + (label ? label.width + label.height : 0);
+      const reach = (stroke ? 2 : 1) * (Math.abs(width) + Math.abs(height)) + (label ? label.width + label.height : 0);
       if (!overlaps(x - reach, y - reach, x + reach, y + reach, margin)) return false;
-      ({ minX, minY, maxX, maxY } = getCommonBoundingBox(label ? [element, label] : [element]));
-    } else if (element.angle || width < 0 || height < 0) {
-      ({ minX, minY, maxX, maxY } = getCommonBoundingBox([element]));
+      [minX, minY, maxX, maxY] = estimateBounds(label ? [element, label] : [element]);
     }
     if (!overlaps(minX, minY, maxX, maxY, margin)) return false;
     if (!shape) return true;
