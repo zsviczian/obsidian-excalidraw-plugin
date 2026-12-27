@@ -1133,7 +1133,8 @@
             "node:scripts/testing/embedControls.source.test.mjs::toolbar compatibility events cannot activate the surrounding native table cell",
             "node:scripts/testing/embedControls.source.test.mjs::Escape, lost capture, stale source and visual replacement cancel without stale writes",
             "node:scripts/testing/embedControls.source.test.mjs::hiding embed actions closes toolbar sessions and leaves the existing resize control writable",
-            "node:scripts/testing/embedControls.source.test.mjs::the frame picker offers a checked clipping option only for an explicit frame"
+            "node:scripts/testing/embedControls.source.test.mjs::the frame picker offers a checked clipping option only for an explicit frame",
+            "node:scripts/testing/embedControls.source.test.mjs::another toolbar action dismisses the frame menu before running"
           ]
         },
         {

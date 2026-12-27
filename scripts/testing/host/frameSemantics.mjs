@@ -291,9 +291,13 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     leaf.view.editor.cm.focus(); await key("z", "KeyZ", 90, modifier);
     await c.waitFor(() => leaf.view.editor.getValue() === source, "frame picker single undo");
     await c.waitFor(() => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]'), "frame padding control");
+    const frameAction = frames()[2].querySelector('[data-excalidraw-embed-action="frame"]');
+    frameAction.focus(); await click(frameAction);
+    await c.waitFor(() => doc.querySelector(".menu .menu-item"), "frame menu is open before changing tools");
     frames()[2].querySelector('[data-excalidraw-embed-action="padding"]').focus();
     await click(frames()[2].querySelector('[data-excalidraw-embed-action="padding"]'));
-    await c.waitFor(() => doc.querySelector(".excalidraw-embed-padding-popover input"), "frame padding slider opens");
+    await c.waitFor(() => !doc.querySelector(".menu .menu-item") &&
+      doc.querySelector(".excalidraw-embed-padding-popover input"), "one click dismisses the frame menu and opens Area settings");
     await key("Home", "Home", 36); await key("ArrowUp", "ArrowUp", 38);
     await c.waitFor(() => frames()[2].querySelector(".excalidraw-embed-padding-preview svg"), "frame padding export preview");
     await key("Escape", "Escape", 27);
@@ -321,7 +325,7 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     await leaf.view.save();
     check(await app.vault.read(drawing) === drawingBytes, "embed controls mutated destination drawing");
     check((await yaml())["excalidraw-thumbnail"] === "Main, α", "embed frame picker changed drawing thumbnail");
-    return { assertions: ["scan-eye dropdown has defaults and all frames including unnamed", "marker selection uses its name and can switch to ID", "only owning occurrence changes with one Undo", "frame padding preview and cancel leave source unchanged", "destination thumbnail unchanged"] };
+    return { assertions: ["scan-eye dropdown has defaults and all frames including unnamed", "marker selection uses its name and can switch to ID", "only owning occurrence changes with one Undo", "one click switches from frame picker to Area settings", "frame padding preview and cancel leave source unchanged", "destination thumbnail unchanged"] };
   });
   await c.case(`native:frames:${context}:outer-padding`, ["P02","P05"], async () => {
     const outer = await env.create("Outer-padding.md", `![[${drawing.path}#^as-image,padding=0|200]]\n\n![[${drawing.path}#^as-image,padding=30|200]]\n\n![[${drawing.path}#^frame=,padding=30|200]]\n\nEnd`);

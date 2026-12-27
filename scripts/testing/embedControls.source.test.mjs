@@ -101,6 +101,25 @@ test("padding toolbar action requires both an area-rendering capability and a wr
   }
 });
 
+test("another toolbar action dismisses the frame menu before running", async () => {
+  const f = await fixture(undefined, false, true, [{ id: "frame-a", reference: "frame-a", name: "Main" }]);
+  const button = action => f.buttons.find(element => element.getAttribute("data-excalidraw-embed-action") === action);
+  try {
+    button("frame").fire("click");
+    button("open").fire("pointerdown");
+    assert.equal(f.menus[0].hidden, true, "close the menu before native mouse handling");
+    assert.equal(f.opens(), 0, "pointer down does not activate the next action");
+    button("open").fire("click");
+    assert.equal(f.opens(), 1);
+
+    button("frame").fire("click");
+    button("edit").fire("click");
+    assert.equal(f.menus[1].hidden, true, "keyboard activation also closes the menu");
+    assert.equal(f.selects(), 1);
+    assert.deepEqual(f.writes, []);
+  } finally { f.close(); }
+});
+
 test("the frame picker offers a checked clipping option only for an explicit frame", async () => {
   const frames = [{ id: "frame-a", reference: "frame-a", name: "Main" }];
   for (const [fragment, checked] of [["#^frame=Main,padding=10", false], ["#^clippedframe=frame-a", true], ["#^frame=", undefined], ["", undefined]]) {

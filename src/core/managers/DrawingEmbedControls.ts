@@ -120,8 +120,17 @@ export class DrawingEmbedControls extends MarkdownRenderChild {
       setIcon(element, icon);
       if (action === "preview") labelDrawingEmbedControl(element, label);
       else setTooltip(element, label);
-      owner.registerDomEvent(element, "pointerdown", event => event.stopPropagation());
-      owner.registerDomEvent(element, "click", event => { event.preventDefault(); event.stopPropagation(); callback(event); });
+      const dismissFrameMenu = () => { if (action !== "frame") this.frameMenu?.hide(); };
+      owner.registerDomEvent(element, "pointerdown", event => {
+        event.stopPropagation();
+        dismissFrameMenu();
+      });
+      owner.registerDomEvent(element, "click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissFrameMenu();
+        callback(event);
+      });
       return element;
     };
     button("preview", "expand", t("EMBED_PREVIEW_TITLE"), event => {
