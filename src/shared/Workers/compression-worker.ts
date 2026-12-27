@@ -47,10 +47,18 @@ self.onmessage = function(e) {
 `;
 
 let worker: Worker | null = null;
+let workerURL: string | null = null;
 
 export function initCompressionWorker() {
   if (!worker) {
-    worker = new Worker(createWorkerBlob(workerCode));
+    const url = createWorkerBlob(workerCode);
+    try {
+      worker = new Worker(url);
+      workerURL = url;
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
   }
 }
 
@@ -106,18 +114,20 @@ export async function runCompressionWorker(
 }
 
 export function terminateCompressionWorker() {
-  worker.terminate();
+  worker?.terminate();
   worker = null;
+  if (workerURL) URL.revokeObjectURL(workerURL);
+  workerURL = null;
 }
 
 export let IS_WORKER_SUPPORTED = false;
 function canCreateWorkerFromBlob() {
+  let url: string | undefined;
   try {
     const blob = new Blob(["self.onmessage = function() {}"]);
-    const url = URL.createObjectURL(blob);
+    url = URL.createObjectURL(blob);
     const worker = new Worker(url);
     worker.terminate();
-    URL.revokeObjectURL(url);
     IS_WORKER_SUPPORTED = true;
   } catch (error) {
     console.error(
@@ -126,6 +136,8 @@ function canCreateWorkerFromBlob() {
       error,
     );
     IS_WORKER_SUPPORTED = false;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
   }
 }
 canCreateWorkerFromBlob();
