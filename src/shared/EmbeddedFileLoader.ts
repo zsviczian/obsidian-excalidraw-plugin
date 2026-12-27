@@ -2111,6 +2111,10 @@ export class EmbeddedFilesLoader {
       const pageNum = isNaN(linkParts.page) ? 1 : (linkParts.page ?? 1);
       const requestedScale =
         options?.pdfScale ?? this.plugin.settings.pdfScale;
+      const encodePNG = async (blob: Blob): Promise<DataURL> =>
+        blob.type === "image/png"
+          ? blobToDataURL(blob)
+          : `data:image/png;base64,${await blobToBase64(blob)}` as DataURL;
       const shouldUseCache =
         !this.beforeFileRead && !options?.bypassCache &&
         getImageCache().isReady() &&
@@ -2157,7 +2161,7 @@ export class EmbeddedFilesLoader {
           options?.onStaleCacheHit?.({ kind: "reload" });
         }
         return [
-          `data:image/png;base64,${await blobToBase64(cachedData.blob)}` as DataURL,
+          await encodePNG(cachedData.blob),
           cachedData.size,
           cachedData.pdfPageViewProps,
           cachedScale,
@@ -2321,7 +2325,7 @@ export class EmbeddedFilesLoader {
             resolve(pngBlob);
           });
         });
-        const base64 = await blobToBase64(blob);
+        const dataURL = await encodePNG(blob);
         if (shouldUseCache) {
           getImageCache().addImageToCache(cacheKey, "", blob, {
             renderScale: requestedScale,
@@ -2330,7 +2334,7 @@ export class EmbeddedFilesLoader {
           });
         }
         return [
-          `data:image/png;base64,${base64}` as DataURL,
+          dataURL,
           { width, height },
           viewProps,
           requestedScale,

@@ -293,6 +293,9 @@ test("PDF PNGs retain bytes, metadata and render scale on fresh, warm and upgrad
     );
     assert.deepEqual(next.pages, []);
     assert.deepEqual(next.writes, []);
+    const encoder = mime === "image/png" ? "reader" : "binary";
+    assert.deepEqual(first.encoders, [encoder]);
+    assert.deepEqual(next.encoders, [encoder]);
     const upgraded = await next.subject.pdfToDataURL(
       pdf,
       { page: 1 },
@@ -301,5 +304,6 @@ test("PDF PNGs retain bytes, metadata and render scale on fresh, warm and upgrad
     assert.equal(upgraded[3], 3);
     assert.equal(upgraded[4], false);
     assert.equal(next.writes.length, 1);
+    assert.deepEqual(next.encoders, [encoder, "reader"]);
   }
 });
