@@ -7,7 +7,7 @@ import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs"
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
-export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "clipped-area", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
+export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "clipped-area", "markdown-height", "markdown-math", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
 
 export async function runEmbedRegressionsScenario({ cli, drawingPath, onlyClippedArea = false }) {
   const template = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
@@ -769,6 +769,34 @@ async function exercise(c, env, template, modifier, context, font) {
       }
     }
     return { assertions: ["SVG height matches rendered flow for both wrapping tables and mixed Markdown, with padding counted once"], records };
+  });
+
+  await c.case(`native:embed-regressions:${context}:markdown-math`, ["P05"], async () => {
+    const loader = p.ea.getEmbeddedFilesLoader(false);
+    const samples = [];
+    for (const expression of ["x+y", "x+y+z=42", "x+y+z=42"]) {
+      const result = await loader.renderMarkdownToSVG(note, "Before $" + expression + "$ after", {
+        width: 410, fontFamily: "", fontColor: "", border: { enabled: false, color: "" },
+        css: "", paddingBottom: 8,
+      });
+      const text = await (await win.fetch(result.dataURL)).text();
+      const root = new win.DOMParser().parseFromString(text, "image/svg+xml");
+      const host = root.querySelector(".excalidraw-md-host");
+      check(host?.textContent.includes("Before") && host.textContent.includes("after"), "Markdown prose lost");
+      const math = host.querySelector("mjx-container");
+      check(math && math.querySelectorAll("mjx-c, use, path").length >= expression.length,
+        "Missing rendered formula glyphs for " + expression);
+      if (math.querySelector("mjx-c")) {
+        check(text.includes(".excalidraw-md-host mjx-"), "Missing scoped MathJax CHTML rules");
+      }
+      const decoded = new win.Image();
+      decoded.src = result.dataURL;
+      await decoded.decode();
+      check(decoded.naturalWidth === 410 && decoded.naturalHeight > 8, "Markdown equation image did not decode");
+      samples.push(decoded.naturalHeight);
+    }
+    check(samples[1] === samples[2], "Warm formula dimensions changed");
+    return { assertions: ["Math and surrounding prose survive new glyphs and warm reuse", "owner-window SVG decoding"], samples };
   });
 
   await c.case(`native:embed-regressions:${context}:markdown-paste`, ["P02"], async () => {

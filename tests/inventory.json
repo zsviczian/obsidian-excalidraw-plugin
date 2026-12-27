@@ -2874,6 +2874,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/markdownMathStyles.test.mjs",
+      "mode": "isolated-or-extracted"
+    },
+    {
       "path": "scripts/testing/nativeRepositoryRoot.test.mjs",
       "mode": "direct-module-or-tooling"
     },

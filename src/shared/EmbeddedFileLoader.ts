@@ -2967,6 +2967,9 @@ const scopeAndInlineMathJaxCSS = (
     return result;
   })();
 
+  // The main document's glyph sheet only grows. Older snapshots contain
+  // complete inlined fonts and remain available to their in-flight callers.
+  mjxScopedStyleCache.clear();
   mjxScopedStyleCache.set(cacheKey, work);
   return work;
 };
