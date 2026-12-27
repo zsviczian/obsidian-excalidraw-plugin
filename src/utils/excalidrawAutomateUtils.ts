@@ -305,6 +305,7 @@ export function _measureText(
 type DrawingTemplateOverride = {
   file: TFile;
   current: () => boolean;
+  scene?: ReturnType<ExcalidrawView["getScene"]>;
   loadAssets?: (data: ExcalidrawData, ids?: ReadonlySet<FileId>) => Promise<FileData[]>;
   mapLink?: (link: string, drawing: TFile) => string | null;
 };
@@ -341,10 +342,6 @@ export async function getTemplate(
     return { elements: [], appState: {}, frontmatter: "", files: {}, hasSVGwithBitmap, plaintext: "" };
   }
 
-  const data = (await vault.read(file))
-    .replaceAll("\r\n", "\n")
-    .replaceAll("\r", "\n");
-  const excalidrawData: ExcalidrawData = new ExcalidrawData(plugin);
   const exportLinks = (elements: ExcalidrawElement[]): ExcalidrawElement[] => {
     if (override?.mapLink) {
       return elements.map(element => element.link ? { ...element, link: override.mapLink(element.link, file) } : element);
@@ -358,16 +355,17 @@ export async function getTemplate(
     ? Math.max(0, filenameParts.padding ?? exportPadding ?? getExportPadding(plugin, file)) : undefined;
   const unavailable = (): Awaited<ReturnType<typeof getTemplate>> =>
     ({ elements: [], appState: {}, frontmatter: "", files: {}, hasSVGwithBitmap, plaintext: "" });
-  const selectAreaElements = (elements: ExcalidrawElement[], area: DrawingExportArea) => {
-    if (!area.clip) return getElementsInArea(elements, area, { margin: filenameParts.padding });
-    // Keep frame ancestry, bound text and rough strokes intact. Only cull images by their painted viewport.
-    const images = elements.filter(element => element.type === "image" && !element.isDeleted);
-    const visibleImages = new Set(getElementsInArea(images, area, { margin: clippedAreaPadding + 1 }).map(element => element.id));
-    return elements.filter(element => element.type !== "image" || visibleImages.has(element.id))
-      .map(element => filenameParts.hideShape && element.id === area.id ? { ...element, opacity: 0 } : element);
-  };
   const getAreaFileIds = (elements: ExcalidrawElement[]) => new Set(elements.flatMap(element =>
     element.type === "image" ? [element.fileId] : []));
+  if (override?.scene) {
+    checkCurrent();
+    const { elements, appState, files } = override.scene;
+    const { area, content } = getDrawingReferenceContent(plugin, filenameParts, [...elements], clippedAreaPadding);
+    if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
+    return { ...unavailable(), elements: exportLinks(content), appState, files, area, clippedAreaPadding };
+  }
+  const data = (await vault.read(file)).replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+  const excalidrawData = new ExcalidrawData(plugin);
   try {
     checkCurrent();
     if (file.extension === "excalidraw") {
@@ -376,7 +374,7 @@ export async function getTemplate(
       const { elements, appState } = excalidrawData.scene;
       const area = getAreaReference(filenameParts, elements);
       if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
-      const selected = area ? selectAreaElements(elements, area) : elements;
+      const selected = area ? getAreaElements(elements, area, filenameParts, clippedAreaPadding) : elements;
       if (override?.loadAssets) {
         excalidrawData.scene.files = {};
         for (const asset of await override.loadAssets(excalidrawData, area?.clip ? getAreaFileIds(selected) : undefined)) {
@@ -409,54 +407,9 @@ export async function getTemplate(
     const implicit = !(filenameParts.hasBlockref || filenameParts.hasSectionref) || filenameParts.blockref === "as-image";
     const thumbnail = drawingThumbnail && implicit ? resolveThumbnailFrame(scene.elements, readFrameProperty(data)) : null;
 
-    let groupElements: ExcalidrawElement[] = scene.elements;
-    if (filenameParts.hasGroupref) {
-      const el = filenameParts.hasSectionref
-        ? getTextElementsMatchingQuery(
-            scene.elements,
-            [`# ${filenameParts.sectionref}`],
-            true,
-          )
-        : scene.elements.filter(
-            (el: ExcalidrawElement) => el.id === filenameParts.blockref,
-          );
-      if (el.length > 0) {
-        groupElements = plugin.ea.getElementsInTheSameGroupWithElement(
-          el[0],
-          scene.elements,
-          true,
-        );
-      }
-    }
-    if ((filenameParts.hasFrameref || filenameParts.hasClippedFrameref) && !(filenameParts.hasFrameref && (filenameParts.blockref ?? filenameParts.sectionref) === "")) {
-      const el = getFrameBasedOnFrameNameOrId(
-        filenameParts.blockref ?? filenameParts.sectionref,
-        scene.elements,
-      );
-      if (el && el.type === "frame" && el.frameRole === "marker") {
-        const rect = cloneElement(el);
-        rect.type = "rectangle";
-        rect.id = nanoid();
-        rect.opacity = 0;
-        rect.roundness = null;
-        rect.roughness = 0;
-        rect.strokeWidth = 0.1;
-        rect.fillStyle = "solid";
-        scene.elements.push(rect);
-        groupElements = getElementsInArea(scene.elements, rect).concat(el);
-      } else {
-        groupElements = plugin.ea.getElementsInFrame(
-          el,
-          scene.elements,
-          filenameParts.hasClippedFrameref,
-        );
-      }
-    }
-    const area = getAreaReference(filenameParts, scene.elements);
+    const { area, content } = getDrawingReferenceContent(plugin, filenameParts, scene.elements, clippedAreaPadding);
     if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
-    if (area) {
-      groupElements = selectAreaElements(scene.elements, area);
-    }
+    let groupElements = content;
 
     if (filenameParts.hasTaskbone) {
       groupElements = groupElements.filter(
@@ -538,6 +491,52 @@ export async function getTemplate(
   } finally {
     excalidrawData.destroy();
   }
+}
+
+function getDrawingReferenceContent(
+  plugin: ExcalidrawPlugin,
+  reference: ReturnType<typeof getEmbeddedFilenameParts>,
+  elements: ExcalidrawElement[],
+  clippedPadding?: number,
+) {
+  const area = getAreaReference(reference, elements);
+  if (area) return { area, content: getAreaElements(elements, area, reference, clippedPadding) };
+  const id = reference.blockref ?? reference.sectionref;
+  if (reference.hasGroupref) {
+    const anchor = reference.hasSectionref
+      ? getTextElementsMatchingQuery(elements, [`# ${id}`], true)[0]
+      : elements.find(element => element.id === id);
+    if (anchor) return { area, content: plugin.ea.getElementsInTheSameGroupWithElement(anchor, elements, true) };
+  }
+  if (reference.hasClippedFrameref || (reference.hasFrameref && id !== "")) {
+    const frame = getFrameBasedOnFrameNameOrId(id, elements);
+    if (frame?.type === "frame" && frame.frameRole === "marker") {
+      const rect = cloneElement(frame);
+      rect.type = "rectangle";
+      rect.id = nanoid();
+      rect.opacity = 0;
+      rect.roundness = null;
+      rect.roughness = 0;
+      rect.strokeWidth = 0.1;
+      rect.fillStyle = "solid";
+      elements.push(rect);
+      return { area, content: getElementsInArea(elements, rect).concat(frame) };
+    }
+    return { area, content: plugin.ea.getElementsInFrame(frame, elements, reference.hasClippedFrameref) };
+  }
+  return { area, content: elements };
+}
+
+function getAreaElements(
+  elements: ExcalidrawElement[], area: DrawingExportArea,
+  reference: ReturnType<typeof getEmbeddedFilenameParts>, clippedPadding?: number,
+): ExcalidrawElement[] {
+  if (!area.clip) return getElementsInArea(elements, area, { margin: reference.padding });
+  // Keep frame ancestry, bound text and rough strokes intact. Only cull images by their painted viewport.
+  const images = elements.filter(element => element.type === "image" && !element.isDeleted);
+  const visibleImages = new Set(getElementsInArea(images, area, { margin: clippedPadding + 1 }).map(element => element.id));
+  return elements.filter(element => element.type !== "image" || visibleImages.has(element.id))
+    .map(element => reference.hideShape && element.id === area.id ? { ...element, opacity: 0 } : element);
 }
 
 function getAreaReference(

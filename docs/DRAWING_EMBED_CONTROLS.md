@@ -38,9 +38,12 @@ Padding is independent of the selected view. For example,
 scene with that padding. Switching views retains the padding override. Thumbnail
 contents stay clipped to the original frame rectangle before padding is added.
 
-Select one rectangle, ellipse, or diamond and choose **Clipped Area** in
-**Set link alias**. The embed shows the drawing inside the selected shape and is
-transparent outside the contour. **Outer padding** expands that contour in scene
+Select a rectangle, ellipse, diamond, or closed line polygon and choose
+**Clipped Area** in **Copy image reference**. A group uses its largest supported
+clipping shape. Select a specific member to use its contour. The dialog shows the
+Markdown it will copy. **Copy as embed** adds the image preview and the `!` before
+the link. The embed shows the drawing inside the contour with a transparent
+exterior. **Outer padding** expands that contour in scene
 units and can reveal nearby content. The same popover includes **Show reference
 shape**. Turn it off to reveal the drawing under the shape while keeping its
 bound text visible. For example,

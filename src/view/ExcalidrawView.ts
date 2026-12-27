@@ -295,6 +295,7 @@ import { FileData } from "src/types/embeddedFileLoaderTypes";
 import { UIMode } from "src/shared/Dialogs/UIModeSettingComponent";
 import { UIModeSettings } from "src/shared/Dialogs/UIModeSettings";
 import { copyLinkToSelectedElementToClipboard } from "src/shared/Dialogs/copyLinkToSelectedElement";
+import { getDrawingEmbedAppearance } from "src/utils/drawingEmbedOptions";
 import { getPDFCropRect } from "src/utils/PDFUtils";
 import {
   CaptureUpdateActionType,
@@ -302,6 +303,7 @@ import {
   EphemeralIncrement,
 } from "@zsviczian/excalidraw/types/element/src";
 import {
+  createSVG,
   getTextElementsMatchingQuery,
   getFrameElementsMatchingQuery,
   getElementsWithLinkMatchingQuery,
@@ -7441,7 +7443,7 @@ export default class ExcalidrawView
         contextMenuActions.push([
           renderContextMenuAction(
             React,
-            t("COPY_ELEMENT_LINK"),
+            t("COPY_IMAGE_REFERENCE"),
             () => this.copyLinkToSelectedElementToClipboard(""),
             onClose,
             "copyElementLink",
@@ -8190,13 +8192,14 @@ export default class ExcalidrawView
     return elements.filter(element => ids.has(element.id));
   }
 
-  /**
-   *
-   * @param prefix - defines the default button.
-   * @returns
-   */
+  /** Open the copy dialog and render its preview from the live scene. */
   public copyLinkToSelectedElementToClipboard(prefix: string) {
-    void copyLinkToSelectedElementToClipboard(this, prefix);
+    const file = this.file;
+    copyLinkToSelectedElementToClipboard(this, prefix, (target, owner, current) => {
+      const { settings, theme } = getDrawingEmbedAppearance(this.plugin, file, owner);
+      return createSVG(target, true, { ...settings, skipInliningFonts: false }, undefined, theme, undefined, undefined, [],
+        this.plugin, 0, undefined, undefined, false, true, undefined, { file, current, scene: this.getScene() });
+    });
   }
 
   public updateScene(

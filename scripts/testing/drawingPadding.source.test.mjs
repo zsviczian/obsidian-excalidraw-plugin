@@ -4,7 +4,8 @@ import LZString from "lz-string";
 import { sourceHarness } from "./sourceHarness.mjs";
 
 const constants = { JSON_parse: value => JSON.parse(value.replaceAll("&#91;", "[")), MD_MARKDOWN_IMAGES: "Markdown Images",
-  ROUNDNESS: { LEGACY: 1, PROPORTIONAL_RADIUS: 2, ADAPTIVE_RADIUS: 3 } };
+  ROUNDNESS: { LEGACY: 1, PROPORTIONAL_RADIUS: 2, ADAPTIVE_RADIUS: 3 },
+  getCommonBoundingBox: ([element]) => ({ minX: element.x - 100, maxX: element.x, minY: element.y, maxY: element.y + 80 }) };
 const decompress = value => LZString.decompressFromBase64(value.replace(/\s/g, ""));
 const graph = sourceHarness({
   "src/constants/constants": constants, "../constants/constants": constants,
@@ -88,4 +89,28 @@ test("clipped-area authoring accepts a shape plus its own text and rejects indep
     assert.equal(getSelectedClippedAreaShape([invalid]), undefined);
     assert.equal(getClippedArea(invalid), undefined);
   }
+});
+
+test("a selected group uses its largest clipping shape while a directly selected member keeps its ID", () => {
+  const first = rect("first", 0, 0, 45, 50, { angle: 0, groupIds: ["inside", "outer"] });
+  const largest = rect("largest", 0, 0, 100, 60, { angle: 0, groupIds: ["outer"] });
+  const annotation = { id: "annotation", type: "text", width: 200, height: 100, groupIds: ["outer"] };
+  assert.equal(getSelectedClippedAreaShape([first, annotation, largest]), largest);
+  assert.equal(getSelectedClippedAreaShape([first]), first);
+  assert.equal(getSelectedClippedAreaShape([first, { ...largest, groupIds: ["unrelated"] }]), undefined);
+});
+
+test("closed lines define polygon contours with negative points, rotation and the renderer's rounding", () => {
+  const polygon = rect("triangle", 150, 100, 100, 80, { type: "line", angle: 0,
+    points: [[0, 0], [-100, 0], [-30, 80], [0, 0]] });
+  const outline = getClippedArea(polygon);
+  assert.deepEqual([outline.x, outline.y, outline.width, outline.height], [50, 100, 100, 80]);
+  assert.equal(outline.clip.path, "M 50 -40 L -50 -40 L 20 40 L 50 -40 Z");
+  const turned = getClippedArea({ ...polygon, angle: Math.PI / 2 });
+  assert.ok(Math.abs(turned.width - 80) < 1e-8 && Math.abs(turned.height - 100) < 1e-8);
+  const rounded = getClippedArea({ ...polygon, roundness: { type: constants.ROUNDNESS.PROPORTIONAL_RADIUS } });
+  assert.match(rounded.clip.path, / C /);
+  assert.ok(rounded.height > 80);
+  assert.equal(getClippedArea({ ...polygon, points: polygon.points.slice(0, -1) }), undefined);
+  assert.equal(getClippedArea({ ...polygon, points: [[0, 0], [25, 30], [50, 60], [0, 0]] }), undefined);
 });

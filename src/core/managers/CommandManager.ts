@@ -1251,7 +1251,7 @@ export class CommandManager {
       name: t("INSERT_LINK_TO_ELEMENT_AREA_CLIPPED"),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (!view?.excalidrawAPI || !getSelectedClippedAreaShape(view.getViewSelectedElements())) return false;
+        if (!view?.excalidrawAPI || !getSelectedClippedAreaShape(view.getViewSelectedElements(false))) return false;
         if (!checking) view.copyLinkToSelectedElementToClipboard(CLIPPED_AREA_PREFIX);
         return true;
       },

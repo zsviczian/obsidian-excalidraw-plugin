@@ -304,6 +304,8 @@ async function exercise(c, env, template, modifier, context, font) {
       { ...base, id: "diamond", type: "diamond", x: 400, y: 120, width: 100, height: 100, index: "a4" },
       { ...base, id: "roundrect", type: "rectangle", x: 700, y: 120, width: 100, height: 100, angle: Math.PI / 4,
         roundness: { type: 3 }, index: "a5" },
+      { ...base, id: "polygon", type: "line", x: 960, y: 120, width: 100, height: 100, index: "a6",
+        points: [[0, 0], [100, 0], [30, 100], [0, 0]], polygon: true },
     ];
     const file = await create("assets/deep/Contour.excalidraw.md", template
       .replace("excalidraw-plugin: parsed", "excalidraw-plugin: parsed\nexcalidraw-export-padding: 30\nexcalidraw-export-transparent: false")
@@ -356,6 +358,7 @@ async function exercise(c, env, template, modifier, context, font) {
     for (const [id, padding, size, inside, outside] of [
       ["diamond", 20, 140, [79, 5], [83, 2]],
       ["roundrect", 0, 124, [62, 62], [1, 1]],
+      ["polygon", 0, 100, [30, 30], [90, 85]],
     ]) {
       const blob = await p.ea.createPNG(file.path + `#^clippedarea=${id},hideShape=true,padding=${padding}`, 1, settings);
       const bitmap = await win.createImageBitmap(blob);
@@ -440,9 +443,80 @@ async function exercise(c, env, template, modifier, context, font) {
       "returning to the current view did not restore the visibility draft");
     await key("Escape", "Escape", 27);
     check(!popup() && JSON.stringify(view.getViewElements()) === scene, "canceling nested preview changed the scene");
+    const grouped = [
+      { ...source.elements.find(element => element.id === "diamond"), id: "small-member", x: 0, y: 200,
+        width: 40, height: 40, groupIds: ["modal-group"] },
+      { ...source.elements.find(element => element.id === "polygon"), id: "large-member", x: 70, y: 200,
+        groupIds: ["modal-group"] },
+    ];
+    const consumerFile = view.file;
+    const gallery = () => doc.querySelector(".excalidraw-copy-image-reference");
+    const code = () => gallery()?.querySelector("code")?.textContent;
+    const imageReady = () => gallery()?.querySelector("img")?.naturalWidth > 0;
+    view.excalidrawAPI.updateScene({ elements: [...view.getViewElements(), ...view.packages.excalidrawLib.restoreElements(grouped, null)],
+      captureUpdate: "NEVER" });
+    await c.waitFor(() => grouped.every(member => view.getViewElements().some(element => element.id === member.id)), "group members enter the live scene");
+    const changeSelection = async ids => {
+      const single = ids.length === 1;
+      view.excalidrawAPI.updateScene({
+        appState: { selectedElementIds: Object.fromEntries(ids.map(id => [id, true])),
+          editingGroupId: single ? "modal-group" : null, selectedGroupIds: single ? {} : { "modal-group": true } },
+        captureUpdate: "NEVER", forceFlushSync: true,
+      });
+      try {
+        await c.waitFor(() => JSON.stringify(view.getViewSelectedElements(false).map(element => element.id)) === JSON.stringify(ids),
+          "the requested group member selection reached the drawing view");
+      } catch (error) {
+        throw new Error("Group selection remained " + JSON.stringify(view.excalidrawAPI.getAppState().selectedElementIds), { cause: error });
+      }
+    };
+    const waitForReferenceImage = async message => {
+      try { await c.waitFor(imageReady, message); }
+      catch (error) {
+        const dialog = gallery();
+        throw new Error(message + ": " + JSON.stringify({ code: code(), mounted: Boolean(dialog),
+          status: dialog?.querySelector('[role="status"]')?.textContent,
+          hasImageSource: Boolean(dialog?.querySelector("img")?.getAttribute("src")) }), { cause: error });
+      }
+    };
+    await changeSelection(["small-member"]);
+    view.copyLinkToSelectedElementToClipboard("clippedarea=");
+    await waitForReferenceImage("a directly selected group member previews from the live scene");
+    check(code()?.includes("#^clippedarea=small-member"), "direct selection chose a different member of the group");
+    await key("Escape", "Escape", 27);
+    await changeSelection(["small-member", "large-member"]);
+    view.copyLinkToSelectedElementToClipboard("clippedarea=");
+    await waitForReferenceImage("a group selection previews its polygon");
+    check(code()?.includes("#^clippedarea=large-member"), "group selection missed its largest clipping shape");
+    const alias = gallery().querySelector('[aria-label="Alias"]');
+    alias.value = "200";
+    alias.dispatchEvent(new win.Event("input", { bubbles: true }));
+    const embed = gallery().querySelector('.checkbox-container[aria-label="Copy as embed"]');
+    await click(embed);
+    check(code() === `[[${consumerFile.path}#^clippedarea=large-member|200]]` && !gallery().querySelector("img").hasAttribute("src"),
+      "link format or preview visibility did not follow the embed toggle");
+    await click(embed);
+    await click(gallery().querySelector('.checkbox-container[aria-label="Show reference shape"]'));
+    await waitForReferenceImage("the visibility toggle rerenders the cropped image");
+    const expectedCode = `![[${consumerFile.path}#^clippedarea=large-member,hideShape=true|200]]`;
+    check(code() === expectedCode, "Markdown preview lost the alias or the visibility override");
+    const clipboard = win.navigator.clipboard;
+    const write = Object.getOwnPropertyDescriptor(clipboard, "writeText");
+    const copies = [];
+    Object.defineProperty(clipboard, "writeText", { configurable: true, value: async value => { copies.push(value); } });
+    try {
+      await click(gallery().querySelector('button[type="submit"]'));
+      await c.waitFor(() => copies.length === 1 && !gallery(), "Copy writes the previewed Markdown and closes the modal");
+      check(copies[0] === expectedCode, "the clipboard received different Markdown from the code preview");
+    } finally {
+      if (write) Object.defineProperty(clipboard, "writeText", write);
+      else delete clipboard.writeText;
+    }
     return { assertions: ["native SVG and PNG share the Euclidean ellipse offset", "sharp diamond offsets round their vertices", "rotated rounded rectangles use tight bounds", "background clips and bound text stays visible",
       "default and zero padding, missing and unsupported targets", "inline masks are unique", "frameless toolbar previews, cancels and commits one undoable source change",
-      "nested preview restores the visibility draft on view changes and cancels without editing the scene"] };
+      "nested preview restores the visibility draft on view changes and cancels without editing the scene",
+      "closed line polygons clip in PNG", "a single group member and the largest shape in a whole group preview from the live scene",
+      "the embed toggle, alias and visibility update the Markdown and image previews and Copy writes the exact previewed text"] };
   });
 
   await c.case(`native:embed-regressions:${context}:arrow-area`, ["P02", "P05"], async () => {

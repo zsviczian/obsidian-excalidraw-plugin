@@ -988,11 +988,28 @@ End Obsidian Sheets Plus support
   }
 }
 
-.excalidraw-copylinkprompt-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  margin-top: 0.5em;
+.excalidraw-copy-image-reference pre {
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.excalidraw-copy-reference-preview {
+  display: grid;
+  justify-items: center;
+  color: var(--text-muted);
+}
+
+.excalidraw-copy-reference-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 28vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
 }
 
 .excalidraw-pdfexportsettings-colorinput {

@@ -361,7 +361,9 @@
             "node:scripts/testing/drawingPadding.source.test.mjs::area range covers off-center scene edges beyond 2000 and ignores deleted elements",
             "node:scripts/testing/drawingPadding.source.test.mjs::padding geometry reads plain, compressed and legacy saved scenes without resolving embeds",
             "node:scripts/testing/drawingPadding.source.test.mjs::clipped-area bounds follow translated and rotated ellipse, rectangle and diamond contours",
-            "node:scripts/testing/drawingPadding.source.test.mjs::clipped-area authoring accepts a shape plus its own text and rejects independent or open elements"
+            "node:scripts/testing/drawingPadding.source.test.mjs::clipped-area authoring accepts a shape plus its own text and rejects independent or open elements",
+            "node:scripts/testing/drawingPadding.source.test.mjs::a selected group uses its largest clipping shape while a directly selected member keeps its ID",
+            "node:scripts/testing/drawingPadding.source.test.mjs::closed lines define polygon contours with negative points, rotation and the renderer's rounding"
           ]
         },
         {
