@@ -1233,12 +1233,13 @@ export class ExcalidrawData {
   private async updateSceneTextElements(
     isCurrent: LoadGenerationGuard = () => true,
   ): Promise<boolean> {
-    //update text in scene based on textElements Map
-    //first get scene text elements
-    const elementsMap = arrayToMap(this.scene.elements) as ElementsMap;
     const texts = this.scene.elements?.filter(
       (el: ExcalidrawElement) => el.type === "text" && !el.isDeleted,
     ) as Mutable<ExcalidrawTextElement>[];
+    if (!texts.length) {
+      return true;
+    }
+    const elementsMap = arrayToMap(this.scene.elements) as ElementsMap;
     for (const te of texts) {
       const container = getContainerElement(te, elementsMap);
       const originalText =

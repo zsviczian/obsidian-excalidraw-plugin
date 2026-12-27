@@ -175,6 +175,7 @@ test("refreshing shapes and deleted text succeeds without visible text", async t
   elements.push({ type: "text", isDeleted: true, get id() { reads++; return "deleted"; } });
   assert.equal(await model.updateSceneTextElements(), true);
   t.diagnostic("Including deleted-only text, cumulative ID reads: " + reads);
+  assert.equal(reads, 0, "without live text neither refresh needs element IDs");
 });
 
 function label(id, containerId) {

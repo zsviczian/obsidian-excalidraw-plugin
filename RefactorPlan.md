@@ -3574,3 +3574,11 @@ remain strict pending maintainer classification; no production changes.
 - Hosted CI follow-up, 2026-11-21: plugin PR #3064 passed source/type/coverage stages, then an unchanged text-placement browser oracle reported a single fringe pixel (204 to 192) as movement. Both darker glyph masks were identical. Fork PR #494 adds the exact synthetic fixture and a strict glyph-core comparator with seven controls that reject one-pixel displacement in every direction, loss of one core pixel, blank/mismatched images. All 259 owned/coverage cases, 38 browser cases, owned types, focused lint and the 295-path audit pass locally. Component runtime and package version are unchanged. Both CI pins now select merged fork cf11a3ca55aaed413f219c90fbcc1de934d766c8; the full Linux portable job will rerun before plugin merge. The earlier failed CI evidence remains in run 44889615453 and the fork's glyph-pixel-ci.md.
 
 - Linux paste-fixture follow-up, 2026-11-21: run 44891234165 passed the corrected glyph comparison, then measured a legitimate integer natural paste width of 195px. Fork PR #495 removes the system-font assumption by exercising the fractional container limit with an oversized glyph and requiring exactly 200.46px. All 38 browser cases, focused lint/format and the 295-path inventory pass locally. Both CI pins select merged fork 07b7e0cd0c53c50fa56db6830774cbab99414a56. Production code, versions, dependencies and earlier native keyboard evidence are unchanged; the hosted portable rerun remains required before plugin merge.
+
+## Drawing load and save optimizations · 27 December 2026
+
+This progress and action log records isolated builds against plugin `11de891b` (4,673,898 bytes). Each step runs the same 45 focused source cases and five bundle checks. The integrated branch records native outcomes separately.
+
+| Step | Source and build status | Evidence and highest-risk host check |
+| --- | --- | --- |
+| A3a | Passed, 4,673,926 bytes | Skip the text layout map when no live text exists. ID reads for 10,000 shapes and a second refresh with deleted-only text fell from 20,001 to zero. Verify text mode changes and bound label positions in main and popout views. |
