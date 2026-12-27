@@ -295,11 +295,13 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     await c.waitFor(() => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]'), "frame padding control");
     const frameAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="frame"]');
     frameAction().focus({ preventScroll: true });
-    if (app.isMobile) frameAction().scrollIntoView({ block: "center", inline: "nearest" });
+    // The mobile bottom sheet can extend past the viewport midpoint.
+    if (app.isMobile) frameAction().scrollIntoView({ block: "start", inline: "nearest" });
     await click(frameAction);
     await c.waitFor(() => doc.querySelector(".menu .menu-item"), "frame menu is open before changing tools");
-    frames()[2].querySelector('[data-excalidraw-embed-action="padding"]').focus();
-    await click(frames()[2].querySelector('[data-excalidraw-embed-action="padding"]'));
+    const areaAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]');
+    areaAction().focus({ preventScroll: true });
+    await click(areaAction);
     await c.waitFor(() => !doc.querySelector(".menu .menu-item") &&
       doc.querySelector(".excalidraw-embed-padding-popover input"), "one click dismisses the frame menu and opens Area settings");
     await key("Home", "Home", 36); await key("ArrowUp", "ArrowUp", 38);

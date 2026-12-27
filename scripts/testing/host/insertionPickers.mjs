@@ -29,6 +29,29 @@ async function exercisePickers(c, prefix, template) {
   const key = (doc, value) => doc.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", {
     key: value, code: value, bubbles: true, cancelable: true,
   }));
+  // A stale document capture listener can swallow Escape for every later
+  // editor even if the destination embed itself responds correctly.
+  const checkEscape = (doc, label) => {
+    const target = doc.body.createEl("button");
+    const event = new doc.defaultView.KeyboardEvent("keydown", {
+      key: "Escape", code: "Escape", bubbles: true, cancelable: true,
+    });
+    let received = false, stopped;
+    const stop = event.stopPropagation;
+    event.stopPropagation = function () {
+      stopped = new Error().stack;
+      stop.call(this);
+    };
+    const observe = e => { if (e === event) received = true; };
+    try {
+      target.addEventListener("keydown", observe, true);
+      target.dispatchEvent(event);
+      check(received, label + " intercepted Escape before target " + (stopped || ""));
+    } finally {
+      target.removeEventListener("keydown", observe, true);
+      target.remove();
+    }
+  };
   const owned = new Set();
   check(prefix.startsWith("__excalidraw_cli_smoke_") && !app.vault.getFolderByPath(prefix), "Unexpected picker folder");
   const folder = await app.vault.createFolder(prefix);
@@ -214,7 +237,7 @@ async function exercisePickers(c, prefix, template) {
       if (oldDoc) {
         check(!oldDoc.defaultView.closed, "Source window did not survive migration");
         key(oldDoc, "Enter");
-        key(oldDoc, "Escape");
+        checkEscape(oldDoc, "retired embed in surviving document");
         await waitTask();
         check(active() && !editing(), "Retired document keys reached the current embed");
       }
@@ -225,6 +248,7 @@ async function exercisePickers(c, prefix, template) {
       if (view.isDirty()) check((await view.saveWithOutcome()).status === "persisted", "Embeddable did not save");
       await c.waitFor(() => !view.isDirty() && !view.isSaveInProgress(), "embeddable edits settled");
     };
+    checkEscape(main, "original main document");
     await edit(main);
     const first = leaf.view;
     workspace.moveLeafToPopout(leaf);
@@ -251,6 +275,7 @@ async function exercisePickers(c, prefix, template) {
     await edit(main, doc);
     check(!first.excalidrawAPI && !second.excalidrawAPI, "Retired editor API survived");
     return { assertions: ["Enter edits and Escape deactivates Markdown before and after each migration",
+      "Escape still reaches controls in both retired editors' documents",
       "keys in the surviving source document never changed the destination embed", "retired editor APIs unmounted"] };
   });
   if (failures.length) throw Error(failures.join(" | "));
