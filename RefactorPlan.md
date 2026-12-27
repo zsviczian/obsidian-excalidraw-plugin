@@ -507,6 +507,7 @@ builds against 11de891b. Native acceptance is tracked with the combined branch.
 | A4b | Captured the key listener's document at effect attachment. Enter and Escape formerly reached a retired source after adoption. Both tests now pass through 25 two-way migrations. | 4,673,965 | Exercise editing in each destination with the original window still open. |
 | A5a | The drawer waiter transfers ownership to the file observer. Disable, destroy and repeat enable used to leave live observers. All five tests pass with one tag per drawing. | 4,673,954 | Toggle file tags before and after the mobile drawer opens. |
 | A5b | The capability check releases its URL on failure, and the worker releases its URL on failed construction or termination. Four URL tests initially failed. All five now pass, including exact compressed chunks and reversed replies. | 4,674,079 | Reload after a compressed save and reopen the saved drawing on desktop and mobile. |
+| B3 | Each reusable picker cancels pending release on restart, repeated close or destruction. The command callback can reopen its picker. Seven controls passed and eleven cases failed initially. All 18 passed afterward, plus all 96 SVG checks on both sides. | 4,674,528 | Reopen with Enter and click in the main window and a popout. |
 
 ## Executive recommendation
 

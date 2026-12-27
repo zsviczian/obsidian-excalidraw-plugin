@@ -5,12 +5,18 @@ import { t } from "../../lang/helpers";
 import ExcalidrawPlugin from "../../core/main";
 import { getEA } from "src/core";
 import { errorlog } from "src/utils/coreUtils";
+import { deferredPickerRelease } from "./deferredPickerRelease";
 
 export class ImportSVGDialog extends FuzzySuggestModal<TFile> {
   public plugin: ExcalidrawPlugin;
   private view: ExcalidrawView;
 
+  private readonly release = deferredPickerRelease(() => {
+    this.view = null;
+  });
+
   destroy() {
+    this.release.cancel();
     this.app = null;
     this.plugin = null;
     this.view = null;
@@ -67,14 +73,12 @@ export class ImportSVGDialog extends FuzzySuggestModal<TFile> {
   }
 
   onClose(): void {
-    //deley this.view destruction until onChooseItem is called
-    window.setTimeout(() => {
-      this.view = null;
-    });
+    this.release.defer();
     super.onClose();
   }
 
   public start(view: ExcalidrawView) {
+    this.release.cancel();
     this.view = view;
     this.open();
   }
