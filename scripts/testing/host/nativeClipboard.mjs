@@ -18,8 +18,13 @@ export async function preserveNativeClipboard(c, win) {
       throw Error("Native clipboard test needs an empty or plain-text clipboard on this installer; existing clipboard kept.");
     restore = () => originalFormats.length ? clipboard.writeText(originalText) : clipboard.clear();
   } else {
-    const items = await clipboard.read();
+    let items = await clipboard.read();
     originalFormats = items.flatMap(item => item.types);
+    // Some Electron versions return one item with no MIME types after clear().
+    // A real ClipboardItem cannot be constructed from that empty placeholder.
+    if (!originalFormats.length && originalText === "" && items.length === 1) items = [];
+    if ((!originalFormats.length && originalText !== "") || items.some(item => !item.types.length))
+      throw Error("Cannot snapshot unidentified clipboard data; existing clipboard kept.");
     const { ClipboardItem } = remote.require("electron");
     const saved = await Promise.all(items.map(async item => new ClipboardItem(Object.fromEntries(
       await Promise.all(item.types.map(async type => [type, await item.getType(type)])),

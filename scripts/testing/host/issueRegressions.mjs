@@ -67,6 +67,7 @@ export async function runIssueRegressionsScenario({
     const error = Error("Issue regressions failed: " + reasons.join(", "));
     error.evidence = result.tests;
     error.observations = { errors, unsettled };
+    if (!unsettled.length && !errors.length) error.cleanupVerified = true;
     throw error;
   }
   return { id: "issue-regressions", status: failed ? "failed" : "passed", ...result };
