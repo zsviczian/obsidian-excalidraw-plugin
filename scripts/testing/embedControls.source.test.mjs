@@ -15,6 +15,7 @@ async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, pa
   let current = true, sourceCurrent = true, selects = 0, opens = 0;
   const graph = sourceHarness({ obsidian: { Menu, Component: dom.Component, MarkdownRenderChild: dom.MarkdownRenderChild, SliderComponent: class {}, Notice: class { constructor(text) { notices.push(text); } }, setIcon(element, icon) { element.icon = icon; }, setTooltip() {} },
     "src/lang/helpers": { t: key => key },
+    "src/utils/htmlUtils": { setElementHidden: (el, hidden) => el.toggleClass("excalidraw-display-none", hidden) },
     "src/utils/styleUtils": { setStyle: (el, values) => Object.assign(el.style, values), removeStyle: (el, keys) => { for (const key of keys) delete el.style[key]; } },
     "src/shared/Dialogs/DrawingEmbedPreviewModal": { DrawingEmbedPreviewModal: class { constructor(_app, _preview, _opener, close) { this.onClosed = close; modals.push(this); } open() { this.active = true; } close() { this.active = false; this.onClosed(); } } },
   });

@@ -166,6 +166,7 @@ export default {
 
   PREVIEW_VIEW_HELP: "在源绘图中添加画框或标记画框并为其命名，即可创建视图。请将默认名称“Frame”改为有意义的名称。",
   PREVIEW_OUTER_PADDING: "外部留白",
+  EMBED_AREA_SETTINGS: "区域设置",
   PREVIEW_AREA_EXPANSION: "扩展区域",
   PREVIEW_PADDING_HELP: "添加留白。",
   PREVIEW_AREA_HELP: "包含更多周边内容",
@@ -200,6 +201,7 @@ export default {
   PREVIEW_CURRENT: "当前引用",
   FRAME_NAVIGATE: "跳转到画框",
   FRAME_PICK: "选择画框",
+  EMBED_CLIP_TO_FRAME: "裁剪至画框",
   FRAME_DEFAULT: "默认缩略图",
   FRAME_WHOLE: "完整场景",
   FRAME_UNNAMED: "未命名画框",

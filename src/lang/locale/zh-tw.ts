@@ -166,6 +166,7 @@ export default {
 
   PREVIEW_VIEW_HELP: "在來源繪圖中新增框架或標記框架並為其命名，即可建立檢視。請將預設名稱「Frame」改為有意義的名稱。",
   PREVIEW_OUTER_PADDING: "外部留白",
+  EMBED_AREA_SETTINGS: "區域設定",
   PREVIEW_AREA_EXPANSION: "擴展區域",
   PREVIEW_PADDING_HELP: "加入留白。",
   PREVIEW_AREA_HELP: "包含更多周圍內容",
@@ -200,6 +201,7 @@ export default {
   PREVIEW_CURRENT: "目前參照",
   FRAME_NAVIGATE: "跳至畫框",
   FRAME_PICK: "選擇畫框",
+  EMBED_CLIP_TO_FRAME: "裁切至畫框",
   FRAME_DEFAULT: "預設縮圖",
   FRAME_WHOLE: "完整場景",
   FRAME_UNNAMED: "未命名畫框",

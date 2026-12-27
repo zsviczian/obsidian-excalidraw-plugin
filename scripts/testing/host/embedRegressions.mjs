@@ -420,12 +420,12 @@ async function exercise(c, env, template, modifier, context, font) {
     await click(clipping());
     await c.waitFor(() => root()?.querySelector(".excalidraw-embed-padding-preview svg") &&
       !root()?.querySelector(".excalidraw-embed-padding-preview mask"), "rectangular crop previews without its contour mask");
-    check(checkbox().closest("label").hidden && leaf.view.editor.getValue() === content, "rectangular mode hides shape visibility and leaves the source untouched");
+    check(!checkbox().getClientRects().length && leaf.view.editor.getValue() === content, "rectangular mode hides shape visibility and leaves the source untouched");
     await key("Enter", "Enter", 13);
     const plain = token + "\n\n" + token.replace("clippedarea=", "area=") + "\n\nEnd\n";
     await c.waitFor(() => leaf.view.editor.getValue() === plain && masks().length === 1 && toolbars().length === 2, "only the second embed becomes a rectangular area");
     await openPadding();
-    await c.waitFor(() => clipping() && !clipping().closest("label").hidden && !clipping().checked, "the ellipse supports switching back to clipping");
+    await c.waitFor(() => clipping()?.getClientRects().length && !clipping().checked, "the ellipse supports switching back to clipping");
     await click(clipping());
     await c.waitFor(() => root()?.querySelector(".excalidraw-embed-padding-preview mask"), "clipping previews from a rectangular area");
     await key("Escape", "Escape", 27);

@@ -170,6 +170,7 @@ export default {
 
   PREVIEW_VIEW_HELP: "Чтобы создать виды, добавьте в исходный рисунок рамки или рамки-маркеры и задайте им имена. Замените стандартное имя «Frame».",
   PREVIEW_OUTER_PADDING: "Внешние поля",
+  EMBED_AREA_SETTINGS: "Настройки области",
   PREVIEW_AREA_EXPANSION: "Расширение области",
   PREVIEW_PADDING_HELP: "Добавить поля.",
   PREVIEW_AREA_HELP: "Показать больше окружения",
@@ -204,6 +205,7 @@ export default {
   PREVIEW_CURRENT: "Текущая ссылка",
   FRAME_NAVIGATE: "Перейти к рамке",
   FRAME_PICK: "Выбрать рамку",
+  EMBED_CLIP_TO_FRAME: "Обрезать по рамке",
   FRAME_DEFAULT: "Миниатюра по умолчанию",
   FRAME_WHOLE: "Вся сцена",
   FRAME_UNNAMED: "Рамка без имени",

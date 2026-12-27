@@ -2775,10 +2775,6 @@ button.excalidraw-font-picker {
   min-height: var(--input-height);
 }
 
-.excalidraw-embed-padding-shape[hidden] {
-  display: none;
-}
-
 .modal.excalidraw-drawing-preview-popover {
   width: 340px;
   max-width: calc(100vw - 16px);

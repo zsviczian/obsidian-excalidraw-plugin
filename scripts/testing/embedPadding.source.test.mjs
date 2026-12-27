@@ -84,6 +84,7 @@ async function fixture({ value = 10, target = "Map", getAreaOptions } = {}) {
     setValue(value) { this.sliderEl.value = String(value); return this; }
   }
   const module = sourceHarness({ obsidian: { Component: dom.Component, Notice: class {}, SliderComponent, setIcon() {}, setTooltip() {} },
+    "src/utils/htmlUtils": { setElementHidden: (el, hidden) => el.toggleClass("excalidraw-display-none", hidden) },
     "src/lang/helpers": { t: key => key }, "src/utils/styleUtils": { setStyle: (el, values) => Object.assign(el.style, values) } });
   const { DrawingEmbedPaddingControl } = await module.importModule("src/core/managers/DrawingEmbedPaddingControl.ts");
   const frame = new dom.Element(), toolbar = frame.createDiv({ cls: "excalidraw-embed-toolbar" }), opener = toolbar.createEl("button"), original = frame.createEl("img", { cls: "excalidraw-embedded-img" });
@@ -194,13 +195,13 @@ test("area settings preview clipping and adapt their options without writing unt
     try {
       const clip = f.root.querySelector(".excalidraw-embed-area-clip");
       const shape = f.root.querySelector(".excalidraw-embed-area-shape");
-      assert.equal(clip.hidden, !canClip);
-      assert.equal(shape.hidden, true);
+      assert.equal(clip.hasClass("excalidraw-display-none"), !canClip);
+      assert.equal(shape.hasClass("excalidraw-display-none"), true);
       assert.equal(f.root.getAttribute("aria-label"), "EMBED_AREA_SETTINGS");
       if (!canClip) continue;
       const toggle = clip.querySelector("input");
       toggle.checked = true; toggle.fire("change"); f.flush();
-      assert.equal(shape.hidden, false);
+      assert.equal(shape.hasClass("excalidraw-display-none"), false);
       assert.equal(f.slider.getAttribute("max"), "100");
       assert.equal(f.root.children[1].text, "180", "a type switch preserves previously authored padding");
       assert.equal(f.requests[0].clippedArea, true);

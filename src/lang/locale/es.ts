@@ -171,6 +171,7 @@ export default {
 
   PREVIEW_VIEW_HELP: "Crea vistas añadiendo marcos o marcos marcadores al dibujo de origen y asignándoles un nombre. Cambia el nombre predeterminado «Frame».",
   PREVIEW_OUTER_PADDING: "Margen exterior",
+  EMBED_AREA_SETTINGS: "Ajustes del área",
   PREVIEW_AREA_EXPANSION: "Ampliación del área",
   PREVIEW_PADDING_HELP: "Añadir margen.",
   PREVIEW_AREA_HELP: "Incluir más del entorno",
@@ -205,6 +206,7 @@ export default {
   PREVIEW_CURRENT: "Referencia actual",
   FRAME_NAVIGATE: "Ir al marco",
   FRAME_PICK: "Elegir marco",
+  EMBED_CLIP_TO_FRAME: "Recortar al marco",
   FRAME_DEFAULT: "Miniatura predeterminada",
   FRAME_WHOLE: "Escena completa",
   FRAME_UNNAMED: "Marco sin nombre",

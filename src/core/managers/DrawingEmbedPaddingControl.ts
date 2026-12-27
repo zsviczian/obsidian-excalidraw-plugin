@@ -2,6 +2,7 @@ import { Component, Notice, SliderComponent, setIcon, setTooltip } from "obsidia
 import type { DrawingEmbedActions, EmbedSourceBinding } from "src/types/drawingEmbedTypes";
 import { t } from "src/lang/helpers";
 import { setStyle } from "src/utils/styleUtils";
+import { setElementHidden } from "src/utils/htmlUtils";
 import { getDrawingPreviewParts } from "src/utils/drawingPreviewLink";
 import { OUTER_PADDING_MAX } from "src/utils/drawingPadding";
 
@@ -82,7 +83,7 @@ export class DrawingEmbedPaddingControl extends Component {
       };
       const type = option(t("CLIPPED_AREA"), "excalidraw-embed-area-clip", wasClipped);
       clipping = type.input;
-      type.row.hidden = !wasClipped;
+      setElementHidden(type.row, !wasClipped);
       const shape = option(t("CLIPPED_AREA_SHOW_SHAPE"), "excalidraw-embed-area-shape", !parts.hideShape);
       shapeRow = shape.row;
       this.registerDomEvent(shape.input, "change", () => {
@@ -101,7 +102,7 @@ export class DrawingEmbedPaddingControl extends Component {
       maximum = area && !clipped ? areaMax : OUTER_PADDING_MAX;
       slider.disabled = area && !clipped && loadingArea;
       control.setLimits(0, maximum, 1).setValue(Math.min(this.value, maximum));
-      if (shapeRow) shapeRow.hidden = !clipped;
+      if (shapeRow) setElementHidden(shapeRow, !clipped);
       help.setText(t(clipped ? "CLIPPED_AREA_PADDING_HELP" : area ? "PREVIEW_AREA_HELP" : "PREVIEW_PADDING_HELP"));
       this.place();
     };
@@ -112,7 +113,7 @@ export class DrawingEmbedPaddingControl extends Component {
         const { max, canClip } = await getAreaOptions();
         if (!this.current()) return;
         if (Number.isFinite(max)) areaMax = Math.max(OUTER_PADDING_MAX, Math.ceil(max));
-        if (canClip) clipping.parentElement.hidden = false;
+        if (canClip) setElementHidden(clipping.parentElement, false);
       } catch { /* Saved geometry may be unavailable; keep the conservative initial range. */ }
       finally {
         if (this.current()) {
