@@ -40,6 +40,9 @@ export async function runEmbedRegressionsScenario({ cli, drawingPath, onlyClippe
   if (failed.length) {
     const error = new Error("Editor and embed regressions failed: " + failed.map(test => test.testId).join(", "));
     error.evidence = tests;
+    // Both in-app tasks have returned through verified cleanup. Keep the
+    // failure and allow independent scenarios to run on their own fixtures.
+    error.cleanupVerified = true;
     throw error;
   }
   return { id: "drawing-embed-regressions", status: "passed", tests, consoleErrors, windowErrors, browserIdle };
@@ -1217,10 +1220,20 @@ async function exercise(c, env, template, modifier, context, font) {
         }
       } finally { vaultContent.style.inlineSize = previousVaultWidth; }
       setVaultFilter('select[aria-label="Picker visibility"]', "hidden", "change");
+      const ownerDocument = vaultDialog().ownerDocument;
+      const ownerWindow = ownerDocument.defaultView.require("@electron/remote").getCurrentWindow();
+      const visibility = vaultDialog().querySelector('select[aria-label="Picker visibility"]');
+      ownerWindow.focus();
+      visibility.focus({preventScroll: true});
+      await c.waitFor(() => ownerWindow.isFocused() && ownerDocument.activeElement === visibility && vaultReady(),
+        "vault font manager owns focus after filtering");
       const enclosingOptions = hiddenRow(embeddingSource)?.querySelector('[aria-label$="File options"]');
-      check(enclosingOptions, "an unregistered vault font lacks file options");
+      check(enclosingOptions?.isConnected && enclosingOptions.ownerDocument === ownerDocument,
+        "an unregistered vault font lacks file options");
+      enclosingOptions.scrollIntoView({block: "center"});
       enclosingOptions.click();
-      await c.waitFor(() => options()?.textContent.includes(embeddingSource) && svgToggle(), "discovered font opens its own file options");
+      await c.waitFor(() => options()?.textContent.includes(embeddingSource), "discovered font opens its own file options");
+      await c.waitFor(() => svgToggle(), "the discovered font's metadata supplies its SVG toggle");
       check(svgToggle().classList.contains("is-enabled") && !manager.registry.findLocal(embeddingSource),
         "opening file options registered the discovered font or misreported its default");
       svgToggle().click();

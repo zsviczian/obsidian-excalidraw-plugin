@@ -35,6 +35,8 @@ export async function runCommandOptimizationScenario({ cli, drawingPath }) {
   if (failed.length) {
     const error = Error(failed.map(test => test.testId + " " + test.reason).join("\n"));
     error.evidence = tests;
+    // All contexts returned through runInAppTask's verified cleanup.
+    error.cleanupVerified = true;
     throw error;
   }
   assert.deepEqual(consoleErrors, []);
