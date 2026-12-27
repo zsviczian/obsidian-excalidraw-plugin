@@ -648,41 +648,47 @@ export class ExcalidrawData {
 
     //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/569
     try {
-      //Fix text elements that point to a container, but the container does not point back
+      if (
+        !elements.some(
+          (el) => el.boundElements?.length || (el.type === "text" && el.containerId),
+        )
+      ) {
+        return;
+      }
+      const byId = arrayToMap(elements) as Map<string, (typeof elements)[number]>;
+      // Sync conflicts may duplicate IDs. Eligibility accepts any matching
+      // container, but repair must still change the first one in scene order.
+      const uniqueIds = byId.size === elements.length;
       const textElWithOneWayLinkToContainer = elements.filter(
-        (
-          textEl: Mutable<ExcalidrawElement>,
-        ): textEl is Mutable<ExcalidrawTextElement> =>
-          textEl.type === "text" &&
-          textEl.containerId &&
-          elements.some(
-            (container: Mutable<ExcalidrawElement>) =>
-              container.id === textEl.containerId &&
-              container.boundElements.length > 0 &&
-              container.boundElements.some(
-                (boundEl: { id: string; type: string }) =>
-                  boundEl.type === "text" &&
-                  boundEl.id !== textEl.id &&
-                  boundEl.id.length > 8,
-              ),
-          ),
+        (textEl): textEl is Mutable<ExcalidrawTextElement> => {
+          if (textEl.type !== "text" || !textEl.containerId) {
+            return false;
+          }
+          const needsRepair = (container: Mutable<ExcalidrawElement>) =>
+            container.boundElements.length > 0 &&
+            container.boundElements.some(
+              (boundEl) =>
+                boundEl.type === "text" &&
+                boundEl.id !== textEl.id &&
+                boundEl.id.length > 8,
+            );
+          if (!uniqueIds) {
+            return elements.some(
+              (el) => el.id === textEl.containerId && needsRepair(el),
+            );
+          }
+          const container = byId.get(textEl.containerId);
+          return !!container && needsRepair(container);
+        },
       );
-      //if(textElWithOneWayLinkToContainer.length>0) log({message: "cleanup", textElWithOneWayLinkToContainer});
       textElWithOneWayLinkToContainer.forEach(
         (textEl: Mutable<ExcalidrawTextElement>) => {
           try {
-            const container = elements.filter(
-              (container: Mutable<ExcalidrawElement>) =>
-                container.id === textEl.containerId,
-            )[0];
+            const container = uniqueIds
+              ? byId.get(textEl.containerId)
+              : elements.find((el) => el.id === textEl.containerId);
             const boundEl = container.boundElements.filter(
-              (boundEl: { id: string; type: "text" | "arrow" }) =>
-                !(
-                  boundEl.type === "text" &&
-                  !elements.some(
-                    (el: Mutable<ExcalidrawElement>) => el.id === boundEl.id,
-                  )
-                ),
+              (item) => item.type !== "text" || byId.has(item.id),
             );
             container.boundElements = [
               { id: textEl.id, type: "text" as "text" | "arrow" },
@@ -716,11 +722,8 @@ export class ExcalidrawData {
         ) {
           addAppendUpdateCustomData(container, { legacyTextWrap: true });
         }
-        const filteredBoundElements = container.boundElements.filter(
-          (boundEl: { id: string; type: string }) =>
-            elements.some(
-              (el: Mutable<ExcalidrawElement>) => el.id === boundEl.id,
-            ),
+        const filteredBoundElements = container.boundElements.filter((item) =>
+          byId.has(item.id),
         );
         if (filteredBoundElements.length !== container.boundElements.length) {
           //log({message: "cleanup",oldBound: container.boundElements, newBound: filteredBoundElements});
@@ -736,10 +739,7 @@ export class ExcalidrawData {
           ): textEl is Mutable<ExcalidrawTextElement> =>
             textEl.type === "text" &&
             textEl.containerId &&
-            !elements.some(
-              (container: Mutable<ExcalidrawElement>) =>
-                container.id === textEl.containerId,
-            ),
+            !byId.has(textEl.containerId),
         )
         .forEach((textEl: Mutable<ExcalidrawTextElement>) => {
           textEl.containerId = null;

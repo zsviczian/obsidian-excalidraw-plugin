@@ -257,6 +257,7 @@ test("initializer ID reads for unbound and bound drawings", t => {
     model.initializeNonInitializedFields();
     t.diagnostic(count + " pairs: " + reads + " ID reads");
     if (!count) assert.equal(reads, 0);
+    assert.ok(reads <= elements.length * 3, "binding repair must not rescan the scene per label");
     assert.deepEqual(structuredClone(elements), expected);
   }
 });
