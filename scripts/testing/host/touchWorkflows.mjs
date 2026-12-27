@@ -58,17 +58,19 @@ export async function exerciseTouchWorkflows(c, env) {
     }
   };
   await run("native:touch-tools-scroll:", async () => {
-    if (!isToolsPanelVisible()) await tap(obsidianMenu);
-    await c.waitFor(isToolsPanelVisible, "Tools panel opens for touch scrolling");
     const panel = view.containerEl.querySelector(".excalidraw-toolsPanel-island");
     const scroller = panel.querySelector(".scrollbar");
     const script = scroller.querySelector('button[title="Toolbar Probe"]');
     check(script, "Owned script button missing from the Tools panel");
     const previousMaxHeight = scroller.style.maxHeight;
+    // Apply the fixture height before the panel measures its opening position.
+    // Shrinking a bottom-aligned panel afterward moves it behind the phone toolbar.
     scroller.style.maxHeight = "130px";
     const pins = JSON.stringify(p.settings.pinnedScripts);
     delete view.containerEl.dataset.toolbarProbe;
     try {
+      if (!isToolsPanelVisible()) await tap(obsidianMenu);
+      await c.waitFor(isToolsPanelVisible, "Tools panel opens for touch scrolling");
       for (const slow of [false, true]) {
         script.scrollIntoView({ block: "nearest" });
         await c.waitFor(() => scroller.scrollTop > 35, "Tools panel has overflowing script content");

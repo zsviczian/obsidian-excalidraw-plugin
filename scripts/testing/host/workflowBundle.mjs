@@ -239,10 +239,13 @@ async function exerciseWorkflows(c, prefix, fixture, settleBrowserDiagnostics) {
           plugin.settings.desktopUIMode = mode;
           view.setUIMode(mode);
           api.updateScene({ appState: { zenModeEnabled: false, minimapEnabled: false, zoom: { value: 1 } }, captureUpdate: "NEVER" });
-          // A mode change can leave the preceding footer mounted until React commits.
+          // All desktop modes share the bottom-left region. In Tray the main
+          // menu moves into that region too. Only the phone UI uses .tray-zoom.
+          const footerSelector = "footer.exc-region-bottom .exc-region-bottom-left";
           await c.waitFor(() => {
-            const button = view.containerEl.querySelector('[data-testid="button-minimap"]');
-            return button && !!button.closest(".tray-zoom") === (mode === "tray");
+            const region = view.containerEl.querySelector(footerSelector);
+            return region?.querySelector('[data-testid="button-minimap"]') &&
+              !!region.querySelector('[data-region-item="editor:main-menu"]') === (mode === "tray");
           }, "native minimap toggle in the " + mode + " footer");
           const toggle = view.containerEl.querySelector('[data-testid="button-minimap"]');
           toggle.click();
@@ -251,7 +254,11 @@ async function exerciseWorkflows(c, prefix, fixture, settleBrowserDiagnostics) {
             return canvas && canvas.width > 0 && canvas.height > 0 && canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0);
           }, "native minimap paints " + mode);
           const map = view.containerEl.querySelector(".minimap"), bounds = map.getBoundingClientRect();
-          check(map.ownerDocument === doc && !!map.closest(".tray-zoom") === (mode === "tray"), "minimap footer owner");
+          const footer = map.closest(footerSelector);
+          check(map.ownerDocument === doc && footer && !map.closest(".tray-zoom") &&
+            footer.contains(view.containerEl.querySelector('[data-testid="button-minimap"]')) &&
+            !!footer.querySelector('[data-region-item="editor:main-menu"]') === (mode === "tray"),
+            "minimap footer owner " + mode);
           check(bounds.width > 0 && bounds.height > 0 && map.contains(doc.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)), "minimap clipped or covered");
           const state = api.getAppState(), center = { x: state.width / (2 * state.zoom.value) - state.scrollX, y: state.height / (2 * state.zoom.value) - state.scrollY };
           map.dispatchEvent(new win.WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }));

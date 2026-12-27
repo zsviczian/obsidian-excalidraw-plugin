@@ -295,15 +295,34 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     await c.waitFor(() => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]'), "frame padding control");
     const frameAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="frame"]');
     frameAction().focus({ preventScroll: true });
-    // The mobile bottom sheet can extend past the viewport midpoint.
-    if (app.isMobile) frameAction().scrollIntoView({ block: "start", inline: "nearest" });
+    if (app.isMobile) {
+      // Leave space for both the fixed note header and the native bottom sheet.
+      const scroller = leaf.view.editor.cm.scrollDOM;
+      frameAction().scrollIntoView({ block: "center", inline: "nearest" });
+      scroller.scrollTop += scroller.clientHeight / 4;
+    }
     await click(frameAction);
     await c.waitFor(() => doc.querySelector(".menu .menu-item"), "frame menu is open before changing tools");
     const areaAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]');
+    // A mobile bottom sheet can own every point outside its menu. Tap its
+    // real backdrop over Area and verify that the tap did not pass through.
+    const modalSheet = app.isMobile && doc.querySelector(".suggestion-bg");
+    if (modalSheet) {
+      const rect = areaAction().getBoundingClientRect();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      await c.waitFor(() => doc.elementFromPoint(x, y) === modalSheet, "mobile frame sheet covers Area");
+      await env.input("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+      await env.input("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await c.waitFor(() => !doc.querySelector(".menu .menu-item") && !modalSheet.isConnected, "mobile frame sheet dismissed");
+      check(!doc.querySelector(".excalidraw-embed-padding-popover") && leaf.view.editor.getValue() === source,
+        "dismissing the mobile frame sheet activated an underlying control");
+    }
     areaAction().focus({ preventScroll: true });
     await click(areaAction);
     await c.waitFor(() => !doc.querySelector(".menu .menu-item") &&
-      doc.querySelector(".excalidraw-embed-padding-popover input"), "one click dismisses the frame menu and opens Area settings");
+      doc.querySelector(".excalidraw-embed-padding-popover input"), modalSheet
+        ? "one tap opens Area after the mobile sheet closes"
+        : "one click dismisses the frame menu and opens Area settings");
     await key("Home", "Home", 36); await key("ArrowUp", "ArrowUp", 38);
     await c.waitFor(() => frames()[2].querySelector(".excalidraw-embed-padding-preview svg"), "frame padding export preview");
     await key("Escape", "Escape", 27);
@@ -331,7 +350,7 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     await leaf.view.save();
     check(await app.vault.read(drawing) === drawingBytes, "embed controls mutated destination drawing");
     check((await yaml())["excalidraw-thumbnail"] === "Main, α", "embed frame picker changed drawing thumbnail");
-    return { assertions: ["scan-eye dropdown has defaults and all frames including unnamed", "marker selection uses its name and can switch to ID", "only owning occurrence changes with one Undo", "one click switches from frame picker to Area settings", "frame padding preview and cancel leave source unchanged", "destination thumbnail unchanged"] };
+    return { assertions: ["scan-eye dropdown has defaults and all frames including unnamed", "marker selection uses its name and can switch to ID", "only owning occurrence changes with one Undo", modalSheet ? "backdrop dismisses mobile sheet without pass-through, one tap opens Area" : "one click switches from frame picker to Area settings", "frame padding preview and cancel leave source unchanged", "destination thumbnail unchanged"] };
   });
   await c.case(`native:frames:${context}:outer-padding`, ["P02","P05"], async () => {
     const outer = await env.create("Outer-padding.md", `![[${drawing.path}#^as-image,padding=0|200]]\n\n![[${drawing.path}#^as-image,padding=30|200]]\n\n![[${drawing.path}#^frame=,padding=30|200]]\n\nEnd`);
