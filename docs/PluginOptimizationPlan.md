@@ -1,6 +1,47 @@
 # Plugin optimization plan
 
-**Approved 27 December 2026 · A1–A6 and B1–B3**
+## Implementation and verification · 27 December 2026
+
+All nine approved items were implemented on `perf/plugin-optimization-plan`. The table identifies the production commits so that individual changes can be reviewed or reverted separately. The [checkpoint log](../RefactorPlan.md) includes the smaller, independent builds. The rest of this document preserves the original control measurements, regression risks and acceptance criteria.
+
+| Item | Production commits | Evidence |
+| --- | --- | --- |
+| A1 | `4e323d2d`, `f6ee2fe5` | Five registered reference commands retain their IDs and outputs. A crop check reads one selection. First-match checks visit 1 instead of 10,000 entries and still scan all 10,000 for a miss. |
+| A2 | `4d51bb31` | Crop and annotation share only the Markdown lookup. Tested exact source edits, aliases, URL classification, missing targets, cancellation, generated drawings and active-window routing. A1 and A2 together saved 828 bytes. |
+| A3 | `2a974c55`, `597d7091`, `601e3956` | 10,000 shapes now need zero ID reads to build a text layout map, 10,000 instead of 30,000 during serialization and zero image pruning reads for an empty file copy. Tested deterministic bytes, file order, backups, compression, migration and reopen. |
+| A4 | `d2f23045`, `db0b0fdc`, `c848b73f`, `33b9c6c6` | Prevented 11 late subscriptions and a late scan. Enter and Escape now reach the right document after adoption. Native testing exposed two more cleanup defects in the control. Retired instances received settings events and closing detached Settings left a font permission listener associated with a destroyed renderer. Added failing controls for each, then checked live reload, consent, revocation and font export. |
+| A5 | `1acd3f3a`, `57ce2ec3` | The explorer waiter and worker URLs now have balanced lifetimes. Checked delayed drawers, tag counts, disable, destruction, worker startup failure, double termination, reversed replies and exact compression output. |
+| A6 | `423890bc` | 100 successive glyph stylesheet revisions retain one cache entry instead of 100. In-flight callers keep their original result. Checked rendered formulas in both windows. |
+| B1 | `77204dc6` | ID reads for 1,000 bound pairs fell from 4,002,000 to 3,000. A separate seeded comparison of 10,000 scenes including malformed bindings matched the original normalized scenes and errors. Checked legacy repair, edit, save, reopen and SVG/PNG exports. |
+| B2 | `d4d4445b`, `da0d76d4` | Tracked canvas dimensions after crop, cancellation and encode failure. Checked PNG bytes, atypical MIME fallback, scales, rotations, cropped pixels, multiple pages, cached renders and saved images. |
+| B3 | `f304324c` | 11 of 18 controlled picker checks failed on the original code. All 18 passed after the change. Exercised keyboard and click selection, rapid reopen, reentry and pending SVG completion. |
+
+The production code already used one asset pool. Commit `c84c2e14` removed a substitute from the tests and exercised the real implementation. The existing Canvas target handler was also shared. No public API, package, fork, settings schema, manifest or CSS change was needed.
+
+### Measurements and limits
+
+- The installed-package production build produced **4,674,071 bytes** of JavaScript, an increase of **173 bytes** (0.0037%). That leaves 339 bytes inside this batch's growth budget and 568,809 bytes below the plugin limit. The final two lifecycle fixes accounted for 117 bytes. CSS remained byte-identical at 414,356 bytes. SHA-256 for JavaScript was `5e66feb8826bcd32e7bce1b6eb505387b5da6453de82adf13c40ac04964362e8` and for CSS was `7b0af94fb6b99d04d6ecbae94cec016370233254e10bf1774f8f3c2c696dcb90`.
+- On the same Node process, the 1,000-pair initializer took 17.61 ms on its first control call and 1.98 ms on its first optimized call. After warm-up, nine alternating batches gave medians of 17.22 ms (15.05–22.16) and 0.78 ms (0.57–1.59). One-pair measurements overlapped. This isolates binding repair from drawing I/O and UI rendering.
+- On the same 3,607,456-byte seeded PNG, headless Chromium took a median 152.8 ms to encode the old way and 13.0 ms with FileReader. A repeat gave 214.9 ms and 18.3 ms. Each used five samples after warm-up with identical output bytes. This measures only data URL encoding.
+- Resource checks count live listeners, observers, canvas dimensions, object URLs and retained cache entries. Heap savings and physical phone or tablet behavior remain unmeasured. Desktop testing used Windows and Obsidian 1.16.2. No physical iOS, Android or macOS run was available.
+- Three pre-existing edge cases in A2 remain separate from this refactor. Repeating an identical embed can truncate trailing text, URL-only annotation can read a missing file's extension, and a failed crop load can skip explicit automation cleanup. C and D remain out of scope.
+
+### Final checks
+
+The comparison started at plugin `11de891b`. The control passed 1,339 portable cases. Its full native profile could not complete cleanly. The original code left a capturing Escape listener on the surviving document, delivered late settings events to an unloaded instance, and crashed the renderer when disconnecting system fonts after closing detached Settings. Focused native controls also reproduced late manager startup, explorer observer retention and both picker reopen failures. Separate before and after runs exercised the SVG workflow, including 1,988 installed icons.
+
+The final run used the clean plugin tree at `cb75e647`, fork `d7743d00cc59`, Extras `2623016ab1bf` and K-Plex `4ba111bc8dac`. The installed production hashes matched the ones above. Test-only changes established window and menu ownership, waited for real editor readiness and measured exact breakpoint widths at 150% display scaling. The original desktop checks still require a single click to switch from the frame menu to Area. The phone modal additionally requires a backdrop tap without pass-through.
+
+| Command | Result |
+| --- | --- |
+| `npm.cmd run test:regression:portable` | 1,417 passed. Production, library, source, type, browser, inventory and companion checks passed. |
+| `npm.cmd run test:native` | One complete run passed 549 checks with all 545 required IDs, no missing or blocked cases, no unexpected console errors and successful cleanup. The desktop and device reports include 40 emulated profiles in total. |
+| `npm.cmd run test:svg-import` | 96 passed before and after the picker change. The additional native SVG scenario passed separately. |
+| `node --check dist/main.js`, bundle checks, inventory, feature mapping and `git diff --check` | Passed. The existing 38 scoped ESLint findings, 19 Rollup cycles and stale Browserslist data warning were unchanged. The typed Madge comparison before and after the new picker import counted 358 circular paths on each side. |
+
+Local reports are under `.test-work/opt-runs/`. The final reports are `accept-portable/report.json`, `final-native/aggregate.json`, `final-native/report.json` and `final-native/devices/report.json`. Earlier control, diagnostic and failed runs remain separate, including `base-native2`, `opt-before`, `escape-before`, `font-probe` and `accept-native`. Use the final reports for acceptance. The device runner restored its original session and the test window was returned to its pre-emulation geometry.
+
+## Original proposal
 
 I recommend **A1–A6** as the first pass, followed by **B1–B3** if their extra tests pass. The existing asset pool needs only a test check. Each numbered item can be accepted or dropped independently. Split lettered substeps into separate changes. **C** lists follow-up options that need explicit inclusion. **D** records the reasons to leave some code alone.
 

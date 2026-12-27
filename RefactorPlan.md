@@ -34,7 +34,7 @@ validated, and what remains uncertain.
 
 | Phase | Status | Current outcome |
 | --- | --- | --- |
-| [Plugin optimizations](docs/PluginOptimizationPlan.md) | A1–A6 and B1–B3 approved | Compare each checkpoint against plugin `11de891b`. C and D remain outside implementation scope. |
+| [Plugin optimizations](docs/PluginOptimizationPlan.md) | A1–A6 and B1–B3 implemented and validated | 1,417 portable and 549 native checks passed on `cb75e647`. Compared with `11de891b`, JavaScript grew by 173 bytes and CSS was unchanged. C and D remain outside implementation scope. |
 | Production payloads and shared dependencies | Implemented | Reuse the synchronous inflater with deterministic gzip, pack text and geometry as data, and share dependency code. Keep the existing 5 MiB release check. |
 | Assessment and baseline design | Complete | Initial architecture, risks, sequencing, and validation matrix documented |
 | Visual Resources review (#3074) | Implemented | Shared discovery and bounded frame lookup, consolidated collection identity, and retirement guards for framework and collection operations. See the review checkpoint in the action log. |
@@ -262,6 +262,7 @@ final upstream work is merged into the fork and installed in the plugin.
 
 | Date | Action | Outcome | Validation |
 | --- | --- | --- | --- |
+| 2026-12-27 | Final A1–A6 and B1–B3 acceptance | All nine approved changes retained. Production JS 4,674,071 bytes (+173), CSS unchanged. Full test-vault artifact hashes agree with the installed-package production build. [Results and commit map](docs/PluginOptimizationPlan.md). | Clean cb75e647 passed all 1,417 portable and 549 native checks, including all 545 required native IDs. No unexpected console errors, missing or blocked cases. All 40 emulated profiles and cleanup passed. Physical mobile and macOS remain unverified. |
 | 2026-12-27 | Measure odd device breakpoints at 150% display scaling | A requested 599 px viewport measured 599.333 px in the renderer. Paired 2× test-window zoom with half-scale input and viewport transport for odd boundary dimensions. Retained exact editor, input, and native-mode checks. | One viewport test failed before and all five passed afterward. All 12 live breakpoint cases passed. All 545 required native IDs now have passing results for the same production hash across initial and focused reports. The initial combined run remains recorded as failed. |
 | 2026-12-27 | Desktop and mobile test ownership | Match the installed desktop editor’s shared bottom-left region and relocated Tray menu. Use the actual modal backdrop on phones, retain one-click switching in ordinary menus and size the test scroller before opening the Tools panel. | Control minimap passed at the original 59f8a1ef build. On 5e66feb8, 53 focused desktop cases passed, both phone and tablet frame modes passed and all four touch profiles passed on repeat. |
 | 2026-12-27 | Native font, LaTeX and minimap fixture lifetimes | Map the five new SystemFonts cases, restore the font-query fixture on the live Settings window, and wait for the real LaTeX view and minimap footer before interaction. Keep the original permission, hit, paint, focus and placement checks. | 130 focused checks passed on the integrated production build. Live LaTeX and Escape passed, full run pending. |
