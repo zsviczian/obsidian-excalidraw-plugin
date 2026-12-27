@@ -202,6 +202,7 @@ export default {
   FRAME_NAVIGATE: "跳转到画框",
   FRAME_PICK: "选择画框",
   EMBED_CLIP_TO_FRAME: "裁剪至画框",
+  EMBED_REFERENCE_FRAME_BY_NAME: "按名称引用画框",
   FRAME_DEFAULT: "默认缩略图",
   FRAME_WHOLE: "完整场景",
   FRAME_UNNAMED: "未命名画框",

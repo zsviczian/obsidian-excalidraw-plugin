@@ -11,7 +11,7 @@ function fixture(property = '"Main,padding=20"') {
   const frame = { id: "frame-id", type: "frame", name: "Main,padding=20", x: 10, y: 20, width: 120, height: 80, isDeleted: false };
   let elements = [frame, { id: "in", type: "rectangle", x: 20, y: 30, width: 5, height: 5, frameId: "frame-id" }, { id: "out", type: "rectangle", x: 1000, y: 1000, width: 5, height: 5 }];
   class TFile { path = "Drawing.md"; extension = "md"; }
-  const file = new TFile(), requests = [], scenes = []; let encode = async options => options, files = {};
+  const file = new TFile(), requests = [], scenes = [], areas = []; let encode = async options => options, files = {};
   const context = vm.createContext({ console, PLUGIN_VERSION: "test" });
   const compile = (path, mocks) => {
     const code = ts.transpileModule(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -20,7 +20,9 @@ function fixture(property = '"Main,padding=20"') {
   const parts = compile('src/utils/embeddedFilenameParts.ts', {});
   const metadata = compile('src/utils/frameMetadata.ts', { obsidian: { parseYaml: load } });
   const constants = { ROUNDNESS: { LEGACY: 1, PROPORTIONAL_RADIUS: 2, ADAPTIVE_RADIUS: 3 }, getCommonBoundingBox: ([element]) => {
-    if (element.type === 'image') return { minX: element.x, minY: element.y, maxX: element.x + element.width, maxY: element.y + element.height };
+    if (element.type === 'image' || element.type === 'frame' || element.id === 'marker-ink' || element.id === 'remote') {
+      return { minX: element.x, minY: element.y, maxX: element.x + element.width, maxY: element.y + element.height };
+    }
     assert.ok(element.bounds, `Unexpected detailed bounds calculation for ${element.id}`);
     return element.bounds;
   } };
@@ -36,14 +38,17 @@ function fixture(property = '"Main,padding=20"') {
       scene = { elements: structuredClone(elements), appState: { theme: 'light' }, files: structuredClone(files) };
       async loadData() {} async loadLegacyData() {} destroy() {}
     }, getExcalidrawMarkdownHeaderSection: value => value },
-    'src/utils/utils': { ...parts, getPNG: async (scene, options) => { scenes.push(scene); requests.push(options); return encode(options); }, getSVG: async (scene, options) => { scenes.push(scene); requests.push(options); return { viewBox: { baseVal: {} }, setAttribute() {} }; } },
+    'src/utils/utils': { ...parts,
+      getPNG: async (scene, options, _padding, _scale, _files, _allow, area) => { scenes.push(scene); requests.push(options); areas.push(area); return encode(options); },
+      getSVG: async (scene, options, _padding, _src, _files, _allow, area) => { scenes.push(scene); requests.push(options); areas.push(area); return { viewBox: { baseVal: {} }, setAttribute() {} }; },
+    },
     './excalidrawViewUtils': { getFrameBasedOnFrameNameOrId: name => elements.find(frame => frame.type === 'frame' && (frame.id === name || frame.name === name)) },
     './excalidrawElementUtils': elementUtils,
     'src/constants/safeUrls': { URLs: {} },
   });
   const plugin = { app: { vault: { read: async () => source }, metadataCache: { getFirstLinkpathDest: () => file } }, settings: { exportPaddingSVG: 10 }, ea: { getElementsInFrame: frame => frame ? elements.filter(element => element.id === frame.id || element.frameId === frame.id) : [] } };
   const loader = { loadSceneFiles: async () => {} }, options = { withBackground: false, withTheme: false, isMask: false, drawingThumbnail: true };
-  return { api, plugin, loader, options, requests, frame, file, scenes, files: value => { files = value; },
+  return { api, plugin, loader, options, requests, frame, file, scenes, areas, files: value => { files = value; },
     encode: value => { encode = value; }, source: value => { source = value; }, elements: value => { elements = value; } };
 }
 
@@ -81,6 +86,25 @@ const crop = { type: 'ellipse', id: 'crop', x: 0, y: 0, angle: 0, width: 200, he
 const clip = 'Drawing.md#^clippedarea=crop,padding=10,hideShape=true';
 const box = (id, x, y, extra = {}) => ({ id, type: 'rectangle', x, y, width: 4, height: 4, angle: 0, roughness: 0, ...extra });
 const ids = elements => Array.from(elements, element => element.id);
+
+test("frame and clippedframe export the same marker viewport without native frame clipping", async () => {
+  const f = fixture();
+  const elements = [{ ...f.frame, frameRole: 'marker', x: -300, y: 170 },
+    box('marker-ink', -299, 171), box('remote', -4000, 0)];
+  f.elements(elements);
+  const args = [f.options, f.loader, 'light', undefined, undefined, [], f.plugin, 0];
+  for (const kind of ['frame', 'clippedframe']) {
+    const ref = `Drawing.md#^${kind}=frame-id,padding=0`;
+    await f.api.createSVG(ref, false, ...args);
+    await f.api.createPNG(ref, 1, ...args);
+  }
+  assert.equal(f.scenes.length, 4);
+  for (let i = 0; i < f.scenes.length; i++) {
+    assert.deepEqual({ ...f.areas[i] }, { id: 'frame-id', x: -300, y: 170, width: 120, height: 80 });
+    assert.equal(f.requests[i].frameRendering, undefined);
+    assert.deepEqual(ids(f.scenes[i].elements), ['marker-ink']);
+  }
+});
 
 test("clipped SVG and PNG cull distant vectors before export and preserve edge ink, stacking, frames and labels", async () => {
   const f = fixture();

@@ -207,6 +207,7 @@ export default {
   FRAME_NAVIGATE: "Ir al marco",
   FRAME_PICK: "Elegir marco",
   EMBED_CLIP_TO_FRAME: "Recortar al marco",
+  EMBED_REFERENCE_FRAME_BY_NAME: "Usar el nombre del marco",
   FRAME_DEFAULT: "Miniatura predeterminada",
   FRAME_WHOLE: "Escena completa",
   FRAME_UNNAMED: "Marco sin nombre",

@@ -196,17 +196,7 @@ const _getPNG = async ({
         ? filenameParts.filepath + filenameParts.linkpartReference
         : file.path,
       scale,
-      filenameParts.hasClippedFrameref
-        ? {
-            ...exportSettings,
-            frameRendering: {
-              enabled: true,
-              name: false,
-              outline: false,
-              clip: true,
-            },
-          }
-        : exportSettings,
+      exportSettings,
       loader,
       theme,
       null,
@@ -355,17 +345,7 @@ const _getSVGIMG = async ({
           ? filenameParts.filepath + filenameParts.linkpartReference
           : file.path,
         true,
-        filenameParts?.hasClippedFrameref
-          ? {
-              ...exportSettings,
-              frameRendering: {
-                enabled: true,
-                name: false,
-                outline: false,
-                clip: true,
-              },
-            }
-          : exportSettings,
+        exportSettings,
         loader,
         theme,
         null,
@@ -439,17 +419,7 @@ const _getSVGNative = async ({
                 ? filenameParts.filepath + filenameParts.linkpartReference
                 : file.path,
               false,
-              filenameParts.hasClippedFrameref
-                ? {
-                    ...exportSettings,
-                    frameRendering: {
-                      enabled: true,
-                      name: false,
-                      outline: false,
-                      clip: true,
-                    },
-                  }
-                : exportSettings,
+              exportSettings,
               loader,
               theme,
               null,

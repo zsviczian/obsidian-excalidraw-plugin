@@ -202,6 +202,7 @@ export default {
   FRAME_NAVIGATE: "跳至畫框",
   FRAME_PICK: "選擇畫框",
   EMBED_CLIP_TO_FRAME: "裁切至畫框",
+  EMBED_REFERENCE_FRAME_BY_NAME: "依名稱引用畫框",
   FRAME_DEFAULT: "預設縮圖",
   FRAME_WHOLE: "完整場景",
   FRAME_UNNAMED: "未命名畫框",

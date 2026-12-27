@@ -3,6 +3,7 @@ import type { ExcalidrawFrameElement } from "@zsviczian/excalidraw/types/element
 import type ExcalidrawView from "src/view/ExcalidrawView";
 import type { EmbeddedFile } from "src/shared/EmbeddedFileLoader";
 import { getDrawingPreviewParts, rewriteDrawingPreviewLink, type DrawingPreviewChanges } from "src/utils/drawingPreviewLink";
+import { resolveFrameReference } from "src/utils/frameReference";
 import { FloatingModal } from "./FloatingModal";
 import { t } from "src/lang/helpers";
 import { OUTER_PADDING_MAX } from "src/utils/drawingPadding";
@@ -48,10 +49,10 @@ export class DrawingImagePreviewPopover extends FloatingModal {
     this.popup.createDiv({ cls: "setting-item-description", text: t("PREVIEW_CONFIGURE_HELP") });
     this.image = this.popup.createDiv({ cls: "excalidraw-drawing-preview-image" }).createEl("img", { attr: { alt: t("PREVIEW_VIEW") } });
     const parts = getDrawingPreviewParts(this.original), ref = parts.blockref ?? parts.sectionref;
+    const referencedFrame = (parts.hasFrameref || parts.hasClippedFrameref) ? resolveFrameReference(ref, this.frames) : undefined;
     const initialFrame = parts.hasFrameref && ref === "" ? "whole" :
       !(parts.hasBlockref || parts.hasSectionref) || ref === "as-image" ? "default" :
-        (parts.hasFrameref || parts.hasClippedFrameref) && this.frames.some(frame => frame.id === ref || frame.name === ref)
-          ? "frame:" + this.frames.find(frame => frame.id === ref || frame.name === ref).id : "current";
+        referencedFrame ? "frame:" + referencedFrame.id : "current";
     const paddingSetting = new Setting(this.popup);
     paddingSetting.settingEl.addClass("excalidraw-drawing-preview-padding");
     let visibilityDraft: boolean | undefined;

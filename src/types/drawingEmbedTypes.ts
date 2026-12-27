@@ -1,6 +1,6 @@
 /** Narrow renderer, dialog and editor capabilities for drawing embed controls. */
 import type { App } from "obsidian";
-import type { DrawingFrameChoice } from "./frameTypes";
+import type { DrawingFrameChoice, DrawingFrameReference } from "./frameTypes";
 
 export interface LocatedDrawingEmbed {
   from: number;
@@ -33,6 +33,6 @@ export interface EmbedSourceBinding {
   isCurrent(): boolean;
   replace(text: string): boolean;
   replacePadding?(padding: number | null | undefined, hideShape?: boolean, clippedArea?: boolean): boolean;
-  replaceFrame?(reference: string | null | undefined, clippedFrame?: boolean): boolean;
+  replaceFrame?(reference: DrawingFrameReference | null | undefined, clippedFrame?: boolean): boolean;
   select(): boolean;
 }

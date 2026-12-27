@@ -266,7 +266,8 @@
             "node:scripts/testing/framePreview.source.test.mjs::missing, ambiguous and invalid thumbnails fall back to the complete scene",
             "node:scripts/testing/framePreview.source.test.mjs::PNG and SVG preview exports forward strict frame cropping without changing full-scene export defaults",
             "node:scripts/testing/framePreview.source.test.mjs::clipped SVG and PNG cull distant vectors before export and preserve edge ink, stacking, frames and labels",
-            "node:scripts/testing/framePreview.source.test.mjs::clipped templates limit asset loading and link mapping for saved, legacy and live drawings"
+            "node:scripts/testing/framePreview.source.test.mjs::clipped templates limit asset loading and link mapping for saved, legacy and live drawings",
+            "node:scripts/testing/framePreview.source.test.mjs::frame and clippedframe export the same marker viewport without native frame clipping"
           ]
         },
         {
@@ -1221,7 +1222,8 @@
             "node:scripts/testing/framePreview.source.test.mjs::missing, ambiguous and invalid thumbnails fall back to the complete scene",
             "node:scripts/testing/framePreview.source.test.mjs::PNG and SVG preview exports forward strict frame cropping without changing full-scene export defaults",
             "node:scripts/testing/framePreview.source.test.mjs::clipped SVG and PNG cull distant vectors before export and preserve edge ink, stacking, frames and labels",
-            "node:scripts/testing/framePreview.source.test.mjs::clipped templates limit asset loading and link mapping for saved, legacy and live drawings"
+            "node:scripts/testing/framePreview.source.test.mjs::clipped templates limit asset loading and link mapping for saved, legacy and live drawings",
+            "node:scripts/testing/framePreview.source.test.mjs::frame and clippedframe export the same marker viewport without native frame clipping"
           ]
         },
         {

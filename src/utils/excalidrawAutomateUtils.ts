@@ -10,6 +10,7 @@ import type ExcalidrawPlugin from "src/core/main";
 import { getTextMode } from "src/shared/TextMode";
 import {
   ExcalidrawElement,
+  ExcalidrawFrameElement,
   ExcalidrawTextElement,
   FileId,
   FixedPoint,
@@ -27,7 +28,6 @@ import {
   getFontFamilyString,
   getLineHeight,
   measureText,
-  nanoid,
 } from "src/constants/constants";
 import {
   //debug,
@@ -390,9 +390,11 @@ export async function getTemplate(
       await excalidrawData.loadLegacyData(data, file);
       checkCurrent();
       const { elements, appState } = excalidrawData.scene;
-      const area = getAreaReference(filenameParts, elements);
+      const marker = getMarkerFrameArea(getReferenceFrame(filenameParts, elements));
+      const area = marker ?? getAreaReference(filenameParts, elements);
       if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
-      const selected = area ? getAreaElements(elements, area, filenameParts, clippedAreaPadding) : elements;
+      const selected = marker ? getElementsInArea(elements, marker) :
+        area ? getAreaElements(elements, area, filenameParts, clippedAreaPadding) : elements;
       const ids = area?.clip ? getAreaFileIds(selected) : undefined;
       if (area?.clip) excalidrawData.scene.elements = selected;
       if (override?.loadAssets && ids?.size !== 0) {
@@ -521,23 +523,29 @@ function getDrawingReferenceContent(
     if (anchor) return { area, content: plugin.ea.getElementsInTheSameGroupWithElement(anchor, elements, true) };
   }
   if (reference.hasClippedFrameref || (reference.hasFrameref && id !== "")) {
-    const frame = getFrameBasedOnFrameNameOrId(id, elements);
-    if (frame?.type === "frame" && frame.frameRole === "marker") {
-      const rect = cloneElement(frame);
-      rect.type = "rectangle";
-      rect.id = nanoid();
-      rect.opacity = 0;
-      rect.roundness = null;
-      rect.roughness = 0;
-      rect.strokeWidth = 0.1;
-      rect.fillStyle = "solid";
-      elements.push(rect);
-      return { area, content: getElementsInArea(elements, rect).concat(frame) };
-    }
+    const frame = getReferenceFrame(reference, elements);
+    const marker = getMarkerFrameArea(frame);
+    if (marker) return { area: marker, content: getElementsInArea(elements, marker) };
     return { area, content: plugin.ea.getElementsInFrame(frame, elements, reference.hasClippedFrameref) };
   }
   return { area, content: elements };
 }
+
+function getReferenceFrame(
+  reference: ReturnType<typeof getEmbeddedFilenameParts>, elements: ExcalidrawElement[],
+) {
+  const ref = reference.blockref ?? reference.sectionref;
+  return ref && (reference.hasFrameref || reference.hasClippedFrameref) ? getFrameBasedOnFrameNameOrId(ref, elements) : undefined;
+}
+
+/** Marker frames define a viewport without drawing a frame or applying a frame mask. */
+function getMarkerFrameArea(frame: ExcalidrawFrameElement | null | undefined): DrawingExportArea | undefined {
+  if (frame?.frameRole !== "marker") return;
+  const [left, top, right, bottom] = estimateBounds([frame]);
+  return { id: frame.id, x: left, y: top, width: right - left, height: bottom - top };
+}
+
+const clippedFrameRendering = { enabled: true, name: false, outline: false, clip: true };
 
 function getAreaElements(
   elements: ExcalidrawElement[], area: DrawingExportArea,
@@ -647,9 +655,8 @@ export async function createPNG(
         exportSettings?.withBackground ?? plugin.settings.exportWithBackground,
       withTheme: exportSettings?.withTheme ?? plugin.settings.exportWithTheme,
       isMask: exportSettings?.isMask ?? false,
-      ...(exportSettings?.frameRendering
-        ? { frameRendering: exportSettings.frameRendering }
-        : {}),
+      frameRendering: filenameParts.hasClippedFrameref && !template?.area
+        ? clippedFrameRendering : exportSettings?.frameRendering,
       exportingFrame: template?.thumbnailFrame,
     },
     padding,
@@ -807,16 +814,7 @@ export async function createSVG(
       exportingFrame: template?.thumbnailFrame,
       inlineRestrictedFonts: exportSettings?.inlineRestrictedFonts,
       ...(drawing ? { skipInliningFonts: exportSettings?.skipInliningFonts } : {}),
-      ...(filenameParts?.hasClippedFrameref
-        ? {
-            frameRendering: {
-              enabled: true,
-              name: false,
-              outline: false,
-              clip: true,
-            },
-          }
-        : {}),
+      ...(filenameParts.hasClippedFrameref && !template?.area ? { frameRendering: clippedFrameRendering } : {}),
     },
     padding,
     null,

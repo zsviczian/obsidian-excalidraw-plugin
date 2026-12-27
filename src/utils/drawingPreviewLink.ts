@@ -1,8 +1,10 @@
 import { getClippedAreaFragment, getEmbeddedFilenameParts } from "./embeddedFilenameParts";
+import { encodeFrameName } from "./frameReference";
+import type { DrawingFrameReference } from "src/types/frameTypes";
 
 /** Persisted preview overrides live in the embedded-file link, including |100%. */
 export interface DrawingPreviewChanges {
-  frame?: string | null;
+  frame?: DrawingFrameReference | null;
   clippedFrame?: boolean;
   clippedArea?: boolean;
   padding?: number | null;
@@ -17,7 +19,8 @@ const FRAME_PREFIX = /^(#|%23)(\^|%5e)?(?:clippedframe|frame)(=|%3d)/i;
 /** Read the reference without decoding a vault filename that may contain a literal %. */
 export function getDrawingPreviewParts(link: string) {
   const parsed = getEmbeddedFilenameParts(link);
-  if (!link || parsed.hasClippedArearef) return parsed;
+  if (!link || parsed.hasClippedArearef ||
+      ((parsed.hasFrameref || parsed.hasClippedFrameref) && !/%2cpadding%3d/i.test(parsed.linkpartReference))) return parsed;
   const target = link.split("|")[0], hash = target.includes("#") ? target.indexOf("#") : target.search(/%23/i);
   try { return getEmbeddedFilenameParts(hash < 0 ? target : target.slice(0, hash) + decodeURIComponent(target.slice(hash))); }
   catch { return getEmbeddedFilenameParts(target); }
@@ -54,14 +57,18 @@ export function rewriteDrawingPreviewLink(link: string, changes: DrawingPreviewC
       hash + (caret ?? "") + (changes.clippedFrame ? "clippedframe" : "frame") + equals);
   }
   if (changes.frame !== undefined) {
-    const frame = changes.frame;
-    if (frame !== null && frame !== "" && !/^[A-Za-z0-9_-]+$/.test(frame)) return null;
+    const selection = changes.frame;
+    const named = selection !== null && typeof selection !== "string";
+    const frame = typeof selection === "string" ? selection :
+      selection ? encodeFrameName(selection.name, selection.markdown) : null;
+    if (named ? !frame : frame !== null && frame !== "" && !/^[A-Za-z0-9_-]+$/.test(frame)) return null;
     const retainedPadding = clipped?.paddingText !== undefined ? `,padding=${clipped.paddingText}` :
       parts.padding === undefined ? "" : raw.match(PADDING_SUFFIX)?.[0] ?? "";
     const kind = frame && (changes.clippedFrame ?? parts.hasClippedFrameref) ? "clippedframe" : "frame";
-    const equals = raw.match(/(?:clippedframe|frame)(%3d|=)/i)?.[1] ?? "=";
-    const nextMarker = clipped ? "#^" : marker + caret;
-    reference = frame === null ? (retainedPadding ? nextMarker + "as-image" + retainedPadding : "") : nextMarker + kind + equals + frame + retainedPadding;
+    const equals = named ? "=" : raw.match(/(?:clippedframe|frame)(%3d|=)/i)?.[1] ?? "=";
+    const nextMarker = named || clipped ? "#^" : marker + caret;
+    const framePadding = named ? decodeURIComponent(retainedPadding) : retainedPadding;
+    reference = frame === null ? (retainedPadding ? nextMarker + "as-image" + retainedPadding : "") : nextMarker + kind + equals + frame + framePadding;
   }
   if (clipped && changes.frame === undefined && (padding !== undefined || hideShape !== undefined)) {
     if (!clipped.id) return null;

@@ -1011,17 +1011,7 @@ export class EmbeddedFilesLoader {
           : file.path
         : file?.path,
       false, //false
-      hasFilenameParts && filenameParts.hasClippedFrameref
-        ? {
-            ...exportSettings,
-            frameRendering: {
-              enabled: true,
-              name: false,
-              outline: false,
-              clip: true,
-            },
-          }
-        : exportSettings,
+      exportSettings,
       this,
       forceTheme,
       null,

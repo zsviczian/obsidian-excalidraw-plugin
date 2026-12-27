@@ -112,6 +112,10 @@ test("the frame picker offers a checked clipping option only for an explicit fra
       if (option) {
         option.click();
         assert.deepEqual(f.writes, [["frame", undefined, !checked]]);
+        const byName = f.menus[0].items.find(item => item.title === "EMBED_REFERENCE_FRAME_BY_NAME");
+        assert.equal(byName.checked, !checked);
+        byName.click();
+        assert.deepEqual(f.writes[1], ["frame", checked ? { name: "Main" } : "frame-a"]);
       }
     } finally { f.close(); }
   }

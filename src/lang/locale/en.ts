@@ -207,6 +207,7 @@ export default {
   FRAME_NAVIGATE: "Navigate to frame",
   FRAME_PICK: "Choose frame",
   EMBED_CLIP_TO_FRAME: "Clip to frame",
+  EMBED_REFERENCE_FRAME_BY_NAME: "Reference by name",
   FRAME_DEFAULT: "Default thumbnail",
   FRAME_WHOLE: "Whole scene",
   FRAME_UNNAMED: "Unnamed frame",

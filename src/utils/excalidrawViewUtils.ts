@@ -52,6 +52,8 @@ import { CaptureUpdateAction } from "src/constants/constants";
 import { setSanitizedHtml } from "./htmlUtils";
 import { URLs } from "src/constants/safeUrls";
 import { isInstanceOfHTMLDivElement } from "./typechecks";
+import { getSceneFrames } from "./frameMetadata";
+import { resolveFrameReference } from "./frameReference";
 
 declare const mainDocument: Document;
 
@@ -606,23 +608,11 @@ export function getFrameBasedOnFrameNameOrId(
   frameName: string,
   elements: readonly ExcalidrawElement[],
 ): ExcalidrawFrameElement | null {
-  const frames = elements
-    .filter(
-      (el: ExcalidrawElement): el is ExcalidrawFrameElement =>
-        el.type === "frame",
-    )
-    .map(
-      (
-        el,
-      ): {
-        el: ExcalidrawFrameElement;
-        id: string;
-        name: string;
-      } => ({ el, id: el.id, name: el.name ?? "Frame" }),
-    )
-    .filter((item) => item.id === frameName || item.name === frameName)
-    .map((item) => item.el);
-  return frames.length === 1 ? frames[0] : null;
+  const frames = getSceneFrames(elements);
+  const frame = resolveFrameReference(frameName, frames);
+  if (frame || frameName !== "Frame" || frames.some(item => item.name === frameName)) return frame ?? null;
+  const unnamed = frames.filter(item => item.name === null);
+  return unnamed.length === 1 ? unnamed[0] : null;
 }
 
 /**

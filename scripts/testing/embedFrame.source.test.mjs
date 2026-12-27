@@ -23,6 +23,10 @@ test("frame selection preserves raw paths, clipping, dimensions, titles, padding
   assert.equal(rewriteEmbedFrame(clipped, undefined, false), named);
   assert.equal(rewriteEmbedFrame('![[Map#^frame=|200]]', undefined, true), null);
   assert.equal(rewriteEmbedFrame('![[Map|200]]', undefined, true), null);
+  assert.equal(rewriteEmbedFrame('![[Map#^clippedframe=id,padding=0\\|200]]', { name: "Marker,padding=50" }),
+    '![[Map#^clippedframe=Marker,padding%3D50,padding=0\\|200]]');
+  assert.equal(rewriteEmbedFrame('![200](Map%20one#^frame=id "Keep")', { name: "Frame with spaces (α)" }),
+    '![200](Map%20one#^frame=Frame%20with%20spaces%20%28%CE%B1%29 "Keep")');
   for (const ref of ['../Other', 'frame#evil', 'Name,padding=20']) assert.equal(rewriteEmbedFrame('![[Map]]', ref), null);
 });
 

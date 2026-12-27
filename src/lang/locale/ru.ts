@@ -206,6 +206,7 @@ export default {
   FRAME_NAVIGATE: "Перейти к рамке",
   FRAME_PICK: "Выбрать рамку",
   EMBED_CLIP_TO_FRAME: "Обрезать по рамке",
+  EMBED_REFERENCE_FRAME_BY_NAME: "Ссылка по имени рамки",
   FRAME_DEFAULT: "Миниатюра по умолчанию",
   FRAME_WHOLE: "Вся сцена",
   FRAME_UNNAMED: "Рамка без имени",
