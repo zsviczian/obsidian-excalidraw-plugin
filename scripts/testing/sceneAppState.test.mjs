@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
+import LZString from "lz-string";
 import ts from "typescript";
 import { sourceHarness } from "./sourceHarness.mjs";
 
@@ -191,4 +193,132 @@ test("Markdown scene payload preserves both hint values and every input device",
       assert.equal(snapshot.appState.inputDevice, "trackpad");
     }
   }
+});
+
+// Execute the actual worker program in an isolated realm without host worker APIs.
+function loadSerializationMethods(t) {
+  function load(path, dependencies = {}, globals = {}) {
+    const source = readFileSync(new URL("../../src/" + path + ".ts", import.meta.url), "utf8");
+    const exports = {};
+    vm.runInNewContext(ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText, { exports, require: name => dependencies[name] ?? {}, ...globals });
+    return exports;
+  }
+  const worker = load("shared/Workers/compression-worker", {}, {
+    Blob, URL: { createObjectURL: blob => blob, revokeObjectURL() {} },
+    Worker: class {
+      constructor(blob) { this.blob = blob; }
+      async postMessage(data) {
+        const self = { postMessage: result => this.onmessage({ data: result }) };
+        vm.runInNewContext(await this.blob.text(), { self });
+        self.onmessage({ data });
+      }
+      terminate() {}
+    },
+  });
+  worker.initCompressionWorker();
+  t.after(() => worker.terminateCompressionWorker());
+  const utils = load("utils/sceneDataUtils", {
+    "lz-string": { default: LZString }, "src/shared/Workers/compression-worker": worker,
+  });
+  const { getMarkdownDrawingSection, getMarkdownDrawingSectionAsync } =
+    load("shared/excalidrawMarkdownParsing", { "../utils/sceneDataUtils": utils });
+  return loadMethods("src/shared/ExcalidrawData.ts", "ExcalidrawData",
+    ["generateMDBase", "generateMDSync", "generateMDAsync"], {
+      MARKDOWN_IMAGE_EMBEDDED_FILE_TOKEN: "markdown-image", getMarkdownDrawingSection, getMarkdownDrawingSectionAsync,
+    });
+}
+
+test("exact Markdown, JSON, links and deleted records survive synchronous and worker serialization", async t => {
+  const methods = loadSerializationMethods(t);
+  const elements = [
+    { type: "text", id: "label001", rawText: "[[Link]]", originalText: "Link", link: "[[Target]]" },
+    { type: "text", id: "label002", rawText: "same", originalText: "same", link: "[[Keep]]" },
+    { type: "text", id: "shared01", link: "[[Skip]]" },
+    { type: "rectangle", id: "shared01" },
+    { type: "rectangle", id: "shape001", link: "[[Shape]]" },
+  ];
+  const deleted = [{ id: "deleted1", type: "text", isDeleted: true }];
+  const scene = { type: "excalidraw", version: 2, source: "fixture", elements, appState: { theme: "dark" }, files: {} };
+  const expectedJSON = JSON.stringify({ ...scene, elements: [...elements, ...deleted] }, null, "\t");
+  const model = Object.assign(Object.create(methods), {
+    scene, plugin: { settings: {} },
+    textElements: new Map([["label001", { raw: "[[Link]]" }], ["label002", { raw: "same" }], ["shared01", { raw: "alias" }]]),
+    elementLinks: new Map([["shape001", "[[Shape]]"]]), equations: new Map([["math", { latex: " x " }]]),
+    files: new Map([["file", { linkParts: { original: "example.png" } }]]), markdownImages: new Map([["note", {}]]),
+  });
+  for (const compress of [false, true]) for (const sync of [false, true]) for (const comment of [false, true]) {
+    model.plugin.settings = { compress, syncElementLinkWithText: sync, addDummyTextElement: comment };
+    model.textElementCommentedOut = comment;
+    const prefix = (comment ? "%%\n" : "") + "# Excalidraw Data\n\n## Text Elements\n" +
+      (comment ? "\n^_dummy!_\n\n" : "") +
+      "[[Link]] ^label001\n\nsame ^label002\n\nalias ^shared01\n\n## Element Links\nshape001: [[Shape]]\n\n" +
+      (sync ? "" : "label001: [[Target]]\n\n") + "label002: [[Keep]]\n\n" +
+      "## Embedded Files\nmath: $$x$$\n\nfile: [[example.png]]\n\nnote: markdown-image\n\n";
+    assert.deepEqual(model.generateMDBase(deleted), { outString: prefix, sceneJSONstring: expectedJSON });
+    const body = compress ? LZString.compressToBase64(expectedJSON).match(/.{1,256}/g).join("\n\n") : expectedJSON;
+    const expected = prefix + (comment ? "" : "%%\n") + "## Drawing\n\x60\x60\x60" +
+      (compress ? "compressed-json" : "json") + "\n" + body + "\n\x60\x60\x60\n%%";
+    assert.equal(model.generateMDSync(deleted), expected);
+    assert.equal(await model.generateMDAsync(deleted), expected);
+  }
+});
+
+test("shape-only serialization preserves the scene and exact Markdown header", t => {
+  let reads = 0;
+  const elements = Array.from({ length: 10000 }, (_, i) => ({
+    type: "rectangle", get id() { reads++; return String(i); },
+  }));
+  const { outString, sceneJSONstring } = dataMethods.generateMDBase.call({
+    scene: { elements }, plugin: { settings: {} }, textElements: new Map(), elementLinks: new Map([["42", "[[Keep]]"]]),
+    equations: new Map(), files: new Map(), markdownImages: new Map(),
+  });
+  t.diagnostic("Shape-only serializer ID reads: " + reads);
+  assert.equal(outString, "# Excalidraw Data\n\n## Text Elements\n## Element Links\n42: [[Keep]]\n\n");
+  assert.equal(sceneJSONstring, JSON.stringify({ elements }, null, "\t"));
+});
+
+test("full and selected captures prune unused files on a copy in original file order", () => {
+  const state = { activeTool: { type: "rectangle" }, selectedElementIds: { box: true, frame: true, photo: true } };
+  const files = { stale: {}, b: { dataURL: "shared" }, a: {}, other: {} };
+  const elements = [
+    { id: "photo", type: "image", fileId: "a" },
+    { id: "box", type: "rectangle", boundElements: [{ id: "label", type: "text" }] },
+    { id: "frame", type: "frame" }, { id: "label", type: "text" },
+    { id: "child", type: "image", frameId: "frame", fileId: "b" },
+    { id: "copy", type: "image", frameId: "frame", fileId: "b" },
+    { id: "lost", type: "image", frameId: "frame", fileId: "absent" },
+    { id: "other", type: "image", fileId: "other" },
+  ];
+  const original = structuredClone({ files, state, elements });
+  const view = Object.assign(Object.create(viewMethods), {
+    excalidrawAPI: { getAppState: () => state, getFiles: () => files, getSceneElements: () => elements },
+    getViewSelectedElements: selectionMethods.getViewSelectedElements, getViewElements: selectionMethods.getViewElements,
+  });
+  for (const selectedOnly of [false, true]) {
+    const result = view.getScene(selectedOnly);
+    assert.deepEqual(result.elements, selectedOnly ? elements.slice(0, -1) : elements);
+    assert.notEqual(result.files, files);
+    assert.deepEqual(Object.keys(result.files), selectedOnly ? ["b", "a"] : ["b", "a", "other"]);
+    assert.equal(result.files.b, files.b);
+    assert.equal(result.appState.activeTool.type, "selection");
+    assert.deepEqual({ files, state, elements }, original);
+  }
+});
+
+test("capturing a drawing without files returns an empty copy", t => {
+  let reads = 0;
+  const elements = Array.from({ length: 10000 }, (_, i) => ({
+    get type() { reads++; return "rectangle"; }, id: String(i),
+  }));
+  const files = {};
+  const view = Object.assign(Object.create(viewMethods), { excalidrawAPI: {
+    getSceneElements: () => elements, getAppState: () => ({ activeTool: { type: "selection" } }), getFiles: () => files,
+  } });
+  const result = view.getScene();
+  t.diagnostic("Empty-file capture type reads: " + reads);
+  assert.equal(result.elements, elements);
+  assert.notEqual(result.files, files);
+  assert.deepEqual(result.files, {});
 });
