@@ -218,6 +218,9 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
     check(hasFutureFontSettings(JSON.parse(replacementSettings)), "saving after startup removed the synced font preferences");
     check(hasReferenceDefaults(JSON.parse(replacementSettings)), "saving after startup removed the synced copy-reference preferences");
     await oldPlugin.saveSettings();
+    // A queued host config-file notification can arrive after this instance unloads.
+    await oldPlugin.onExternalSettingsChange();
+    check(oldPlugin.settings === null, "late settings notification revived a retired plugin");
     check(await app.vault.adapter.read(settingsPath) === replacementSettings, "retired callback overwrote replacement plugin settings");
     // Simulate the outgoing 2.29.0 writer's empty record while the plugin is
     // disabled. The replacement must load real IndexedDB recovery on startup.
@@ -246,6 +249,7 @@ async function exerciseLifecycle(c, prefix, fixture, migrationRoute) {
     return { assertions: ["disable unmounts editor APIs and retires runtime", "reload obtains a new plugin and runtime", "both saved drawings reopen", "stable command registered once",
       "custom settings, zero/false and unknown nested keys survive reload", "synced font and copy-reference preferences survive startup, a local save and settings recovery",
       "late old-instance saves preserve disk before and after replacement",
+      "a late external settings notification leaves the retired instance and replacement settings untouched",
       "empty data.json record recovers from real device-local storage during plugin startup", "recovered disk bytes, wheel zoom, pinned tools and custom note types match the last valid save"] };
   });
   return { tests: c.tests };
