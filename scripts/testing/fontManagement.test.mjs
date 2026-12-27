@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
 import test from "node:test";
@@ -252,11 +253,11 @@ test("system fonts keep device consent separate from picker visibility and load 
   }});
   const permission = Object.assign(new EventTarget(), {state: "prompt"});
   let faces = [font(regular, 400, 0), font(bold, 700, 2)];
-  const owner = {navigator: {permissions: {query: async () => permission}}, queryLocalFonts: async () => {
+  const owner = Object.assign(new EventTarget(), {navigator: {permissions: {query: async () => permission}}, queryLocalFonts: async () => {
     queries++;
     if (permission.state === "denied") throw new DOMException("Denied", "NotAllowedError");
     return faces;
-  }};
+  }});
   const invalidations = [];
   const open = (onChanged = () => {}) => new SystemFonts({loadLocalStorage: () => saved, saveLocalStorage: (_, value) => { saved = value; }},
     () => owner, unavailableWoff2, () => Error("unavailable"), names => {
@@ -338,6 +339,110 @@ test("system fonts keep device consent separate from picker visibility and load 
   assert.deepEqual(listed(coldPicker), [regular.postscriptName]);
   assert.equal(reads, before, "the base list reads only face names");
 });
+
+async function permissionFixture(t) {
+  const graph = sourceHarness({obsidian: {normalizePath: path => path},
+    "src/utils/coreUtils": {getDataURL() { throw Error("Unexpected font read"); }}});
+  t.after(() => graph.close());
+  const {SystemFonts} = await graph.importModule("src/core/managers/SystemFonts.ts");
+  const writes = [], lateCalls = [];
+  const createWindow = () => {
+    const owner = Object.assign(new EventTarget(), {
+      closed: false,
+      queryLocalFonts: async () => [{postscriptName: "Example", fullName: "Example", family: "Example", blob() {}}],
+    });
+    const permission = Object.assign(new EventTarget(), {state: "granted"});
+    owner.navigator = {permissions: {query: async () => {
+      if (owner.closed) lateCalls.push("query");
+      return permission;
+    }}};
+    for (const method of ["addEventListener", "removeEventListener"]) {
+      const original = permission[method].bind(permission);
+      permission[method] = (...args) => {
+        if (owner.closed) lateCalls.push(method);
+        else original(...args);
+      };
+    }
+    return {owner, permission, listeners: () => [
+      getEventListeners(owner, "pagehide").length, getEventListeners(permission, "change").length,
+    ]};
+  };
+  const main = createWindow(), settings = createWindow();
+  const manager = new SystemFonts({loadLocalStorage: () => undefined, saveLocalStorage: (_, value) => writes.push(value)},
+    () => main.owner, unavailableWoff2, () => Error("Not available"), () => {});
+  t.after(() => manager.destroy());
+  return {manager, main, settings, writes, lateCalls};
+}
+
+test("closing detached Settings retires its system font listener before disconnect or unload", async (t) => {
+  const {manager, settings, writes, lateCalls} = await permissionFixture(t);
+  await manager.requestAccess(settings.owner);
+  settings.owner.dispatchEvent(new Event("pagehide"));
+  assert.deepEqual(settings.listeners(), [0, 0]);
+  settings.owner.closed = true;
+  assert.equal(manager.status, "ready");
+  assert.equal(manager.hasConsent, true);
+  assert.equal(writes.length, 1);
+  manager.disconnect();
+  manager.destroy();
+  assert.deepEqual(lateCalls, []);
+});
+
+test("refresh transfers system font revocation to the live owner until disconnect or unload", async (t) => {
+  const {manager, settings, main} = await permissionFixture(t);
+  await manager.requestAccess(settings.owner);
+  await manager.requestAccess(main.owner);
+  assert.deepEqual(settings.listeners(), [0, 0]);
+  settings.owner.dispatchEvent(new Event("pagehide"));
+  settings.permission.state = "denied";
+  settings.permission.dispatchEvent(new Event("change"));
+  assert.equal(manager.status, "ready");
+  main.permission.state = "denied";
+  main.permission.dispatchEvent(new Event("change"));
+  assert.equal(manager.status, "denied");
+  manager.disconnect();
+  assert.deepEqual(main.listeners(), [0, 0]);
+  main.permission.state = "granted";
+  await manager.requestAccess(main.owner);
+  assert.deepEqual(main.listeners(), [1, 1]);
+  manager.destroy();
+  assert.deepEqual(main.listeners(), [0, 0]);
+});
+
+test("disconnect never touches a disposed system font renderer when pagehide was missed", async (t) => {
+  const {manager, settings, main, lateCalls} = await permissionFixture(t);
+  await manager.requestAccess(settings.owner);
+  settings.owner.closed = true;
+  manager.disconnect();
+  await manager.requestAccess(main.owner);
+  settings.owner.dispatchEvent(new Event("pagehide"));
+  settings.permission.state = "denied";
+  settings.permission.dispatchEvent(new Event("change"));
+  assert.equal(manager.status, "ready");
+  manager.destroy();
+  assert.deepEqual(main.listeners(), [0, 0]);
+  assert.deepEqual(lateCalls, []);
+});
+
+for (const stage of ["enumeration", "permission"]) {
+  test("system font " + stage + " finishing after Settings closes cannot attach a listener or grant consent", async (t) => {
+    const {manager, settings, main, writes, lateCalls} = await permissionFixture(t);
+    const started = Promise.withResolvers(), release = Promise.withResolvers();
+    const delay = () => { started.resolve(); return release.promise; };
+    if (stage === "enumeration") settings.owner.queryLocalFonts = delay;
+    else settings.owner.navigator.permissions.query = delay;
+    const pending = manager.requestAccess(settings.owner);
+    await started.promise;
+    settings.owner.closed = true;
+    release.resolve(stage === "enumeration" ? [] : settings.permission);
+    await pending;
+    assert.deepEqual(lateCalls, []);
+    assert.deepEqual(writes, []);
+    assert.equal(manager.status, "idle");
+    await manager.requestAccess(main.owner);
+    assert.equal(manager.status, "ready");
+  });
+}
 
 test("a named system face keeps its variable coordinates in chooser previews and drawing registration", async (t) => {
   const graph = sourceHarness({obsidian: {normalizePath: path => path},

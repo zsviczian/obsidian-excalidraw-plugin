@@ -30,7 +30,7 @@ export class SystemFonts {
   private details = new Map<string, FaceDetails>();
   private pending = new Map<string, {owner?: Window; definition: Promise<FontDefinition>}>();
   private discovery?: Promise<void>;
-  private permission?: PermissionStatus;
+  private releasePermission?: () => void;
   private generation = 0;
   private closed = false;
   private state: Discovery = "idle";
@@ -79,8 +79,7 @@ export class SystemFonts {
   disconnect(): void {
     Object.assign(this.preferences, {consent: false, shown: false, embed: false, pickerFaces: []});
     this.save();
-    this.permission?.removeEventListener("change", this.onPermissionChange);
-    this.permission = undefined;
+    this.releasePermission?.();
     this.replaceFaces(new Map(), "idle");
   }
 
@@ -94,9 +93,24 @@ export class SystemFonts {
       ?? Promise.resolve(undefined);
   }
 
-  private readonly onPermissionChange = () => {
-    if (this.permission?.state !== "granted") this.replaceFaces(new Map(), "denied");
-  };
+  /** A detached Settings window can close before the plugin disconnects. */
+  private watchPermission(owner: Window, permission?: PermissionStatus): void {
+    this.releasePermission?.();
+    if (!permission) return;
+    const change = () => {
+      if (!owner.closed && permission.state !== "granted") this.replaceFaces(new Map(), "denied");
+    };
+    const release = () => {
+      if (this.releasePermission !== release) return;
+      this.releasePermission = undefined;
+      if (owner.closed) return;
+      permission.removeEventListener("change", change);
+      owner.removeEventListener("pagehide", release);
+    };
+    this.releasePermission = release;
+    owner.addEventListener("pagehide", release);
+    permission.addEventListener("change", change);
+  }
 
   private replaceFaces(faces: Map<string, LocalFontFace>, state: Discovery, owner?: Window): void {
     const invalidate = [...this.details.keys()];
@@ -111,24 +125,30 @@ export class SystemFonts {
 
   private discover(owner: Window, interactive: boolean): Promise<void> {
     const host = owner as FontWindow;
-    if (this.closed || !host.queryLocalFonts) return Promise.resolve();
+    if (this.closed || owner.closed || !host.queryLocalFonts) return Promise.resolve();
     if (this.discovery !== undefined) return this.discovery;
     const generation = this.generation;
+    const previous = this.state;
+    const stale = () => {
+      if (generation !== this.generation || this.closed) return true;
+      if (!owner.closed) return false;
+      this.state = previous;
+      return true;
+    };
     if (interactive) this.state = "loading";
     const run = async () => {
       if (!interactive) {
         const permission = await this.getPermission(owner);
-        if (generation !== this.generation || this.closed) return;
+        if (stale()) return;
         if (permission?.state === "denied") this.replaceFaces(new Map(), "denied");
         if (permission?.state !== "granted") return;
       }
-      if (generation !== this.generation || this.closed) return;
+      if (stale()) return;
       const fonts = await host.queryLocalFonts();
+      if (stale()) return;
       const permission = await this.getPermission(owner);
-      if (generation !== this.generation || this.closed) return;
-      this.permission?.removeEventListener("change", this.onPermissionChange);
-      this.permission = permission;
-      permission?.addEventListener("change", this.onPermissionChange);
+      if (stale()) return;
+      this.watchPermission(owner, permission);
       if (interactive && !this.hasConsent) {
         this.preferences.consent = true;
         this.preferences.shown = true;
@@ -142,7 +162,7 @@ export class SystemFonts {
       this.replaceFaces(faces, faces.size ? "ready" : "empty", owner);
     };
     const request = run().catch((error: unknown) => {
-      if (generation !== this.generation || this.closed) return;
+      if (stale()) return;
       if ((error as Error | undefined)?.name === "NotAllowedError") this.replaceFaces(new Map(), "denied");
       else if (interactive) { this.state = "failed"; this.changed(); }
     }).finally(() => { if (this.discovery === request) this.discovery = undefined; });
@@ -282,7 +302,7 @@ export class SystemFonts {
   destroy(): void {
     this.closed = true;
     this.generation++;
-    this.permission?.removeEventListener("change", this.onPermissionChange);
+    this.releasePermission?.();
     this.faces.clear();
     this.faceOwner = undefined;
     this.details.clear();
