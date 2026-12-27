@@ -151,7 +151,9 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     api.toggleSidebar({ name: "default", tab: "search", force: false });
     return { assertions: ["owner-window fuzzy picker contains regular, marker and unnamed frames", "native selection navigates to marker ID", "editing mode, scene and Search text unchanged"] };
   });
-  const note = await env.create("Embeds.md", `![[${drawing.path}|240]]\n\n![[${drawing.path}#^frame=|240]]\n\n![[${drawing.path}#^frame=frame-marker,padding=0|240]]\n\nEnd`);
+  // Give the last toolbar room to scroll clear of the mobile menu.
+  const tail = app.isMobile ? "\n".repeat(16) : "";
+  const note = await env.create("Embeds.md", `![[${drawing.path}|240]]\n\n![[${drawing.path}#^frame=|240]]\n\n![[${drawing.path}#^frame=frame-marker,padding=0|240]]\n\n${tail}End`);
   const readingNote = await env.create("Reading.md", `![[${drawing.path}|240]]\n\nEnd`);
   const root = () => [...leaf.view.contentEl.querySelectorAll(leaf.view.getMode?.() === "preview" ? ".markdown-preview-view" : ".markdown-source-view")].find(element => element.getBoundingClientRect().height > 0 && !element.closest(".internal-embed"));
   const images = () => [...root()?.querySelectorAll(".excalidraw-embedded-img") || []];
@@ -291,8 +293,10 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     leaf.view.editor.cm.focus(); await key("z", "KeyZ", 90, modifier);
     await c.waitFor(() => leaf.view.editor.getValue() === source, "frame picker single undo");
     await c.waitFor(() => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]'), "frame padding control");
-    const frameAction = frames()[2].querySelector('[data-excalidraw-embed-action="frame"]');
-    frameAction.focus(); await click(frameAction);
+    const frameAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="frame"]');
+    frameAction().focus({ preventScroll: true });
+    if (app.isMobile) frameAction().scrollIntoView({ block: "center", inline: "nearest" });
+    await click(frameAction);
     await c.waitFor(() => doc.querySelector(".menu .menu-item"), "frame menu is open before changing tools");
     frames()[2].querySelector('[data-excalidraw-embed-action="padding"]').focus();
     await click(frames()[2].querySelector('[data-excalidraw-embed-action="padding"]'));
