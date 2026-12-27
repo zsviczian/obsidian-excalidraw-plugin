@@ -885,7 +885,8 @@
           "layer": "native",
           "path": "scripts/testing/host/pdfImport.mjs",
           "cases": [
-            "native:pdf-reference-and-decoded-content"
+            "native:pdf-reference-and-decoded-content",
+            "native:pdf-cache-pages-and-crop"
           ]
         },
         {
@@ -2300,7 +2301,8 @@
           "layer": "native",
           "path": "scripts/testing/host/pdfImport.mjs",
           "cases": [
-            "native:pdf-reference-and-decoded-content"
+            "native:pdf-reference-and-decoded-content",
+            "native:pdf-cache-pages-and-crop"
           ]
         },
         {
@@ -2559,7 +2561,8 @@
           "layer": "native",
           "path": "scripts/testing/host/pdfImport.mjs",
           "cases": [
-            "native:pdf-reference-and-decoded-content"
+            "native:pdf-reference-and-decoded-content",
+            "native:pdf-cache-pages-and-crop"
           ]
         },
         {

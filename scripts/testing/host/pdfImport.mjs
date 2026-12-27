@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sha256 } from "../contracts.mjs";
+import { smallPDF } from "../fixtures.mjs";
 import { runInAppTask } from "./inAppTask.mjs";
 export async function runPDFImportScenario({ cli, drawingPath }) {
   assert.ok(drawingPath.startsWith("__excalidraw_cli_smoke_"));
@@ -11,7 +12,11 @@ export async function runPDFImportScenario({ cli, drawingPath }) {
   const result = await runInAppTask({
     cli,
     execute: exercisePDF,
-    args: [drawingPath, pdf.toString("base64")],
+    args: [
+      drawingPath,
+      pdf.toString("base64"),
+      smallPDF({ secondPage: true }).toString("base64"),
+    ],
     timeoutMs: 120000,
   });
   return {
@@ -21,7 +26,7 @@ export async function runPDFImportScenario({ cli, drawingPath }) {
     ...result,
   };
 }
-async function exercisePDF(c, drawingPath, pdf) {
+async function exercisePDF(c, drawingPath, pdf, pages) {
   const p = app.plugins.plugins["obsidian-excalidraw-plugin"],
     view = app.workspace
       .getLeavesOfType("excalidraw")
@@ -116,18 +121,144 @@ async function exercisePDF(c, drawingPath, pdf) {
         (await app.vault.readBinary(file)).byteLength === bytes.byteLength,
         "Import changed source PDF bytes",
       );
+      const leaf = app.workspace.getLeaf("tab");
+      try {
+        await leaf.openFile(view.file);
+        await c.waitFor(
+          () =>
+            leaf.view !== view &&
+            leaf.view.isLoaded &&
+            leaf.view.excalidrawAPI?.getFiles()[element.fileId]?.dataURL,
+          "saved PDF reopened in a second view",
+        );
+        const reopened = leaf.view.excalidrawAPI;
+        check(
+          reopened
+            .getSceneElements()
+            .some((el) => el.id === id && el.fileId === element.fileId) &&
+            reopened
+              .getFiles()
+              [element.fileId].dataURL.startsWith("data:image/png;base64,"),
+          "Reopened PDF image missing",
+        );
+      } finally {
+        leaf.detach();
+      }
       return {
         assertions: [
           "real PDF.js page render through public EA API",
           "decoded blue PDF pixels",
           "page/source metadata retained",
           "physical drawing preserves PDF reference",
+          "reopened drawing loads the PDF image",
           "source PDF bytes unchanged",
         ],
         width: decoded.naturalWidth,
         height: decoded.naturalHeight,
         bluePixels: blue,
       };
+    },
+  );
+  await c.case(
+    "native:pdf-cache-pages-and-crop",
+    ["P05", "P09", "P10"],
+    async () => {
+      const pagesPath = path.replace(/\.pdf$/, "_pages.pdf");
+      check(
+        pagesPath.startsWith("__excalidraw_cli_smoke_"),
+        "Unowned PDF fixture",
+      );
+      const source = await app.vault.createBinary(
+        pagesPath,
+        Uint8Array.from(atob(pages), (ch) => ch.charCodeAt(0)).buffer,
+      );
+      c.defer(async () => {
+        check(source.path === pagesPath, "Moved PDF fixture");
+        await app.vault.delete(source);
+      });
+      const loader = ea.getEmbeddedFilesLoader(false);
+      try {
+        const render = async (page, scale, crop, warm) => {
+          const ref = "page=" + page + (crop ? "&rect=20,20,120,80" : "");
+          const [url, size, props, usedScale, hit] = await loader.pdfToDataURL(
+            source,
+            { page, ref, original: pagesPath + "#" + ref },
+            { pdfScale: scale },
+          );
+          const width = page === 1 ? 200 : 160,
+            height = page === 1 ? 160 : 200;
+          check(
+            url?.startsWith("data:image/png;base64,"),
+            ref + " missing PNG",
+          );
+          check(
+            hit === warm && usedScale === scale,
+            ref + " unexpected cache hit or scale " + [hit, usedScale],
+          );
+          check(
+            props.right === width &&
+              props.top === height &&
+              size.width === scale * (crop ? 100 : width) &&
+              size.height === scale * (crop ? 60 : height),
+            ref + " incorrect page or crop geometry",
+          );
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          check(
+            img.naturalWidth === size.width &&
+              img.naturalHeight === size.height,
+            ref + " PNG size",
+          );
+          const canvas = createFragment().createEl("canvas");
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(
+            img,
+            (crop ? 50 : 70) * scale,
+            (crop ? 30 : height - 50) * scale,
+            1,
+            1,
+            0,
+            0,
+            1,
+            1,
+          );
+          const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+          check(
+            r < 80 && g < 80 && b > 160 && a > 0,
+            ref + " blue pixel missing",
+          );
+          return url;
+        };
+        const full = await render(1, 2, false, false);
+        const second = await render(2, 2, false, false);
+        const cropped = await render(1, 2, true, false);
+        check((await render(1, 2, false, true)) === full, "Page cache changed");
+        check(
+          (await render(2, 2, false, true)) === second,
+          "Second page cache changed",
+        );
+        check(
+          (await render(1, 2, true, true)) === cropped,
+          "Crop cache changed",
+        );
+        const upgraded = await render(1, 3, true, false);
+        check(
+          (await render(1, 3, true, true)) === upgraded,
+          "Upgraded cache changed",
+        );
+        return {
+          assertions: [
+            "two independent pages",
+            "decoded crop pixels and dimensions",
+            "cold and warm PNG byte equality",
+            "higher scale replaces crop cache",
+          ],
+        };
+      } finally {
+        loader.emptyPDFDocsMap();
+      }
     },
   );
   return { tests: c.tests };

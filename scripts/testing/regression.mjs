@@ -103,6 +103,7 @@ export const requiredNativeCases = [
   "native:core-eraser-and-undo",
   "native:core-laser-transient",
   "native:pdf-reference-and-decoded-content",
+  "native:pdf-cache-pages-and-crop",
   ...Array.from({ length: 6 }, (_, i) => "native:stability-roundtrip:" + i),
 ];
 
