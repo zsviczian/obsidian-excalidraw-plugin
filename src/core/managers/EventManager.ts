@@ -46,6 +46,7 @@ declare const mainDocument: Document;
 export class EventManager {
   private plugin: ExcalidrawPlugin;
   private app: App;
+  private disposed = false;
   public leafChangeTimeout: number | null = null;
   private removeEventLisnters: (() => void)[] = []; //only used if I register an event directly, not via Obsidian's registerEvent
   private previouslyActiveLeaf: WorkspaceLeaf;
@@ -78,6 +79,7 @@ export class EventManager {
   }
 
   destroy() {
+    this.disposed = true;
     if (this.leafChangeTimeout) {
       window.clearTimeout(this.leafChangeTimeout);
       this.leafChangeTimeout = null;
@@ -107,6 +109,7 @@ export class EventManager {
 
   public async registerEvents() {
     await this.plugin.awaitInit();
+    if (this.disposed) return;
     this.registerEvent(
       this.app.workspace.on("editor-paste", (evt, editor, info) =>
         this.onPasteHandler(evt, editor, info),
