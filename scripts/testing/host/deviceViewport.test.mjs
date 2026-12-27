@@ -35,6 +35,21 @@ test("matching windows and unexplained viewport mismatches do not receive an emu
   assert.equal(constrainedViewportMetrics(narrow, { ...measured, height: 874 }), null);
 });
 
+test("odd editor breakpoints at 150% use whole device pixels and preserve CSS hits", () => {
+  const measured = {width:600,height:900,workArea:{width:1707,height:960},scaleFactor:1.5};
+  const profile = {width:599,height:900,boundary:true};
+  for (const width of [599,600]) {
+    const metrics = constrainedViewportMetrics(profile, {...measured, width});
+    assert.deepEqual(metrics, {width:1198,height:1800,scale:0.5,deviceScaleFactor:0,mobile:false});
+    assert.equal(metrics.width * metrics.scale, profile.width);
+    assert.equal(metrics.height * metrics.scale, profile.height);
+    assert.equal(viewportInput("Input.dispatchTouchEvent", {touchPoints:[{x:200,y:100}]}, metrics.scale).touchPoints[0].x, 100);
+  }
+  assert.equal(constrainedViewportMetrics(profile, {...measured, width:601}), null);
+  assert.equal(constrainedViewportMetrics({...profile,width:600}, measured), null);
+  assert.equal(constrainedViewportMetrics({...profile,boundary:false}, measured).scale, 1);
+});
+
 test("scaled native input lands on the CSS hit-test point without mutating the request",()=>{
   const touch={type:"touchStart",touchPoints:[{x:335,y:26,id:1,force:1}]};
   const mapped=viewportInput("Input.dispatchTouchEvent",touch,.8);
