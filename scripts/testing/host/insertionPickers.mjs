@@ -114,11 +114,13 @@ async function exercisePickers(c, prefix, template) {
       app, settings: { experimentalFileTag: "Picker test" },
       isExcalidrawFile: file => file === drawing,
     });
+    let firstObserver;
     try {
       const row = () => nav.createDiv({ cls: "nav-file-title", attr: { "data-path": drawing.path } });
       const tags = node => node.querySelectorAll(".excalidraw-filetype-tag").length;
       const first = row();
       observer.experimentalFileTypeDisplayToggle(true);
+      firstObserver = observer.fileExplorerObserver;
       observer.experimentalFileTypeDisplayToggle(true);
       check(tags(first) === 1, "Duplicate or missing initial tag");
       const next = row();
@@ -132,6 +134,8 @@ async function exercisePickers(c, prefix, template) {
       check([first, next, disabled].every(el => tags(el) === 1), "Tags changed on re-enable");
       return { assertions: ["real MutationObserver tagged each owned row once", "disabled rows stayed untouched until re-enable"] };
     } finally {
+      // The control build loses the first observer on repeated enable.
+      firstObserver?.disconnect();
       observer.destroy();
       nav.remove();
     }
