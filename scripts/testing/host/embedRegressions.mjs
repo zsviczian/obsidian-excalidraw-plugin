@@ -999,6 +999,31 @@ async function exercise(c, env, template, modifier, context, font) {
         }
         button.click();
       };
+      // Management paints once immediately and again after the local catalog
+      // resolves. Wait for that real request before opening children whose
+      // callbacks would otherwise belong to the first, detached section.
+      const openManagement = async label => {
+        const google = manager.google;
+        const load = google.loadCatalog;
+        const original = Object.getOwnPropertyDescriptor(google, "loadCatalog");
+        let pending;
+        try {
+          google.loadCatalog = function (...args) {
+            return pending = load.apply(this, args);
+          };
+          p.openFontSettings();
+          await c.waitFor(() => pending && settingsButtonByName(label), "font management opens " + label);
+          let current;
+          do {
+            current = pending;
+            await current;
+          } while (current !== pending);
+          await c.waitFor(() => settingsButtonByName(label)?.isConnected, "font management refreshed " + label);
+        } finally {
+          if (original) Object.defineProperty(google, "loadCatalog", original);
+          else delete google.loadCatalog;
+        }
+      };
       const currentPolicy = manager.registry.settings.network;
       await pressSettings("Set up later");
       await c.waitFor(() => {
@@ -1578,8 +1603,7 @@ async function exercise(c, env, template, modifier, context, font) {
           "saving the missing font recovers the selected row without replacing its font");
         check(element(fallback.id).fontFamily === fallbackId, "saving offline replaced the saved family");
         await click(trigger);
-        p.openFontSettings();
-        await c.waitFor(() => settingsButtonByName("Open fonts folder"), "open fonts folder action is ready");
+        await openManagement("Open fonts folder");
         const currentFolder = manager.registry.folder;
         const destination = env.prefix + "/Moved fonts";
         const unrelated = await app.vault.create(currentFolder + "/Keep.md", "Keep this beside the original folder.");
@@ -1731,8 +1755,8 @@ async function exercise(c, env, template, modifier, context, font) {
       installSystemFixture(document.defaultView);
       try {
         system.disconnect();
-        p.openFontSettings();
-        await c.waitFor(() => settingsButtonByName("Allow system font access"), "Fonts settings offers system access");
+        await openManagement("Allow system font access");
+        const access = settingsButtonByName("Allow system font access");
         const disclosure = () => panel()?.ownerDocument.querySelector(".excalidraw-system-font-disclosure");
         const disclosureText = () => [...disclosure()?.querySelectorAll(".modal-content p") ?? []].map(p => p.textContent);
         check(!panel().textContent.includes("Allow Excalidraw to list installed fonts"), "settings show the full disclosure before opt-in");
@@ -1744,6 +1768,7 @@ async function exercise(c, env, template, modifier, context, font) {
         const allow = settingsButtonByName("Allow system font access", disclosure());
         check(!checkbox.checked && allow.disabled, "system font access did not require acknowledging the limitations");
         installSystemFixture(disclosure().ownerDocument.defaultView);
+        check(access.isConnected && allow.isConnected, "system access prompt lost its originating section");
         checkbox.click();
         allow.click();
         await c.waitFor(() => settingsButtonByName("Manage system fonts"), "Fonts settings offers system font selection");
