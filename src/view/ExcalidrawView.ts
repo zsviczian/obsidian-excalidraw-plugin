@@ -5277,14 +5277,15 @@ export default class ExcalidrawView
     const st = appStateSnapshot ?? api.getAppState();
     const files = { ...api.getFiles() };
 
-    if (files) {
-      const imageFileIds = new Set(
-        el.filter((e) => e.type === "image").map((e) => e.fileId),
-      );
-      const toDelete = Object.keys(files).filter(
-        (key) => !imageFileIds.has(key as FileId),
-      );
-      toDelete.forEach((k) => delete files[k]);
+    const fileIds = Object.keys(files);
+    if (fileIds.length) {
+      const used = new Set<string>();
+      for (const element of el) {
+        if (element.type === "image") used.add(element.fileId);
+      }
+      for (const id of fileIds) {
+        if (!used.has(id)) delete files[id];
+      }
     }
 
     const activeTool = { ...st.activeTool };

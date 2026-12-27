@@ -67,6 +67,7 @@ export async function runIssueRegressionsScenario({
     const error = Error("Issue regressions failed: " + reasons.join(", "));
     error.evidence = result.tests;
     error.observations = { errors, unsettled };
+    if (!unsettled.length && !errors.length) error.cleanupVerified = true;
     throw error;
   }
   return { id: "issue-regressions", status: failed ? "failed" : "passed", ...result };
@@ -133,8 +134,11 @@ export async function runMobileWorkspaceReload({ cli, drawingPath }) {
         cli("dev:errors", "clear");
         // Using the supported emulation method again reloads the renderer and
         // reads the persisted workspace while retaining the mobile profile.
-        evaluate("(()=>{ setTimeout(() => app.emulateMobile(true), 500); return true; })()");
-        await new Promise(resolve => setTimeout(resolve, 750));
+        // Keep the original renderer and its operation receipt alive through
+        // the CLI response and one recovery read. Never replay a reload.
+        const reloadDelay = 6500;
+        evaluate(`(()=>{ setTimeout(() => app.emulateMobile(true), ${reloadDelay}); return true; })()`);
+        await new Promise(resolve => setTimeout(resolve, reloadDelay + 250));
         const device = await waitForNativeReady(cli);
         assert.equal(device.mobile, true, "Renderer reload left Obsidian mobile mode");
         const result = await runInAppTask({

@@ -4,13 +4,24 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { sourceHarness } from "./sourceHarness.mjs";
 
+const graph = sourceHarness();
+const { arrayToMap } = await graph.importModule("src/utils/collectionUtils.ts");
+const { isVersionNewerThanOther } = await graph.importModule("src/utils/versionUtils.ts");
+const { addAppendUpdateCustomData } = await graph.importModule("src/utils/elementCustomDataUtils.ts");
+graph.close();
+const releases = "https://example.test/releases";
 const source = readFileSync(new URL("../../src/shared/ExcalidrawData.ts", import.meta.url), "utf8");
 const exports = {};
 const timers = { setTimeout: () => 1, clearTimeout() {} };
 const dependencies = {
   "../constants/constants": { JSON_parse: JSON.parse, loadSceneFonts: async () => {} },
-  "../utils/sceneDataUtils": { hasExportTheme: () => false },
+  "../utils/sceneDataUtils": { hasExportTheme: () => false, arrayToMap, isVersionNewerThanOther },
+  "../utils/elementCustomDataUtils": { addAppendUpdateCustomData },
+  "src/constants/safeUrls": { URLs: { GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_RELEASES_TAG: releases } },
+  "src/utils/coreUtils": { errorlog: ({ error }) => { throw error; } },
+  "./TextMode": { TextMode: { parsed: "parsed", raw: "raw" } },
   "./excalidrawMarkdownParsing": {
     getJSON: data => ({ pos: data.indexOf("# Drawing"), scene: data.slice(data.indexOf("# Drawing") + 10) }),
     parseMarkdownImages: () => new Map(),
@@ -24,16 +35,22 @@ vm.runInNewContext(ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, { exports, require: name => dependencies[name] ?? {}, window: timers });
 
-async function load(entries, separator, {
-  elements = entries.map(([id, text]) => ({ id, type: "text", text, rawText: text })),
-  links = "",
-} = {}) {
+function createModel() {
   const model = Object.create(exports.ExcalidrawData.prototype);
   Object.assign(model, {
     plugin: { settings: {} }, markdownImages: new Map(), files: new Map(), equations: new Map(), mermaids: new Map(),
     parse: async text => ({ parsed: text }), setTextMode: async () => true,
   });
-  for (const method of ["setShowLinkBrackets", "setLinkPrefix", "setUrlPrefix", "setAutoexportPreferences", "setembeddableThemePreference", "initializeNonInitializedFields", "findNewTextElementsInScene", "findNewElementLinksInScene"]) model[method] = () => {};
+  for (const method of ["setShowLinkBrackets", "setLinkPrefix", "setUrlPrefix", "setAutoexportPreferences", "setembeddableThemePreference", "findNewTextElementsInScene", "findNewElementLinksInScene"]) model[method] = () => {};
+  return model;
+}
+
+async function load(entries, separator, {
+  elements = entries.map(([id, text]) => ({ id, type: "text", text, rawText: text })),
+  links = "",
+} = {}) {
+  const model = createModel();
+  model.initializeNonInitializedFields = () => {};
   const data = "# Excalidraw Data\n\n## Text Elements\n" + entries.map(([id, text]) => `${text} ^${id}${separator}`).join("") + links + "# Drawing\n" + JSON.stringify({ elements, appState: {} });
   assert.equal(await model.loadData(data, { path: "fixture.md" }, "raw"), true);
   return model;
@@ -111,3 +128,136 @@ for (const separator of ["\n", "\n\n", "\n\n\n\n"]) {
     }
   });
 }
+
+test("refresh maps the live labels to their final matching container and stops after cancellation", async t => {
+  const box = { id: "box", type: "rectangle" };
+  const label = { id: "label", type: "text", containerId: "box", text: "original" };
+  const deleted = { id: "removed", type: "text", isDeleted: true, text: "deleted" };
+  const model = createModel(), calls = [];
+  delete model.setTextMode;
+  model.scene = { elements: [deleted, { ...box }, label, box] };
+  model.textElements = new Map([["label", { raw: "[[link]]", parsed: "link" }]]);
+  const host = dependencies["../constants/constants"];
+  Object.assign(host, {
+    getContainerElement: (el, map) => map.get(el.containerId),
+    refreshTextDimensions: (el, container, map, value) => {
+      assert.equal(el, label);
+      assert.equal(container, box);
+      assert.equal(map.get("removed"), deleted);
+      calls.push(value);
+      return { text: "wrapped " + value, width: 120, height: 24, x: 3, y: 7 };
+    },
+  });
+  t.after(() => { delete host.getContainerElement; delete host.refreshTextDimensions; });
+  for (const [mode, expected] of [["raw", "[[link]]"], ["parsed", "link"]]) {
+    assert.equal(await model.setTextMode(mode), true);
+    assert.deepEqual(label, { id: "label", type: "text", containerId: "box",
+      originalText: expected, text: "wrapped " + expected, width: 120, height: 24, x: 3, y: 7 });
+  }
+  let current = true;
+  const cancelled = model.setTextMode("raw", () => current);
+  current = false;
+  assert.equal(await cancelled, false);
+  assert.deepEqual(calls, ["[[link]]", "link"]);
+  assert.equal(deleted.text, "deleted");
+  assert.equal(label.originalText, "link");
+});
+
+test("refreshing shapes and deleted text succeeds without visible text", async t => {
+  let reads = 0;
+  const model = createModel();
+  const elements = Array.from({ length: 10000 }, (_, i) => ({
+    type: "rectangle", get id() { reads++; return String(i); },
+  }));
+  model.scene = { elements };
+  assert.equal(await model.updateSceneTextElements(), true);
+  t.diagnostic("Shape refresh ID reads: " + reads);
+  elements.push({ type: "text", isDeleted: true, get id() { reads++; return "deleted"; } });
+  assert.equal(await model.updateSceneTextElements(), true);
+  t.diagnostic("Including deleted-only text, cumulative ID reads: " + reads);
+  assert.equal(reads, 0, "without live text neither refresh needs element IDs");
+});
+
+function label(id, containerId) {
+  return { id, type: "text", containerId, text: id, originalText: id, lineHeight: 1.25, autoResize: true };
+}
+
+const bound = id => ({ id, type: "text" });
+const box = (id, ...labels) => ({ id, type: "rectangle", boundElements: labels.map(bound) });
+
+test("Markdown and legacy initialization repair bindings with the same IDs and order", async () => {
+  for (const version of ["1.8.16", "1.8.17"]) for (const legacy of [false, true]) {
+    const data = {
+      source: releases + "/" + version, files: {}, appState: {},
+      elements: [
+        box("short", "12345678"), label("one", "short"),
+        box("long", "123456789"), label("two", "long"),
+        box("extra", "three", "four"), label("three", "extra"), label("four", "extra"),
+        { ...box("arrows"), boundElementIds: ["arrow", "lost"], customData: { retained: true } },
+        { id: "arrow", type: "arrow" }, label("orphan", "missing"),
+        box("same"), box("same", "longLabel"), label("five", "same"),
+        box("deleted", "six"), { ...label("six", "deleted"), isDeleted: true },
+      ],
+    };
+    const expected = structuredClone(data);
+    const elements = expected.elements;
+    elements[0].boundElements = [];
+    elements[2].boundElements = [bound("two")];
+    elements[4].boundElements = [bound("three")];
+    elements[6].containerId = null;
+    elements[7].boundElements = [{ id: "arrow", type: "arrow" }];
+    delete elements[7].boundElementIds;
+    elements[9].containerId = null;
+    // The second matching container makes the text eligible. Repair targets the first.
+    elements[10].boundElements = [bound("five")];
+    elements[11].boundElements = [];
+    if (!legacy) { elements.pop(); elements[13].boundElements = []; }
+    if (version === "1.8.16") {
+      for (const index of [0, 2, 4, 7, 10, 11, 13]) {
+        elements[index].customData = { ...elements[index].customData, legacyTextWrap: true };
+      }
+    }
+    const model = createModel();
+    const json = JSON.stringify(data);
+    assert.equal(legacy
+      ? await model.loadLegacyData(json, { path: "test.excalidraw" })
+      : await model.loadData("# Drawing\n" + json, { path: "test.excalidraw.md" }, "parsed"), true);
+    assert.deepEqual(structuredClone(model.scene), expected);
+    if (!legacy) assert.deepEqual(structuredClone(model.deletedElements), [data.elements.at(-1)]);
+  }
+});
+
+test("one-way repairs select all eligible labels before mutating their container", () => {
+  const model = createModel();
+  model.scene = { source: releases + "/2.0.0", elements: [
+    box("box", "lostLabel"), label("first", "box"), label("second", "box"),
+    { type: "rectangle", boundElements: [] }, label("missing", null),
+  ] };
+  model.initializeNonInitializedFields();
+  assert.deepEqual(structuredClone(model.scene.elements), [
+    box("box", "second", "first"), label("first", "box"), label("second", "box"),
+    { type: "rectangle", boundElements: [] }, label("missing", null),
+  ]);
+});
+
+test("initializer ID reads for unbound and bound drawings", t => {
+  const model = createModel();
+  for (const count of [0, 100, 500, 1000]) {
+    let reads = 0;
+    const elements = count === 0 ? [box("box"), label("text", null)] : [
+      ...Array.from({ length: count }, (_, i) => box("a" + i, "t" + i)),
+      ...Array.from({ length: count }, (_, i) => label("t" + i, "a" + i)),
+    ];
+    const expected = structuredClone(elements);
+    for (const el of elements) {
+      const { id } = el;
+      Object.defineProperty(el, "id", { get() { reads++; return id; } });
+    }
+    model.scene = { source: releases + "/2.0.0", elements };
+    model.initializeNonInitializedFields();
+    t.diagnostic(count + " pairs: " + reads + " ID reads");
+    if (!count) assert.equal(reads, 0);
+    assert.ok(reads <= elements.length * 3, "binding repair must not rescan the scene per label");
+    assert.deepEqual(structuredClone(elements), expected);
+  }
+});

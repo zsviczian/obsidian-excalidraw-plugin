@@ -63,10 +63,22 @@ function snapshot(control) {
       error: tooltip?.querySelector(".temml-error, .katex-error, mjx-merror, merror")?.textContent } };
 }
 
-function open(control) {
+async function open(control) {
   const c = globalThis[control];
   if (c.edit) throw Error("Previous LaTeX edit has not settled");
   app.workspace.setActiveLeaf(c.current, { focus: true });
+  const owner = c.current.view.containerEl.ownerDocument.defaultView.require("@electron/remote").getCurrentWindow();
+  owner.focus();
+  const end = Date.now() + 15000;
+  for (;;) {
+    const view = c.current.view;
+    if (owner.isFocused() && app.workspace.activeLeaf === c.current &&
+        view !== c.previousView && view.isLoaded && view.excalidrawAPI &&
+        !view.semaphores.justLoaded && !view.isClosingOrMigrating() &&
+        !view.excalidrawAPI.getAppState().isLoading) break;
+    if (Date.now() > end) throw Error("LaTeX drawing did not finish loading in its active window");
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
   c.edit = c.current.view.openLaTeXEditor(c.elementId).catch(error => {
     c.error = String(error);
   });
@@ -88,11 +100,17 @@ function cancel(control) {
 
 async function popout(control, migrate) {
   const c = globalThis[control];
+  c.previousView = migrate ? c.leaf.view : null;
   if (migrate) {
     app.workspace.moveLeafToPopout(c.leaf);
     c.pop = c.leaf;
   } else {
     c.pop = app.workspace.openPopoutLeaf();
+    const end = Date.now() + 15000;
+    while (c.pop.view.containerEl.ownerDocument === app.workspace.containerEl.ownerDocument) {
+      if (Date.now() > end) throw Error("LaTeX popout did not acquire its own document");
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
     await c.pop.setViewState({ type: "excalidraw", state: { file: c.leaf.view.file.path } });
   }
   c.current = c.pop;

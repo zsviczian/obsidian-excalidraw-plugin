@@ -86,7 +86,7 @@ export function transparentPNG() {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
-export function smallPDF() {
+export function smallPDF({ secondPage = false } = {}) {
   const stream =
     "0 0 1 rg 20 20 100 60 re f\nBT /F1 14 Tf 20 100 Td (Synthetic fixture) Tj ET\n";
   const objects = [
@@ -96,6 +96,12 @@ export function smallPDF() {
     `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}endstream`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
+  if (secondPage) {
+    objects[1] = "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>";
+    objects.push(
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 160 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    );
+  }
   let pdf = "%PDF-1.4\n",
     offsets = [0];
   for (let i = 0; i < objects.length; i++) {
@@ -103,10 +109,10 @@ export function smallPDF() {
     pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
   }
   const start = Buffer.byteLength(pdf);
-  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
+  pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets
     .slice(1)
     .map((n) => String(n).padStart(10, "0") + " 00000 n \n")
-    .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+    .join("")}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
   return Buffer.from(pdf);
 }
 export function coreFixtures() {

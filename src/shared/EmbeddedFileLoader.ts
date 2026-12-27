@@ -2104,12 +2104,17 @@ export class EmbeddedFilesLoader {
     linkParts: LinkParts,
     options?: LoadImageOptions,
   ): Promise<[DataURL, Size, PDFPageViewProps, number, boolean]> {
+    let output: HTMLCanvasElement | null = null;
     try {
       let width = 0;
       let height = 0;
       const pageNum = isNaN(linkParts.page) ? 1 : (linkParts.page ?? 1);
       const requestedScale =
         options?.pdfScale ?? this.plugin.settings.pdfScale;
+      const encodePNG = async (blob: Blob): Promise<DataURL> =>
+        blob.type === "image/png"
+          ? blobToDataURL(blob)
+          : `data:image/png;base64,${await blobToBase64(blob)}` as DataURL;
       const shouldUseCache =
         !this.beforeFileRead && !options?.bypassCache &&
         getImageCache().isReady() &&
@@ -2156,7 +2161,7 @@ export class EmbeddedFilesLoader {
           options?.onStaleCacheHit?.({ kind: "reload" });
         }
         return [
-          `data:image/png;base64,${await blobToBase64(cachedData.blob)}` as DataURL,
+          await encodePNG(cachedData.blob),
           cachedData.size,
           cachedData.pdfPageViewProps,
           cachedScale,
@@ -2245,53 +2250,36 @@ export class EmbeddedFilesLoader {
             if (validRect) {
               const pageHeight = top - bottom;
               const pageWidth = right - left;
+              // cropCanvas copies synchronously. Release the full page before
+              // starting the asynchronous encode of the cropped result.
+              const copyCrop = (left: number, top: number) => {
+                const result = cropCanvas(canvas, { left, top, width, height });
+                canvas.width = canvas.height = 0;
+                return result;
+              };
 
               if (!page.rotate || page.rotate === 0) {
                 width = (cropRect[2] - cropRect[0]) * scale;
                 height = (cropRect[3] - cropRect[1]) * scale;
 
-                const crop = {
-                  left: (cropRect[0] - left) * scale,
-                  top: (bottom + pageHeight - cropRect[3]) * scale,
-                  width,
-                  height,
-                };
-                return cropCanvas(canvas, crop);
+                return copyCrop((cropRect[0] - left) * scale, (bottom + pageHeight - cropRect[3]) * scale);
               }
               if (page.rotate === 90) {
                 width = (cropRect[3] - cropRect[1]) * scale;
                 height = (cropRect[2] - cropRect[0]) * scale;
-                const crop = {
-                  left: cropRect[1] * scale,
-                  top: (pageHeight - cropRect[2]) * scale,
-                  width,
-                  height,
-                };
-                return cropCanvas(canvas, crop);
+                return copyCrop(cropRect[1] * scale, (pageHeight - cropRect[2]) * scale);
               }
 
               if (page.rotate === 180) {
                 width = (cropRect[2] - cropRect[0]) * scale;
                 height = (cropRect[3] - cropRect[1]) * scale;
-                const crop = {
-                  left: (pageWidth - cropRect[2]) * scale,
-                  top: cropRect[1] * scale,
-                  width,
-                  height,
-                };
-                return cropCanvas(canvas, crop);
+                return copyCrop((pageWidth - cropRect[2]) * scale, cropRect[1] * scale);
               }
 
               if (page.rotate === 270) {
                 width = (cropRect[3] - cropRect[1]) * scale;
                 height = (cropRect[2] - cropRect[0]) * scale;
-                const crop = {
-                  left: (pageWidth - cropRect[3]) * scale,
-                  top: cropRect[0] * scale,
-                  width,
-                  height,
-                };
-                return cropCanvas(canvas, crop);
+                return copyCrop((pageWidth - cropRect[3]) * scale, cropRect[0] * scale);
               }
             }
 
@@ -2323,13 +2311,13 @@ export class EmbeddedFilesLoader {
         return null;
       };
 
-      const canvas = await renderPage(pageNum);
+      output = await renderPage(pageNum);
       if (this.terminate) {
         return [null, null, null, null, false];
       }
-      if (canvas) {
+      if (output) {
         const blob = await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob((pngBlob) => {
+          output.toBlob((pngBlob) => {
             if (!pngBlob) {
               reject(new Error("Failed to convert PDF canvas to blob."));
               return;
@@ -2337,7 +2325,7 @@ export class EmbeddedFilesLoader {
             resolve(pngBlob);
           });
         });
-        const base64 = await blobToBase64(blob);
+        const dataURL = await encodePNG(blob);
         if (shouldUseCache) {
           getImageCache().addImageToCache(cacheKey, "", blob, {
             renderScale: requestedScale,
@@ -2345,16 +2333,13 @@ export class EmbeddedFilesLoader {
             pdfPageViewProps: viewProps,
           });
         }
-        const result: [DataURL, Size, PDFPageViewProps, number, boolean] = [
-          `data:image/png;base64,${base64}` as DataURL,
+        return [
+          dataURL,
           { width, height },
           viewProps,
           requestedScale,
           false,
         ];
-        canvas.width = 0; //free memory iOS bug
-        canvas.height = 0;
-        return result;
       }
     } catch (e: unknown) {
       errorlog({
@@ -2363,6 +2348,9 @@ export class EmbeddedFilesLoader {
         error: e,
       });
       return [null, null, null, null, false];
+    } finally {
+      // WebKit retains the backing store. Also release on cancellation and encoding failure.
+      if (output) output.width = output.height = 0;
     }
   }
 
@@ -2967,6 +2955,9 @@ const scopeAndInlineMathJaxCSS = (
     return result;
   })();
 
+  // The main document's glyph sheet only grows. Older snapshots contain
+  // complete inlined fonts and remain available to their in-flight callers.
+  mjxScopedStyleCache.clear();
   mjxScopedStyleCache.set(cacheKey, work);
   return work;
 };

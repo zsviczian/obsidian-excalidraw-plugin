@@ -1121,9 +1121,11 @@ export default class ExcalidrawPlugin extends Plugin {
 
   /** Reloads externally changed settings and invalidates cached libraries. */
   async onExternalSettingsChange() {
+    // Queued file notifications can outlive the plugin instance.
+    if (this.settings === null) return;
     const previousDisableContextMenu = this.settings.disableContextMenu;
     const didLoadSettings = await this.settingsManager.loadSettings();
-    if (didLoadSettings) {
+    if (didLoadSettings && this.settings !== null) {
       this.drawingEmbedToolbar.setVisible(this.settings.showDrawingEmbedToolbar);
       if (previousDisableContextMenu !== this.settings.disableContextMenu) {
         getExcalidrawViews(this.app, true).forEach((view) =>

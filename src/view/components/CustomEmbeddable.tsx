@@ -1343,11 +1343,12 @@ function RenderObsidianView({
       }
     };
 
-    // Use capture so this runs even if container stops bubbling
-    view.ownerDocument.addEventListener("keydown", handleKeyPress, true);
+    // Obsidian can adopt the container into another document before React cleanup.
+    const doc = view.ownerDocument;
+    doc.addEventListener("keydown", handleKeyPress, true);
 
     return () => {
-      view.ownerDocument.removeEventListener("keydown", handleKeyPress, true);
+      doc.removeEventListener("keydown", handleKeyPress, true);
     };
   }, [
     handleClick,

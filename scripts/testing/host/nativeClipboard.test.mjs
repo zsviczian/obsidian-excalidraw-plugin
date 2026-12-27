@@ -64,3 +64,33 @@ test("async Electron clipboard snapshots every advertised format before writing"
   await cleanup();
   assert.deepEqual(items.map(item => item.formats), [original]);
 });
+
+test("an empty Electron clipboard placeholder can be restored without constructing an empty ClipboardItem", async () => {
+  let text = "", clears = 0;
+  const clipboard = {
+    read: async () => [{ types: [] }],
+    readText: async () => text,
+    writeText: async value => { text = value; },
+    clear: async () => { clears++; text = ""; },
+  };
+  class ClipboardItem {
+    constructor(formats) { assert.ok(Object.keys(formats).length, "at least one MIME type is required"); }
+  }
+  const win = { require: () => ({ clipboard, require: () => ({ ClipboardItem }) }) };
+  let cleanup;
+  const c = { defer: fn => { cleanup = fn; } };
+  const clip = await preserveNativeClipboard(c, win);
+  await clip.writeText("test");
+  await cleanup();
+  await cleanup();
+  assert.equal(clears, 1);
+  assert.equal(text, "");
+  const other = await preserveNativeClipboard(c, win);
+  await other.writeText("test");
+  text = "external";
+  await cleanup();
+  assert.equal(clears, 1);
+  assert.equal(text, "external");
+  await assert.rejects(preserveNativeClipboard(c, win), /existing clipboard kept/);
+  assert.equal(text, "external");
+});

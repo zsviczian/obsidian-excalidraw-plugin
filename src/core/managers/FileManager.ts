@@ -80,6 +80,7 @@ export class PluginFileManager {
 
   public async initialize() {
     await this.plugin.awaitInit();
+    if (this.disposed) return;
     const metaCache: MetadataCache = this.app.metadataCache;
     metaCache.getCachedFiles().forEach((filename: string) => {
       const fm = metaCache.getCache(filename)?.frontmatter;

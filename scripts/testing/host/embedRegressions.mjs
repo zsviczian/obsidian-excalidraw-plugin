@@ -7,7 +7,7 @@ import { behaviorInputDriver, collectBehaviorCases } from "./behaviorMatrix.mjs"
 import { completeConsoleErrors } from "./debuggerSession.mjs";
 import { settleBrowserDiagnostics, splitWindowErrors } from "./browserDiagnostics.mjs";
 
-export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "clipped-area", "markdown-height", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
+export const embedRegressionCaseIds = ["main", "popout"].flatMap(context => ["relative", "detached", "padding", "arrow-area", "area-viewport", "clipped-area", "markdown-height", "markdown-math", "markdown-paste", "local-font"].map(kind => `native:embed-regressions:${context}:${kind}`));
 
 export async function runEmbedRegressionsScenario({ cli, drawingPath, onlyClippedArea = false }) {
   const template = readFileSync(new URL("../../../tests/vault/Drawings/Uncompressed.excalidraw.md", import.meta.url), "utf8");
@@ -40,6 +40,9 @@ export async function runEmbedRegressionsScenario({ cli, drawingPath, onlyClippe
   if (failed.length) {
     const error = new Error("Editor and embed regressions failed: " + failed.map(test => test.testId).join(", "));
     error.evidence = tests;
+    // Both in-app tasks have returned through verified cleanup. Keep the
+    // failure and allow independent scenarios to run on their own fixtures.
+    error.cleanupVerified = true;
     throw error;
   }
   return { id: "drawing-embed-regressions", status: "passed", tests, consoleErrors, windowErrors, browserIdle };
@@ -771,6 +774,34 @@ async function exercise(c, env, template, modifier, context, font) {
     return { assertions: ["SVG height matches rendered flow for both wrapping tables and mixed Markdown, with padding counted once"], records };
   });
 
+  await c.case(`native:embed-regressions:${context}:markdown-math`, ["P05"], async () => {
+    const loader = p.ea.getEmbeddedFilesLoader(false);
+    const samples = [];
+    for (const expression of ["x+y", "x+y+z=42", "x+y+z=42"]) {
+      const result = await loader.renderMarkdownToSVG(note, "Before $" + expression + "$ after", {
+        width: 410, fontFamily: "", fontColor: "", border: { enabled: false, color: "" },
+        css: "", paddingBottom: 8,
+      });
+      const text = await (await win.fetch(result.dataURL)).text();
+      const root = new win.DOMParser().parseFromString(text, "image/svg+xml");
+      const host = root.querySelector(".excalidraw-md-host");
+      check(host?.textContent.includes("Before") && host.textContent.includes("after"), "Markdown prose lost");
+      const math = host.querySelector("mjx-container");
+      check(math && math.querySelectorAll("mjx-c, use, path").length >= expression.length,
+        "Missing rendered formula glyphs for " + expression);
+      if (math.querySelector("mjx-c")) {
+        check(text.includes(".excalidraw-md-host mjx-"), "Missing scoped MathJax CHTML rules");
+      }
+      const decoded = new win.Image();
+      decoded.src = result.dataURL;
+      await decoded.decode();
+      check(decoded.naturalWidth === 410 && decoded.naturalHeight > 8, "Markdown equation image did not decode");
+      samples.push(decoded.naturalHeight);
+    }
+    check(samples[1] === samples[2], "Warm formula dimensions changed");
+    return { assertions: ["Math and surrounding prose survive new glyphs and warm reuse", "owner-window SVG decoding"], samples };
+  });
+
   await c.case(`native:embed-regressions:${context}:markdown-paste`, ["P02"], async () => {
     const view = await env.openDrawing("Pasted-links");
     const api = view.excalidrawAPI;
@@ -967,6 +998,31 @@ async function exercise(c, env, template, modifier, context, font) {
             "Settings is the active owner before opening its font dialog");
         }
         button.click();
+      };
+      // Management paints once immediately and again after the local catalog
+      // resolves. Wait for that real request before opening children whose
+      // callbacks would otherwise belong to the first, detached section.
+      const openManagement = async label => {
+        const google = manager.google;
+        const load = google.loadCatalog;
+        const original = Object.getOwnPropertyDescriptor(google, "loadCatalog");
+        let pending;
+        try {
+          google.loadCatalog = function (...args) {
+            return pending = load.apply(this, args);
+          };
+          p.openFontSettings();
+          await c.waitFor(() => pending && settingsButtonByName(label), "font management opens " + label);
+          let current;
+          do {
+            current = pending;
+            await current;
+          } while (current !== pending);
+          await c.waitFor(() => settingsButtonByName(label)?.isConnected, "font management refreshed " + label);
+        } finally {
+          if (original) Object.defineProperty(google, "loadCatalog", original);
+          else delete google.loadCatalog;
+        }
       };
       const currentPolicy = manager.registry.settings.network;
       await pressSettings("Set up later");
@@ -1189,10 +1245,20 @@ async function exercise(c, env, template, modifier, context, font) {
         }
       } finally { vaultContent.style.inlineSize = previousVaultWidth; }
       setVaultFilter('select[aria-label="Picker visibility"]', "hidden", "change");
+      const ownerDocument = vaultDialog().ownerDocument;
+      const ownerWindow = ownerDocument.defaultView.require("@electron/remote").getCurrentWindow();
+      const visibility = vaultDialog().querySelector('select[aria-label="Picker visibility"]');
+      ownerWindow.focus();
+      visibility.focus({preventScroll: true});
+      await c.waitFor(() => ownerWindow.isFocused() && ownerDocument.activeElement === visibility && vaultReady(),
+        "vault font manager owns focus after filtering");
       const enclosingOptions = hiddenRow(embeddingSource)?.querySelector('[aria-label$="File options"]');
-      check(enclosingOptions, "an unregistered vault font lacks file options");
+      check(enclosingOptions?.isConnected && enclosingOptions.ownerDocument === ownerDocument,
+        "an unregistered vault font lacks file options");
+      enclosingOptions.scrollIntoView({block: "center"});
       enclosingOptions.click();
-      await c.waitFor(() => options()?.textContent.includes(embeddingSource) && svgToggle(), "discovered font opens its own file options");
+      await c.waitFor(() => options()?.textContent.includes(embeddingSource), "discovered font opens its own file options");
+      await c.waitFor(() => svgToggle(), "the discovered font's metadata supplies its SVG toggle");
       check(svgToggle().classList.contains("is-enabled") && !manager.registry.findLocal(embeddingSource),
         "opening file options registered the discovered font or misreported its default");
       svgToggle().click();
@@ -1537,8 +1603,7 @@ async function exercise(c, env, template, modifier, context, font) {
           "saving the missing font recovers the selected row without replacing its font");
         check(element(fallback.id).fontFamily === fallbackId, "saving offline replaced the saved family");
         await click(trigger);
-        p.openFontSettings();
-        await c.waitFor(() => settingsButtonByName("Open fonts folder"), "open fonts folder action is ready");
+        await openManagement("Open fonts folder");
         const currentFolder = manager.registry.folder;
         const destination = env.prefix + "/Moved fonts";
         const unrelated = await app.vault.create(currentFolder + "/Keep.md", "Keep this beside the original folder.");
@@ -1668,6 +1733,13 @@ async function exercise(c, env, template, modifier, context, font) {
       const preferenceKey = "excalidraw-system-fonts-v1";
       const previousDevicePreferences = app.loadLocalStorage(preferenceKey);
       const nativeQueries = new Map();
+      const restoreSystemFixture = owner => {
+        const descriptor = nativeQueries.get(owner);
+        nativeQueries.delete(owner);
+        if (owner.closed) return;
+        if (descriptor) Object.defineProperty(owner, "queryLocalFonts", descriptor);
+        else delete owner.queryLocalFonts;
+      };
       const name = "ExcalidrawTest-Regular";
       const systemFamily = "com.sketch-your-mind.excalidraw.system:" + name;
       let reads = 0;
@@ -1690,8 +1762,8 @@ async function exercise(c, env, template, modifier, context, font) {
       installSystemFixture(document.defaultView);
       try {
         system.disconnect();
-        p.openFontSettings();
-        await c.waitFor(() => settingsButtonByName("Allow system font access"), "Fonts settings offers system access");
+        await openManagement("Allow system font access");
+        const access = settingsButtonByName("Allow system font access");
         const disclosure = () => panel()?.ownerDocument.querySelector(".excalidraw-system-font-disclosure");
         const disclosureText = () => [...disclosure()?.querySelectorAll(".modal-content p") ?? []].map(p => p.textContent);
         check(!panel().textContent.includes("Allow Excalidraw to list installed fonts"), "settings show the full disclosure before opt-in");
@@ -1702,7 +1774,9 @@ async function exercise(c, env, template, modifier, context, font) {
         const checkbox = disclosure().querySelector('input[type="checkbox"]');
         const allow = settingsButtonByName("Allow system font access", disclosure());
         check(!checkbox.checked && allow.disabled, "system font access did not require acknowledging the limitations");
-        installSystemFixture(disclosure().ownerDocument.defaultView);
+        const settingsOwner = disclosure().ownerDocument.defaultView;
+        installSystemFixture(settingsOwner);
+        check(access.isConnected && allow.isConnected, "system access prompt lost its originating section");
         checkbox.click();
         allow.click();
         await c.waitFor(() => settingsButtonByName("Manage system fonts"), "Fonts settings offers system font selection");
@@ -1738,6 +1812,10 @@ async function exercise(c, env, template, modifier, context, font) {
         check(!previewDocument.fonts.has(preview), "closing the system manager leaked its preview font");
         check(app.loadLocalStorage(preferenceKey).pickerFaces?.join() === name,
           "the filtered action included a face outside the filter");
+        // Release the detached Settings window's fixture while its renderer
+        // still exists. Keep both drawing windows available through export.
+        if (settingsOwner !== win && settingsOwner !== document.defaultView)
+          restoreSystemFixture(settingsOwner);
         app.setting.close();
         await c.waitFor(() => !panel()?.getClientRects().length, "settings close before checking the system tag");
         app.workspace.setActiveLeaf(leaf, {focus: true});
@@ -1782,10 +1860,7 @@ async function exercise(c, env, template, modifier, context, font) {
       } finally {
         system.disconnect();
         app.saveLocalStorage(preferenceKey, previousDevicePreferences);
-        for (const [owner, descriptor] of nativeQueries) {
-          if (descriptor) Object.defineProperty(owner, "queryLocalFonts", descriptor);
-          else delete owner.queryLocalFonts;
-        }
+        for (const owner of nativeQueries.keys()) restoreSystemFixture(owner);
       }
     } finally {
       app.setting.close();
