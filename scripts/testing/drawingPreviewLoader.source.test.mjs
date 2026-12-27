@@ -11,7 +11,10 @@ const compile = (path, dependencies = {}) => {
   const exports = {}; vm.runInNewContext(code, { exports, require: name => dependencies[name] ?? {} }); return exports;
 };
 const parts = compile("src/utils/embeddedFilenameParts.ts");
-const links = compile("src/utils/linkUtils.ts", { "./pathUtils": { cleanBlockRef: value => value, cleanSectionHeading: value => value } });
+const links = compile("src/utils/linkUtils.ts", {
+  "./embeddedFilenameParts": parts,
+  "./pathUtils": { cleanBlockRef: value => value, cleanSectionHeading: value => value },
+});
 const { EmbeddedFile } = compile("src/shared/EmbeddedFileLoader.ts", {
   "../utils/sceneDataUtils": links, "../utils/embeddedAssetUtils": parts, obsidian: { Notice: class {} },
 });

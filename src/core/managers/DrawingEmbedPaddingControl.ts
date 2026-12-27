@@ -2,6 +2,7 @@ import { Component, Notice, SliderComponent, setIcon, setTooltip } from "obsidia
 import type { DrawingEmbedActions, EmbedSourceBinding } from "src/types/drawingEmbedTypes";
 import { t } from "src/lang/helpers";
 import { setStyle } from "src/utils/styleUtils";
+import { setElementHidden } from "src/utils/htmlUtils";
 import { getDrawingPreviewParts } from "src/utils/drawingPreviewLink";
 import { OUTER_PADDING_MAX } from "src/utils/drawingPadding";
 
@@ -16,6 +17,8 @@ export class DrawingEmbedPaddingControl extends Component {
   private payload: HTMLElement | null = null;
   private value: number | null;
   private changed = false;
+  private hideShape: boolean | undefined;
+  private clippedArea: boolean | undefined;
 
   constructor(
     private readonly frame: HTMLElement,
@@ -35,16 +38,17 @@ export class DrawingEmbedPaddingControl extends Component {
     this.frame.addClass("excalidraw-embed-padding-open");
     this.opener.setAttribute("aria-expanded", "true");
     const doc = this.frame.ownerDocument, win = doc.defaultView;
-    const area = getDrawingPreviewParts(this.actions.target ?? "")?.hasArearef;
-    const label = t(area ? "PREVIEW_AREA_EXPANSION" : "PREVIEW_OUTER_PADDING");
+    const parts = getDrawingPreviewParts(this.actions.target ?? "");
+    const area = parts.hasArearef || parts.hasClippedArearef;
+    const wasClipped = Boolean(parts.hasClippedArearef);
+    const label = t("EMBED_AREA_SETTINGS");
     this.popup = doc.body.createDiv({ cls: "excalidraw-embed-padding-popover", attr: { role: "dialog", "aria-label": label } });
     const row = this.popup.createDiv({ cls: "excalidraw-embed-padding-row" });
     const track = row.createDiv({ cls: "excalidraw-embed-padding-track" });
     let maximum = OUTER_PADDING_MAX;
     const control = new SliderComponent(track).setLimits(0, maximum, 1).setValue(Math.min(this.value, maximum));
     const slider = control.sliderEl;
-    slider.disabled = !!area && !!this.actions.padding.getMax;
-    slider.setAttribute("aria-label", label);
+    slider.setAttribute("aria-label", t("EXPORTDIALOG_PADDING"));
     slider.setAttribute("aria-valuetext", String(this.value));
     const output = this.popup.createEl("output", { cls: "excalidraw-padding-value", text: String(this.value), attr: { "aria-live": "polite" } });
     const update = () => {
@@ -68,7 +72,65 @@ export class DrawingEmbedPaddingControl extends Component {
     setIcon(reset, "rotate-ccw");
     setTooltip(reset, t("EMBED_RESET_PADDING"));
     this.registerDomEvent(reset, "click", () => { this.value = null; this.changed = true; this.close(true); });
-    this.popup.createDiv({ cls: "excalidraw-embed-padding-help", text: t(area ? "PREVIEW_AREA_HELP" : "PREVIEW_PADDING_HELP") });
+    let clipping: HTMLInputElement, shapeRow: HTMLElement;
+    if (area) {
+      const option = (text: string, cls: string, checked: boolean) => {
+        const row = this.popup.createEl("label", { cls: `excalidraw-embed-padding-shape ${cls}` });
+        const input = row.createEl("input", { attr: { type: "checkbox" } });
+        input.checked = checked;
+        row.createSpan({ text });
+        return { row, input };
+      };
+      const type = option(t("CLIPPED_AREA"), "excalidraw-embed-area-clip", wasClipped);
+      clipping = type.input;
+      setElementHidden(type.row, !wasClipped);
+      const shape = option(t("CLIPPED_AREA_SHOW_SHAPE"), "excalidraw-embed-area-shape", !parts.hideShape);
+      shapeRow = shape.row;
+      this.registerDomEvent(shape.input, "change", () => {
+        if (!this.current()) { this.close(false); return; }
+        const hidden = !shape.input.checked;
+        this.hideShape = hidden === Boolean(parts.hideShape) ? undefined : hidden;
+        this.queuePreview();
+      });
+    }
+    const help = this.popup.createDiv({ cls: "excalidraw-embed-padding-help" });
+    let areaMax = OUTER_PADDING_MAX;
+    const getAreaOptions = this.actions.padding.getAreaOptions;
+    let loadingArea = !!getAreaOptions, requestedArea = false;
+    const updateControls = () => {
+      const clipped = this.clippedArea ?? wasClipped;
+      maximum = area && !clipped ? areaMax : OUTER_PADDING_MAX;
+      slider.disabled = area && !clipped && loadingArea;
+      control.setLimits(0, maximum, 1).setValue(Math.min(this.value, maximum));
+      if (shapeRow) setElementHidden(shapeRow, !clipped);
+      help.setText(t(clipped ? "CLIPPED_AREA_PADDING_HELP" : area ? "PREVIEW_AREA_HELP" : "PREVIEW_PADDING_HELP"));
+      this.place();
+    };
+    const loadAreaOptions = async () => {
+      if (!getAreaOptions || requestedArea) return;
+      requestedArea = true;
+      try {
+        const { max, canClip } = await getAreaOptions();
+        if (!this.current()) return;
+        if (Number.isFinite(max)) areaMax = Math.max(OUTER_PADDING_MAX, Math.ceil(max));
+        if (canClip) setElementHidden(clipping.parentElement, false);
+      } catch { /* Saved geometry may be unavailable; keep the conservative initial range. */ }
+      finally {
+        if (this.current()) {
+          const focusSlider = slider.disabled && doc.activeElement === this.opener;
+          loadingArea = false;
+          updateControls();
+          if (focusSlider) slider.focus({ preventScroll: true });
+        }
+      }
+    };
+    if (clipping) this.registerDomEvent(clipping, "change", () => {
+      if (!this.current()) { this.close(false); return; }
+      this.clippedArea = clipping.checked === wasClipped ? undefined : clipping.checked;
+      updateControls();
+      if (!clipping.checked) void loadAreaOptions();
+      this.queuePreview();
+    });
     this.registerDomEvent(this.popup, "pointerdown", event => event.stopPropagation());
     this.registerDomEvent(this.popup, "click", event => event.stopPropagation());
     this.registerDomEvent(doc, "pointerdown", event => {
@@ -83,16 +145,9 @@ export class DrawingEmbedPaddingControl extends Component {
     // until the user dismisses it or its source is retired.
     this.registerDomEvent(win, "resize", () => this.place());
     this.registerDomEvent(doc, "scroll", () => this.place(), true);
-    this.place(); slider.focus({ preventScroll: true });
-    if (slider.disabled) void (async () => {
-      try {
-        const limit = await this.actions.padding.getMax();
-        if (!this.current()) return;
-        maximum = Number.isFinite(limit) ? Math.max(OUTER_PADDING_MAX, Math.ceil(limit)) : OUTER_PADDING_MAX;
-        control.setLimits(0, maximum, 1).setValue(Math.min(this.value, maximum));
-      } catch { /* Saved geometry may be unavailable; keep the conservative initial range. */ }
-      finally { if (this.current()) { slider.disabled = false; slider.focus({ preventScroll: true }); } }
-    })();
+    updateControls();
+    if (!slider.disabled) slider.focus({ preventScroll: true });
+    if (!wasClipped) void loadAreaOptions();
   }
 
   private current(): boolean {
@@ -123,7 +178,7 @@ export class DrawingEmbedPaddingControl extends Component {
     const current = () => this.current() && generation === this.generation;
     if (!current()) return;
     try {
-      const image = await this.actions.padding.create(this.value, current);
+      const image = await this.actions.padding.create(this.changed ? this.value : undefined, current, this.hideShape, this.clippedArea);
       if (!image) return;
       if (!current()) { this.actions.discard(image); return; }
       this.overlay ??= this.frame.createDiv({ cls: "excalidraw-embed-padding-preview" });
@@ -144,9 +199,9 @@ export class DrawingEmbedPaddingControl extends Component {
   /** Closing commits once; Escape, stale ownership and component unload cancel. */
   close(commit: boolean, restoreFocus = true): void {
     if (!this.active) return;
-    const save = commit && this.changed && this.current();
+    const save = commit && (this.changed || this.hideShape !== undefined || this.clippedArea !== undefined) && this.current();
     this.unload();
-    if (save && !this.source.replacePadding(this.value)) new Notice(t("EMBED_SOURCE_CHANGED"));
+    if (save && !this.source.replacePadding(this.changed ? this.value : undefined, this.hideShape, this.clippedArea)) new Notice(t("EMBED_SOURCE_CHANGED"));
     if (restoreFocus && this.opener.isConnected) this.opener.focus({ preventScroll: true });
   }
 

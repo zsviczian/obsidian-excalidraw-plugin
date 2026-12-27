@@ -988,11 +988,65 @@ End Obsidian Sheets Plus support
   }
 }
 
-.excalidraw-copylinkprompt-label {
+.excalidraw-reference-alias {
   display: flex;
   align-items: center;
-  gap: 0.5em;
-  margin-top: 0.5em;
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-4);
+}
+
+.excalidraw-reference-alias input {
+  flex: 1;
+  min-width: 0;
+}
+
+.excalidraw-reference-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.excalidraw-reference-tabs button {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.excalidraw-reference-tabs button[aria-selected="true"] {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.excalidraw-reference-options {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-3) var(--size-4-4);
+}
+
+.excalidraw-reference-markdown {
+  margin: var(--size-4-3) 0 0;
+  font-size: var(--font-ui-smaller);
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.excalidraw-copy-reference-preview {
+  display: grid;
+  justify-items: center;
+  color: var(--text-muted);
+  margin-top: var(--size-4-3);
+}
+
+.excalidraw-copy-reference-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 28vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
 }
 
 .excalidraw-pdfexportsettings-colorinput {
@@ -2711,6 +2765,14 @@ button.excalidraw-font-picker {
   margin-top: 6px;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
+}
+
+.excalidraw-embed-padding-shape {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  min-height: var(--input-height);
 }
 
 .modal.excalidraw-drawing-preview-popover {

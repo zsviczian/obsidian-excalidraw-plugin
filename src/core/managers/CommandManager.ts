@@ -1,3 +1,5 @@
+import { getSelectedClippedAreaShape } from "src/utils/clippedAreaGeometry";
+import { CLIPPED_AREA_PREFIX } from "src/utils/embeddedFilenameParts";
 import {
   TFile,
   App,
@@ -1156,7 +1158,7 @@ export class CommandManager {
 
     this.addCommand({
       id: "insert-link-to-element",
-      name: t("INSERT_LINK_TO_ELEMENT_NORMAL"),
+      name: t("COPY_IMAGE_REFERENCE"),
       checkCallback: (checking: boolean) => {
         if (checking) {
           return Boolean(
@@ -1241,6 +1243,17 @@ export class CommandManager {
           return true;
         }
         return false;
+      },
+    });
+
+    this.addCommand({
+      id: "insert-link-to-element-area-clipped",
+      name: t("INSERT_LINK_TO_ELEMENT_AREA_CLIPPED"),
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
+        if (!view?.excalidrawAPI || !getSelectedClippedAreaShape(view.getViewSelectedElements(false))) return false;
+        if (!checking) view.copyLinkToSelectedElementToClipboard(CLIPPED_AREA_PREFIX);
+        return true;
       },
     });
 

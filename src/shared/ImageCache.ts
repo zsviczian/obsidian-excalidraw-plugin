@@ -73,7 +73,9 @@ const getKey = (key: ImageKey): string =>
         : 2
   }#${key.scale}${key.isTransparent ? "#t" : ""}${
     key.padding === undefined ? "" : `#p${key.padding}`
-  }${key.hasArearef ? "#area-viewport-v2" : ""}`;
+  }${key.hasArearef ? "#area-viewport-v2" : ""}${key.hasClippedArearef ? `#clippedarea-v2-${key.hideShape === true}` : ""}${
+    key.hasFrameref || key.hasClippedFrameref ? "#frame-viewport-v3" : ""
+  }`;
 
 class ImageCache {
   private dbName: string;

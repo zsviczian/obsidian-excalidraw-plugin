@@ -1,6 +1,7 @@
 import { App, Notice, request, requestUrl, TFile } from "obsidian";
 import { readFrameProperty } from "./frameMetadata";
 import { getThumbnailPaddingConfig } from "./thumbnailPadding";
+import { maskClippedAreaCanvas, maskClippedAreaSvg } from "./clippedAreaMask";
 import { Random } from "roughjs/bin/math";
 import {
   AppState,
@@ -22,6 +23,7 @@ import {
   getContainerElement,
   VIEW_TYPE_EXCALIDRAW,
   mutateElement,
+  nanoid,
 } from "../constants/constants";
 import type ExcalidrawPlugin from "../core/main";
 import {
@@ -58,6 +60,7 @@ import type { ExcalidrawSettings } from "src/core/settingsDefaults";
 import { FileData } from "src/types/embeddedFileLoaderTypes";
 import type { ExportSettings, LargePngFileExport } from "src/types/exportUtilTypes";
 import type { SceneArea } from "src/types/excalidrawAutomateTypes";
+import type { DrawingExportArea } from "src/types/clippedAreaTypes";
 import type { ExportSceneConfig } from "@zsviczian/excalidraw/types/excalidraw/scene/export";
 import { UIMode } from "src/shared/Dialogs/UIModeSettingComponent";
 import ExcalidrawView from "../view/ExcalidrawView";
@@ -213,7 +216,7 @@ function getAreaExportConfig(
   state: Partial<AppState>,
   padding: number,
   scale = 1,
-): ExportSceneConfig {
+) {
   const frames = settings.frameRendering ?? state.frameRendering;
   return {
     x: area.x - padding,
@@ -228,7 +231,7 @@ function getAreaExportConfig(
     canvasBackgroundColor: settings.withBackground ? state.viewBackgroundColor ?? "#ffffff" : false,
     frameColor: state.frameColor,
     frames: frames?.enabled === false ? { name: false, outline: false, clip: false } : frames,
-  };
+  } satisfies ExportSceneConfig;
 }
 
 /**
@@ -244,7 +247,7 @@ export async function getSVG<TScene extends SceneForExport>(
   srcFile: TFile | null, //if set, will replace markdown links with obsidian links
   overrideFiles?: Record<ExcalidrawElement["id"], BinaryFileData>,
   allowFramePadding: boolean = false,
-  area?: SceneArea,
+  area?: DrawingExportArea,
 ): Promise<SVGSVGElement> {
   let elements: ExcalidrawElement[] = [...scene.elements];
   if (elements.some((el) => el.type === "embeddable")) {
@@ -268,7 +271,7 @@ export async function getSVG<TScene extends SceneForExport>(
 
   try {
     let svg: SVGSVGElement;
-    if (exportSettings.isMask) {
+    if (exportSettings.isMask && !area?.clip) {
       const cropObject = new CropImage(elements, files);
       svg = await cropObject.getCroppedSVG();
       cropObject.destroy();
@@ -280,16 +283,18 @@ export async function getSVG<TScene extends SceneForExport>(
         );
       }
       if (area) {
+        const viewport = getAreaExportConfig(area, exportSettings, scene.appState, padding);
         svg = await exportScene({
           type: "svg",
           data: { elements: exportElements, appState: scene.appState, files },
           config: {
-            ...getAreaExportConfig(area, exportSettings, scene.appState, padding),
+            ...viewport,
             renderEmbeddables: true,
             inlineRestrictedFonts: exportSettings.inlineRestrictedFonts,
             ...(exportSettings.skipInliningFonts ? { skipInliningFonts: true } : {}),
           },
         });
+        if (svg && area.clip) maskClippedAreaSvg(svg, area.clip, viewport, padding, `excalidraw-area-mask-${nanoid()}`);
       } else if (exportSettings.exportingFrame && padding > 0) {
         svg = await exportScene({ type: "svg", data: { elements: exportElements, appState: scene.appState, files }, config: {
           ...getThumbnailPaddingConfig(exportSettings, scene.appState, padding),
@@ -364,7 +369,7 @@ export async function getPNG<TScene extends SceneForExport>(
   scale: number = 1,
   overrideFiles?: BinaryFiles,
   allowFramePadding: boolean = false,
-  area?: SceneArea,
+  area?: DrawingExportArea,
   largeFileExport?: LargePngFileExport,
 ): Promise<Blob> {
   try {
@@ -378,7 +383,7 @@ export async function getPNG<TScene extends SceneForExport>(
         el.isDeleted !== true,
     );
 
-    if (exportSettings.isMask) {
+    if (exportSettings.isMask && !area?.clip) {
       const cropObject = new CropImage(elements, files);
       const blob = await cropObject.getCroppedPNG();
       cropObject.destroy();
@@ -393,10 +398,23 @@ export async function getPNG<TScene extends SceneForExport>(
     }
 
     if (area) {
+      const data = { elements, appState: scene.appState, files: filterFiles(files) };
+      const config = getAreaExportConfig(area, exportSettings, scene.appState, padding, scale);
+      if (area.clip) {
+        // The contour compositor needs two full-size canvases. Use the native renderer's
+        // single-tile pixel budget and allow long, narrow images within that budget.
+        const width = Math.ceil(config.width * scale), height = Math.ceil(config.height * scale);
+        if (width <= 0 || height <= 0 || !Number.isFinite(width * height) ||
+            Math.max(width, height) > 16384 || width * height > 4096 ** 2) {
+          throw Object.assign(new Error("Clipped area canvas is too large"), { name: "CANVAS_POSSIBLY_TOO_BIG" });
+        }
+        const canvas = await exportScene({ type: "canvas", data, config });
+        return await maskClippedAreaCanvas(canvas, area.clip, config, padding, scale);
+      }
       return await exportScene({
         type: "png",
-        data: { elements, appState: scene.appState, files: filterFiles(files) },
-        config: getAreaExportConfig(area, exportSettings, scene.appState, padding, scale),
+        data,
+        config,
       });
     }
     if (exportSettings.exportingFrame && padding > 0) {
@@ -1106,6 +1124,7 @@ export async function getYouTubeThumbnailLink(
 }
 
 export function convertSVGStringToElement(svg: string): SVGSVGElement {
+  if (!svg) return;
   const parser = new DOMParser();
   const doc = parser.parseFromString(makeEntitiesXmlSafe(svg), "image/svg+xml");
 

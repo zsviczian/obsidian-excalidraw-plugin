@@ -57,6 +57,7 @@ import { setElementDisplay } from "src/utils/htmlUtils";
 import { setStyle } from "src/utils/styleUtils";
 import { getDrawingPaddingMax } from "src/utils/drawingPadding";
 import { readDrawingPreviewElements } from "src/utils/drawingPreviewScene";
+import { isClippedAreaShape } from "src/utils/clippedAreaGeometry";
 import { getGlobalTaskQueue } from "src/shared/GlobalTaskQueue";
 import { observePointerPress } from "../../utils/pointerPress";
 import { renderMarkdownEmbed } from "./MarkdownEmbedRenderChild";
@@ -195,17 +196,7 @@ const _getPNG = async ({
         ? filenameParts.filepath + filenameParts.linkpartReference
         : file.path,
       scale,
-      filenameParts.hasClippedFrameref
-        ? {
-            ...exportSettings,
-            frameRendering: {
-              enabled: true,
-              name: false,
-              outline: false,
-              clip: true,
-            },
-          }
-        : exportSettings,
+      exportSettings,
       loader,
       theme,
       null,
@@ -354,17 +345,7 @@ const _getSVGIMG = async ({
           ? filenameParts.filepath + filenameParts.linkpartReference
           : file.path,
         true,
-        filenameParts?.hasClippedFrameref
-          ? {
-              ...exportSettings,
-              frameRendering: {
-                enabled: true,
-                name: false,
-                outline: false,
-                clip: true,
-              },
-            }
-          : exportSettings,
+        exportSettings,
         loader,
         theme,
         null,
@@ -374,7 +355,7 @@ const _getSVGIMG = async ({
         0,
         getExportPadding(plugin, file),
       )
-    ).outerHTML,
+    )?.outerHTML,
   );
 
   if (!svg) {
@@ -438,17 +419,7 @@ const _getSVGNative = async ({
                 ? filenameParts.filepath + filenameParts.linkpartReference
                 : file.path,
               false,
-              filenameParts.hasClippedFrameref
-                ? {
-                    ...exportSettings,
-                    frameRendering: {
-                      enabled: true,
-                      name: false,
-                      outline: false,
-                      clip: true,
-                    },
-                  }
-                : exportSettings,
+              exportSettings,
               loader,
               theme,
               null,
@@ -460,7 +431,7 @@ const _getSVGNative = async ({
               undefined,
               true,
             )
-          ).outerHTML,
+          )?.outerHTML,
         );
 
   if (!svg) {
@@ -472,9 +443,8 @@ const _getSVGNative = async ({
     getImageCache().addImageToCache(cacheKey, "", svg);
   }
 
-  // Inline SVGs share the document's ID space. Keep each exported frame clip
-  // local to this instance, including when several embeds read the same cache entry.
-  const clips = svg.querySelectorAll<SVGClipPathElement>(":scope > defs > clipPath[id]");
+  // Cached inline SVGs share the document's ID space.
+  const clips = svg.querySelectorAll<SVGElement>(":scope > defs > clipPath[id], :scope > defs > mask[id^='excalidraw-area-mask-']");
   if (clips.length > 0) {
     const prefix = `excalidraw-clip-${nanoid()}`;
     const clipIds = new Map<string, string>();
@@ -483,9 +453,11 @@ const _getSVGNative = async ({
       clipIds.set(`url(#${clip.id})`, `url(#${id})`);
       clip.id = id;
     });
-    for (const element of svg.querySelectorAll("[clip-path]")) {
-      const reference = clipIds.get(element.getAttribute("clip-path"));
-      if (reference) element.setAttribute("clip-path", reference);
+    for (const attribute of ["clip-path", "mask"]) {
+      for (const element of svg.querySelectorAll(`[${attribute}]`)) {
+        const reference = clipIds.get(element.getAttribute(attribute));
+        if (reference) element.setAttribute(attribute, reference);
+      }
     }
   }
 
@@ -789,6 +761,7 @@ const createImgElement = async (
   const isCurrent = () => currentPlugin._loaded && vault.getFileByPath(drawingPath) === drawingFile &&
     (!isRenderActive || isRenderActive());
   const frames = !onCanvas && drawingFile ? await getDrawingFrames(drawingFile) : [];
+  const parts = getEmbeddedFilenameParts(attr.fname);
   if (!isCurrent()) { discardImage(imgOrDiv); return null; }
   if (!onCanvas && drawingFile) setDrawingEmbedActions(imgOrDiv, {
     app: app, target: attr.fname, isCurrent,
@@ -818,10 +791,20 @@ const createImgElement = async (
     discard: discardImage,
     ...(withAreaPadding(attr.fname, null) !== null ? {
       padding: {
-        value: getEmbeddedFilenameParts(attr.fname).padding ?? getExportPadding(currentPlugin, drawingFile),
-        getMax: async () => getDrawingPaddingMax(await readDrawingPreviewElements(vault, drawingFile), attr.fname, getCommonBoundingBox),
-        create: async (padding: number | null, active: () => boolean) => {
-          const fname = withAreaPadding(attr.fname, padding);
+        value: parts.padding ?? getExportPadding(currentPlugin, drawingFile),
+        ...(parts.hasArearef || parts.hasClippedArearef ? {
+          getAreaOptions: async () => {
+            const elements = await readDrawingPreviewElements(vault, drawingFile);
+            const plain = withAreaPadding(attr.fname, undefined, undefined, false);
+            return {
+              max: getDrawingPaddingMax(elements, plain ?? attr.fname, getCommonBoundingBox),
+              canClip: parts.hasArearef && !!withAreaPadding(attr.fname, undefined, undefined, true) &&
+                elements.some(element => element.id === parts.blockref && isClippedAreaShape(element)),
+            };
+          },
+        } : {}),
+        create: async (padding: number | null | undefined, active: () => boolean, hideShape?: boolean, clippedArea?: boolean) => {
+          const fname = withAreaPadding(attr.fname, padding, hideShape, clippedArea);
           if (fname === null) return null;
           return getIMG({ ...attr, fname }, false, undefined, () => active() && isCurrent(), true, imgOrDiv.ownerDocument);
         },
@@ -855,6 +838,13 @@ const getCachedFrontmatter = (file: TFile | null): ValidFrontmatter =>
 const showsMarkdownInHover = (frontmatter: ValidFrontmatter): boolean => {
   return Boolean(frontmatter["excalidraw-embed-md"] ||
     (frontmatter["excalidraw-open-md"] && !plugin.settings.renderImageInHoverPreviewForMDNotes));
+};
+
+const getClippedHoverReference = (file: TFile): string => {
+  const target = plugin.hover?.linkText;
+  const parts = getEmbeddedFilenameParts(target);
+  return parts.hasClippedArearef && file && resolveEmbedTarget(target, plugin.hover.sourcePath ?? "") === file
+    ? parts.linkpartReference : "";
 };
 
 const getDrawingImageTarget = (embed: Element, sourcePath: string): TFile | null => {
@@ -981,14 +971,7 @@ const isTextOnlyEmbed = (internalEmbedEl: Element): boolean => {
   } //technically this does not mean this is a text only embed, but still should abort further processing
   const fnameParts = getEmbeddedFilenameParts(src);
   return (
-    !(
-      fnameParts.hasArearef ||
-      fnameParts.hasGroupref ||
-      fnameParts.hasFrameref ||
-      fnameParts.hasClippedFrameref
-    ) &&
-    (fnameParts.hasBlockref || fnameParts.hasSectionref) &&
-    fnameParts.blockref !== "as-image"
+    !isExplicitImageEmbed(src) && (fnameParts.hasBlockref || fnameParts.hasSectionref)
   );
 };
 
@@ -1055,16 +1038,17 @@ const tmpObsidianWYSIWYG = async (
 
   const frontmatter = ctx.frontmatter ? getSafeFrontmatter(ctx.frontmatter) : getCachedFrontmatter(file);
   const isInternalEmbed = internalEmbedDiv.hasClass("internal-embed");
+  const clippedHover = isHoverPopover ? getClippedHoverReference(file) : "";
   if (!isInternalEmbed) {
     const showMarkdown = isHoverPopover ? showsMarkdownInHover(frontmatter) :
       frontmatter["excalidraw-open-md"] || frontmatter["excalidraw-embed-md"];
-    if (showMarkdown) return;
+    if (showMarkdown && !clippedHover) return;
   }
 
   //const isPrinting = Boolean(internalEmbedDiv.hasClass("print"));
 
   const attr: imgElementAttributes = {
-    fname: ctx.sourcePath,
+    fname: ctx.sourcePath + clippedHover,
     fheight: isPrinting ? "100%" : getDefaultHeight(plugin),
     fwidth: isPrinting ? "100%" : getDefaultWidth(plugin),
     imgstyle: ["excalidraw-svg"],
@@ -1084,7 +1068,7 @@ const tmpObsidianWYSIWYG = async (
     //We are processing the markdown preview of an actual Excalidraw file
     //the excalidraw file in markdown preview mode
     const isFrontmatterDiv = Boolean(el.querySelector(".frontmatter"));
-    let areaPreview = false;
+    let areaPreview = Boolean(clippedHover);
     if (ctx.frontmatter) {
       el.empty();
     } else {
@@ -1097,6 +1081,7 @@ const tmpObsidianWYSIWYG = async (
       if (warningEl) {
         const dataHeading = warningEl.getAttr("data-heading");
         const ref =
+          dataHeading.match(/\^clippedarea(?:=|%3d)[^\s"'<>]+/i)?.[0] ??
           dataHeading.match(
             /.+(\^(?:group=|area=|frame=|clippedframe=)[A-Za-z0-9_-]{8,21})/,
           )?.[1] ??
@@ -1280,9 +1265,9 @@ export const markdownPostProcessor = async (
   );
   const safeFrontmatter = getSafeFrontmatter(ctx.frontmatter);
   const isInternalEmbed = Boolean(containerEl?.closest(".internal-embed"));
-  const isMarkdownHover = isHoverPopover && !isInternalEmbed && showsMarkdownInHover(
-    ctx.frontmatter ? safeFrontmatter : getCachedFrontmatter(vault.getFileByPath(ctx.sourcePath)),
-  );
+  const hoveredFile = isHoverPopover && !isInternalEmbed ? vault.getFileByPath(ctx.sourcePath) : null;
+  const isMarkdownHover = isHoverPopover && !isInternalEmbed && !getClippedHoverReference(hoveredFile) &&
+    showsMarkdownInHover(ctx.frontmatter ? safeFrontmatter : getCachedFrontmatter(hoveredFile));
 
   //tmpObsidianWYSIWYG only knows how to handle the frontmatter/area-ref section that
   //renders this drawing's own preview. When this section contains real embeds of its
@@ -1371,11 +1356,12 @@ const legacyExcalidrawPopoverObserverFn: MutationCallback = (m) => {
   if (!plugin.hover.linkText) {
     return;
   }
-  if (!plugin.hover.linkText.endsWith("excalidraw")) {
+  const parts = getEmbeddedFilenameParts(plugin.hover.linkText);
+  if (!parts.filepath.endsWith("excalidraw")) {
     return;
   }
   const file = metadataCache.getFirstLinkpathDest(
-    plugin.hover.linkText,
+    parts.filepath,
     plugin.hover.sourcePath ? plugin.hover.sourcePath : "",
   );
   if (!file) {
@@ -1390,13 +1376,13 @@ const legacyExcalidrawPopoverObserverFn: MutationCallback = (m) => {
 
   const svgFileName = getIMGFilename(file.path, "svg");
   const svgFile = vault.getAbstractFileByPath(svgFileName);
-  if (svgFile && svgFile instanceof TFile) {
+  if (!parts.hasClippedArearef && svgFile instanceof TFile) {
     return;
   } //If auto export SVG or PNG is enabled it will be inserted at the top of the excalidraw file. No need to manually insert hover preview
 
   const pngFileName = getIMGFilename(file.path, "png");
   const pngFile = vault.getAbstractFileByPath(pngFileName);
-  if (pngFile && pngFile instanceof TFile) {
+  if (!parts.hasClippedArearef && pngFile instanceof TFile) {
     return;
   } //If auto export SVG or PNG is enabled it will be inserted at the top of the excalidraw file. No need to manually insert hover preview
 
@@ -1427,7 +1413,7 @@ const legacyExcalidrawPopoverObserverFn: MutationCallback = (m) => {
     const img = await getIMG(
       {
         file,
-        fname: file.path,
+        fname: file.path + (parts.hasClippedArearef ? parts.linkpartReference : ""),
         fwidth: "300",
         fheight: null,
         imgstyle: ["excalidraw-svg"],

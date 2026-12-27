@@ -5,6 +5,7 @@ import { readDrawingEmbedToken } from "./embedDimensions";
 import { rewriteEmbedPadding } from "./embedPadding";
 import { rewriteEmbedFrame } from "./embedFrame";
 import type { EmbedSourceBinding } from "src/types/drawingEmbedTypes";
+import type { DrawingFrameReference } from "src/types/frameTypes";
 
 /**
  * A mapped, validated editor range. The drawing destination never owns these
@@ -51,9 +52,9 @@ export class DrawingEmbedSource implements EmbedSourceBinding {
     return this.commit(text, "input.excalidraw-embed-resize");
   }
 
-  /** A separate capability changes only padding; general replacement keeps its target guard. */
-  replacePadding(padding: number | null): boolean {
-    const text = rewriteEmbedPadding(this.text, padding);
+  /** Commit the padding popover's edited options in one isolated transaction. */
+  replacePadding(padding: number | null | undefined, hideShape?: boolean, clippedArea?: boolean): boolean {
+    const text = rewriteEmbedPadding(this.text, padding, hideShape, clippedArea);
     if (!text || !this.isCurrent() || this.validateRange && !this.validateRange(this.from, this.to)) return false;
     if (text === this.text) return true;
     return this.commit(text, "input.excalidraw-embed-padding");
@@ -69,8 +70,8 @@ export class DrawingEmbedSource implements EmbedSourceBinding {
   }
 
   /** Frame choices can change a region reference without exposing arbitrary destination writes. */
-  replaceFrame(reference: string | null): boolean {
-    const text = rewriteEmbedFrame(this.text, reference);
+  replaceFrame(reference: DrawingFrameReference | null | undefined, clippedFrame?: boolean): boolean {
+    const text = rewriteEmbedFrame(this.text, reference, clippedFrame);
     if (!text || !this.isCurrent() || this.validateRange && !this.validateRange(this.from, this.to)) return false;
     if (text === this.text) return true;
     return this.commit(text, "input.excalidraw-embed-frame");
