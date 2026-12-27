@@ -47,6 +47,7 @@ export async function runCommandOptimizationScenario({ cli, drawingPath }) {
 
 async function exerciseCommands(c, env, context) {
   const { p, leaf, doc, win, check, prefix } = env;
+  c.diagnostics = env.diagnostics;
   const focus = async () => {
     app.workspace.setActiveLeaf(leaf, { focus: true });
     win.focus();
@@ -77,7 +78,7 @@ async function exerciseCommands(c, env, context) {
   });
   await c.case(`native:command-optimization:${context}:markdown`, ["P05"], async () => {
     Object.assign(p.settings, {
-      openInAdjacentPane: false, openInMainWorkspace: false, compatibilityMode: false,
+      openInAdjacentPane: context === "popout", openInMainWorkspace: false, compatibilityMode: false,
       templateFilePath: "", cropFolder: prefix, annotateFolder: prefix, annotatePreserveSize: true,
       cropPrefix: "cropped_", annotatePrefix: "annotated_", cropSuffix: "", annotateSuffix: "",
     });
@@ -87,7 +88,12 @@ async function exerciseCommands(c, env, context) {
     const claimDrawings = () => app.workspace.iterateAllLeaves(candidate => {
       if (paths.has(candidate.view?.file?.path)) env.owned.add(candidate);
     });
-    c.defer(claimDrawings);
+    c.defer(async () => {
+      claimDrawings();
+      await c.waitForCleanup(() => [...env.owned].every(({ view }) =>
+        !view?.excalidrawAPI || !view.isPersistenceBusy()), "command output persistence before cleanup");
+    });
+    let adjacent, anchor;
     for (const crop of [true, false]) {
       const command = crop ? "crop-image" : "annotate-image";
       const path = prefix + "/" + (crop ? "cropped_" : "annotated_") + source.basename + ".md";
@@ -95,8 +101,22 @@ async function exerciseCommands(c, env, context) {
       const text = `Before ![[${source.path}|sample]] after`;
       const note = await env.create(command + ".md", text);
       await leaf.setViewState({ type: "markdown", state: { file: note.path, mode: "source", source: true } });
+      // Let Obsidian migrate the empty split before opening a drawing in it.
+      // The command can then use its normal adjacent-pane route in this popout.
+      if (context === "popout" && !adjacent) {
+        adjacent = app.workspace.createLeafBySplit(leaf);
+        env.owned.add(adjacent);
+        await c.waitFor(() => adjacent.view?.containerEl.isConnected && adjacent.view.containerEl.ownerDocument === doc,
+          "owned empty split in the source popout");
+        anchor = await env.create("Destination.md", "Owned command destination");
+      }
+      if (adjacent) {
+        await adjacent.openFile(anchor);
+        check(adjacent.view.navigation && adjacent.view.containerEl.ownerDocument === doc, "Unavailable popout destination");
+      }
       await focus();
       const markdown = leaf.view;
+      check(markdown.file === note && markdown.getViewType() === "markdown", "Wrong command source");
       markdown.editor.setCursor({ line: 0, ch: 0 });
       check(markdown.editor.getValue() === text && !app.vault.getFileByPath(path), "Unexpected starting note or output");
       // These commands return void after scheduling creation. Await the actual write.
@@ -111,10 +131,22 @@ async function exerciseCommands(c, env, context) {
       let output;
       await c.waitFor(() => {
         claimDrawings();
-        output = [...env.owned].find(candidate => candidate.view.file === file);
+        output = [...env.owned].find(candidate => candidate.view?.file === file);
         return output;
       }, "created drawing pane");
-      await env.ready(output);
+      check(output !== leaf && (!adjacent || output === adjacent), "Unexpected command destination");
+      try {
+        await env.ready(output);
+      } catch (error) {
+        const view = output.view;
+        c.caseTrace = { command, file: view?.file?.path, owner: view?.containerEl?.ownerDocument === doc,
+          loaded: view?.isLoaded, justLoaded: view?.semaphores?.justLoaded, unloading: view?.semaphores?.viewunload,
+          migrating: view?.semaphores?.windowMigrating, busy: view?.isPersistenceBusy?.() };
+        throw error;
+      }
+      const view = output.view;
+      check(view.file === file && view.ownerDocument === doc && view.containerEl.ownerDocument === doc,
+        "Generated drawing opened outside the source window");
       const scene = await p.ea.getSceneFromFile(file);
       const images = scene.elements.filter(element => element.type === "image" && !element.isDeleted);
       check(images.length === 1 && images[0].locked, "Expected one locked image");
@@ -122,6 +154,11 @@ async function exerciseCommands(c, env, context) {
       const frame = scene.elements.find(element => element.type === "frame");
       check(crop ? frame && images[0].frameId === frame.id : !frame, "Unexpected crop frame");
       check(!!app.metadataCache.getFileCache(file)?.frontmatter?.["excalidraw-mask"] === crop, "Unexpected mask flag");
+      // The next command reuses this popout pane. Finish any pending write
+      // while the first drawing is still mounted and owns its file.
+      await c.waitFor(() => !view.isPersistenceBusy(), "command output persistence");
+      check(output.view === view && view.file === file && !view.isClosingOrMigrating(), "Drawing owner changed");
+      if (view.isDirty()) check((await view.saveWithOutcome()).status === "persisted", "Command output save failed");
     }
     return { assertions: ["registered crop and annotation commands generated the intended drawing and persisted the exact source line",
       "mask frame, locked image, source reference and preserved PNG width matched on disk"] };
