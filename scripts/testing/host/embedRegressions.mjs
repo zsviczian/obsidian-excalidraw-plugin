@@ -301,7 +301,7 @@ async function exercise(c, env, template, modifier, context, font) {
       { ...base, id: "label", type: "text", x: -18, y: -10, width: 36, height: 20, backgroundColor: "transparent",
         text: "Label", originalText: "Label", fontFamily: 1, fontSize: 16, lineHeight: 1.25, autoResize: true,
         textAlign: "center", verticalAlign: "middle", containerId: "crop", index: "a3" },
-      { ...base, id: "diamond", type: "diamond", x: 400, y: 120, width: 100, height: 100, index: "a4" },
+      { ...base, id: "diamond", type: "diamond", x: 400, y: 120, width: 100, height: 100, backgroundColor: "#ac01bc", index: "a4" },
       { ...base, id: "roundrect", type: "rectangle", x: 700, y: 120, width: 100, height: 100, angle: Math.PI / 4,
         roundness: { type: 3 }, index: "a5" },
       { ...base, id: "polygon", type: "line", x: 960, y: 120, width: 100, height: 100, index: "a6",
@@ -321,6 +321,10 @@ async function exercise(c, env, template, modifier, context, font) {
     const detached = await p.ea.renderMarkdownDrawingEmbed(hidden, { sourcePath: note.path, format: "svg", theme: "light" });
     const svg = detached?.svg;
     check(visible?.querySelector("mask[id]") && svg?.querySelector("mask[id]"), "both vector exports need an alpha mask");
+    for (const exported of [visible, svg]) {
+      const markup = exported.outerHTML.toLowerCase();
+      check(markup.includes("#1971c2") && !markup.includes("#ac01bc"), "clipped SVG must contain the blue rectangle and omit the distant diamond");
+    }
     check(svg.querySelector("text")?.textContent.includes("Label") &&
       svg.querySelector("text").outerHTML === visible.querySelector("text")?.outerHTML, "hiding shape changed its bound text");
     const defaultSize = (await p.ea.createSVG(target, false, settings)).viewBox.baseVal;
