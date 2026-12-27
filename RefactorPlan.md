@@ -818,6 +818,16 @@ private bundled runtime. Do not assign React/ReactDOM to `window`, evaluate a
 second copy for popouts, or confuse the shared JavaScript runtime with shared
 DOM ownership. JSX remains possible only as a separate mechanical checkpoint.
 
+## Command optimization checkpoints
+
+| Step | Progress | Evidence |
+| --- | --- | --- |
+| Asset pool preflight | Complete | 13 focused tests passed on the control and after switching CJK tests to the runtime pool. |
+
+### Action log
+
+- 2026-12-27 — Preserved CJK selection and font bytes. The real pool limits concurrent loads, orders results, handles void, startup errors and partial rejection, and removes listeners immediately on rejection and after a timer on success. Production build unchanged at 4,673,898 bytes, 19 cycles and five bundle checks passing. Test-only change.
+
 ## Architectural target
 
 The intended dependency direction is:

@@ -18,21 +18,47 @@ test("the asset pool orders indexed loads, accepts void and retains partial resu
   t.after(() => {
     delete globalThis.window;
   });
-  function* loads() {
-    yield Promise.resolve([2, "last"]);
-    yield Promise.resolve();
-    yield Promise.resolve([0, "first"]);
+  function trackListeners(pool) {
+    const add = t.mock.method(pool.pool, "addEventListener");
+    const remove = t.mock.method(pool.pool, "removeEventListener");
+    return (count) => {
+      assert.equal(add.mock.callCount(), 1);
+      assert.equal(remove.mock.callCount(), count);
+      if (count) {
+        assert.deepEqual(remove.mock.calls[0].arguments, add.mock.calls[0].arguments);
+      }
+    };
   }
-  assert.deepEqual(await new PromisePool(loads(), 2).all(), ["first", "last"]);
+  let started = 0;
+  const pending = Array.from({ length: 3 }, () => Promise.withResolvers());
+  function* loads() {
+    for (const task of pending) {
+      started++;
+      yield task.promise;
+    }
+  }
+  const success = new PromisePool(loads(), 2);
+  const removed = trackListeners(success);
+  const result = success.all();
+  assert.equal(started, 2);
+  pending[1].resolve([2, "last"]);
+  await new Promise(setImmediate);
+  assert.equal(started, 3);
+  pending[2].resolve();
+  pending[0].resolve([0, "first"]);
+  assert.deepEqual(await result, ["first", "last"]);
   assert.equal(cleanup.length, 1);
+  removed(0);
   cleanup.pop()();
+  removed(1);
   function* abort() {
     yield Promise.resolve([1, "kept"]);
     yield Promise.reject(new Error("aborted"));
   }
-  assert.deepEqual(await new PromisePool(abort(), 1).all(assert.fail), [
-    "kept",
-  ]);
+  const rejected = new PromisePool(abort(), 1);
+  const rejectedRemoved = trackListeners(rejected);
+  assert.deepEqual(await rejected.all(assert.fail), ["kept"]);
+  rejectedRemoved(1);
   assert.equal(cleanup.length, 0);
   const pool = new PromisePool(loads(), 1);
   pool.pool.start = () => {
