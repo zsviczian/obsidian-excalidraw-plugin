@@ -239,7 +239,11 @@ async function exerciseWorkflows(c, prefix, fixture, settleBrowserDiagnostics) {
           plugin.settings.desktopUIMode = mode;
           view.setUIMode(mode);
           api.updateScene({ appState: { zenModeEnabled: false, minimapEnabled: false, zoom: { value: 1 } }, captureUpdate: "NEVER" });
-          await c.waitFor(() => view.containerEl.querySelector('[data-testid="button-minimap"]'), "native minimap toggle " + mode);
+          // A mode change can leave the preceding footer mounted until React commits.
+          await c.waitFor(() => {
+            const button = view.containerEl.querySelector('[data-testid="button-minimap"]');
+            return button && !!button.closest(".tray-zoom") === (mode === "tray");
+          }, "native minimap toggle in the " + mode + " footer");
           const toggle = view.containerEl.querySelector('[data-testid="button-minimap"]');
           toggle.click();
           await c.waitFor(() => {

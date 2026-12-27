@@ -1563,7 +1563,12 @@
           "cases": [
             "node:scripts/testing/fontManagement.test.mjs::Google resolves once per concurrent family and obeys offline, on-demand and cache policy",
             "node:scripts/testing/fontManagement.test.mjs::system fonts keep device consent separate from picker visibility and load exact faces lazily",
-            "node:scripts/testing/fontManagement.test.mjs::SVGs preserve eligible system font data and use a real family name for unembedded faces"
+            "node:scripts/testing/fontManagement.test.mjs::SVGs preserve eligible system font data and use a real family name for unembedded faces",
+            "node:scripts/testing/fontManagement.test.mjs::closing detached Settings retires its system font listener before disconnect or unload",
+            "node:scripts/testing/fontManagement.test.mjs::refresh transfers system font revocation to the live owner until disconnect or unload",
+            "node:scripts/testing/fontManagement.test.mjs::disconnect never touches a disposed system font renderer when pagehide was missed",
+            "node:scripts/testing/fontManagement.test.mjs::system font enumeration finishing after Settings closes cannot attach a listener or grant consent",
+            "node:scripts/testing/fontManagement.test.mjs::system font permission finishing after Settings closes cannot attach a listener or grant consent"
           ]
         },
         {

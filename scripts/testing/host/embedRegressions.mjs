@@ -1733,6 +1733,13 @@ async function exercise(c, env, template, modifier, context, font) {
       const preferenceKey = "excalidraw-system-fonts-v1";
       const previousDevicePreferences = app.loadLocalStorage(preferenceKey);
       const nativeQueries = new Map();
+      const restoreSystemFixture = owner => {
+        const descriptor = nativeQueries.get(owner);
+        nativeQueries.delete(owner);
+        if (owner.closed) return;
+        if (descriptor) Object.defineProperty(owner, "queryLocalFonts", descriptor);
+        else delete owner.queryLocalFonts;
+      };
       const name = "ExcalidrawTest-Regular";
       const systemFamily = "com.sketch-your-mind.excalidraw.system:" + name;
       let reads = 0;
@@ -1767,7 +1774,8 @@ async function exercise(c, env, template, modifier, context, font) {
         const checkbox = disclosure().querySelector('input[type="checkbox"]');
         const allow = settingsButtonByName("Allow system font access", disclosure());
         check(!checkbox.checked && allow.disabled, "system font access did not require acknowledging the limitations");
-        installSystemFixture(disclosure().ownerDocument.defaultView);
+        const settingsOwner = disclosure().ownerDocument.defaultView;
+        installSystemFixture(settingsOwner);
         check(access.isConnected && allow.isConnected, "system access prompt lost its originating section");
         checkbox.click();
         allow.click();
@@ -1804,6 +1812,10 @@ async function exercise(c, env, template, modifier, context, font) {
         check(!previewDocument.fonts.has(preview), "closing the system manager leaked its preview font");
         check(app.loadLocalStorage(preferenceKey).pickerFaces?.join() === name,
           "the filtered action included a face outside the filter");
+        // Release the detached Settings window's fixture while its renderer
+        // still exists. Keep both drawing windows available through export.
+        if (settingsOwner !== win && settingsOwner !== document.defaultView)
+          restoreSystemFixture(settingsOwner);
         app.setting.close();
         await c.waitFor(() => !panel()?.getClientRects().length, "settings close before checking the system tag");
         app.workspace.setActiveLeaf(leaf, {focus: true});
@@ -1848,10 +1860,7 @@ async function exercise(c, env, template, modifier, context, font) {
       } finally {
         system.disconnect();
         app.saveLocalStorage(preferenceKey, previousDevicePreferences);
-        for (const [owner, descriptor] of nativeQueries) {
-          if (descriptor) Object.defineProperty(owner, "queryLocalFonts", descriptor);
-          else delete owner.queryLocalFonts;
-        }
+        for (const owner of nativeQueries.keys()) restoreSystemFixture(owner);
       }
     } finally {
       app.setting.close();
