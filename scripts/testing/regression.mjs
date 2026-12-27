@@ -25,6 +25,8 @@ import { textSaveShortcutCaseIds } from "./host/textSaveShortcut.mjs";
 import { codeCardCaseIds } from "./host/codeCards.mjs";
 import { embedControlCaseIds, embedControlDeviceCaseIds } from "./host/embedControls.mjs";
 import { embedRegressionCaseIds } from "./host/embedRegressions.mjs";
+import { commandOptimizationCaseIds } from "./host/commandOptimization.mjs";
+import { insertionPickerCaseIds } from "./host/insertionPickers.mjs";
 import { embedReliabilityCaseIds } from "./host/embedReliability.mjs";
 import { frameSemanticsCaseIds, frameSemanticsDeviceCaseIds } from "./host/frameSemantics.mjs";
 import { issueRegressionCaseIds, issueRegressionDeviceCaseIds } from "./host/issueRegressions.mjs";
@@ -50,6 +52,10 @@ export const requiredNativeCases = [
   ...codeCardCaseIds,
   ...embedControlCaseIds,
   ...embedRegressionCaseIds,
+  ...commandOptimizationCaseIds,
+  ...insertionPickerCaseIds,
+  "native:drawing-mixed-roundtrip",
+  "native:drawing-bound-legacy-roundtrip",
   ...embedReliabilityCaseIds,
   ...issueRegressionCaseIds,
   ...obsidianCompatibilityCaseIds,

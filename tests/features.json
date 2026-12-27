@@ -44,7 +44,9 @@
           "path": "scripts/testing/eventManagerSaving.source.test.mjs",
           "cases": [
             "click and file-menu saving ignore a retired editor before reading its persistence state",
-            "click and file-menu saving retain the live dirty editor behavior"
+            "click and file-menu saving retain the live dirty editor behavior",
+            "node:scripts/testing/eventManagerSaving.source.test.mjs::event startup that resolves after destruction installs no late subscriptions or click listener",
+            "node:scripts/testing/eventManagerSaving.source.test.mjs::a replacement manager handles live file events and each save gesture once"
           ]
         },
         {
@@ -115,6 +117,24 @@
           "path": "scripts/testing/host/obsidianCompatibility.mjs",
           "cases": [
             "native:obsidian-property-registration"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/fileManagerReadiness.source.test.mjs",
+          "cases": [
+            "node:scripts/testing/fileManagerReadiness.source.test.mjs::a retired file manager never scans or repopulates its drawing set after readiness",
+            "node:scripts/testing/fileManagerReadiness.source.test.mjs::replacement startup scans once and honors drawing metadata, legacy extensions and declassification"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/insertionPickers.mjs",
+          "cases": [
+            "native:insertion-picker:main",
+            "native:insertion-picker:popout",
+            "native:insertion-picker:manager-readiness",
+            "native:insertion-picker:explorer-tags"
           ]
         }
       ],
@@ -187,7 +207,11 @@
           "layer": "source",
           "path": "scripts/testing/sceneAppState.test.mjs",
           "cases": [
-            "node:scripts/testing/sceneAppState.test.mjs::Markdown scene payload preserves both hint values and every input device"
+            "node:scripts/testing/sceneAppState.test.mjs::Markdown scene payload preserves both hint values and every input device",
+            "node:scripts/testing/sceneAppState.test.mjs::exact Markdown, JSON, links and deleted records survive synchronous and worker serialization",
+            "node:scripts/testing/sceneAppState.test.mjs::shape-only serialization preserves the scene and exact Markdown header",
+            "node:scripts/testing/sceneAppState.test.mjs::full and selected captures prune unused files on a copy in original file order",
+            "node:scripts/testing/sceneAppState.test.mjs::capturing a drawing without files returns an empty copy"
           ]
         },
         {
@@ -196,7 +220,12 @@
           "cases": [
             "node:scripts/testing/textElementParsing.test.mjs::Markdown text and links update only the first live matching element",
             "node:scripts/testing/textElementParsing.test.mjs::loading Markdown text and links uses a linear number of scene ID reads",
-            "node:scripts/testing/textElementParsing.test.mjs::a failed font load cancels the pending slow-font notice"
+            "node:scripts/testing/textElementParsing.test.mjs::a failed font load cancels the pending slow-font notice",
+            "node:scripts/testing/textElementParsing.test.mjs::refresh maps the live labels to their final matching container and stops after cancellation",
+            "node:scripts/testing/textElementParsing.test.mjs::refreshing shapes and deleted text succeeds without visible text",
+            "node:scripts/testing/textElementParsing.test.mjs::Markdown and legacy initialization repair bindings with the same IDs and order",
+            "node:scripts/testing/textElementParsing.test.mjs::one-way repairs select all eligible labels before mutating their container",
+            "node:scripts/testing/textElementParsing.test.mjs::initializer ID reads for unbound and bound drawings"
           ]
         },
         {
@@ -386,6 +415,25 @@
           "cases": [
             "native:obsidian-more-options"
           ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/compressionWorker.test.mjs",
+          "cases": [
+            "node:scripts/testing/compressionWorker.test.mjs::compression produces exact chunks and handles replies out of order",
+            "node:scripts/testing/compressionWorker.test.mjs::probe and worker release each URL once across repeated init and termination",
+            "node:scripts/testing/compressionWorker.test.mjs::compression URL cleanup tolerates worker failure 1",
+            "node:scripts/testing/compressionWorker.test.mjs::compression URL cleanup tolerates worker failure 2",
+            "node:scripts/testing/compressionWorker.test.mjs::compression URL cleanup tolerates worker failure unsupported"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/drawingOptimization.mjs",
+          "cases": [
+            "native:drawing-mixed-roundtrip",
+            "native:drawing-bound-legacy-roundtrip"
+          ]
         }
       ],
       "fixtures": [
@@ -526,6 +574,47 @@
           "path": "scripts/testing/host/issueRegressions.mjs",
           "cases": [
             "native:legacy-drawing-conversion:embedded"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/embeddableKeyLifetime.test.mjs",
+          "cases": [
+            "node:scripts/testing/embeddableKeyLifetime.test.mjs::embeddable keys retain selection, edit and Escape behavior through rerenders",
+            "node:scripts/testing/embeddableKeyLifetime.test.mjs::adoption before cleanup detaches embeddable keys from the old document only"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/insertionPickers.source.test.mjs",
+          "cases": [
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertImageDialog retains selection in either close order and releases on cancel",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertImageDialog cancels stale releases on same and cross-window reopen",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertImageDialog cancels outstanding releases on repeat close and destruction",
+            "node:scripts/testing/insertionPickers.source.test.mjs::modified Enter keeps full image size",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertMDDialog retains selection in either close order and releases on cancel",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertMDDialog cancels stale releases on same and cross-window reopen",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertMDDialog cancels outstanding releases on repeat close and destruction",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertLinkDialog retains selection in either close order and releases on cancel",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertLinkDialog cancels stale releases on same and cross-window reopen",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertLinkDialog cancels outstanding releases on repeat close and destruction",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertCommandDialog retains selection in either close order and releases on cancel",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertCommandDialog cancels stale releases on same and cross-window reopen",
+            "node:scripts/testing/insertionPickers.source.test.mjs::InsertCommandDialog cancels outstanding releases on repeat close and destruction",
+            "node:scripts/testing/insertionPickers.source.test.mjs::command callback may reopen its own picker",
+            "node:scripts/testing/insertionPickers.source.test.mjs::ImportSVGDialog retains selection in either close order and releases on cancel",
+            "node:scripts/testing/insertionPickers.source.test.mjs::ImportSVGDialog cancels stale releases on same and cross-window reopen",
+            "node:scripts/testing/insertionPickers.source.test.mjs::ImportSVGDialog cancels outstanding releases on repeat close and destruction",
+            "node:scripts/testing/insertionPickers.source.test.mjs::pending SVG completion still belongs to the selected view"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/insertionPickers.mjs",
+          "cases": [
+            "native:insertion-picker:main",
+            "native:insertion-picker:popout",
+            "native:insertion-picker:embeddable-migration"
           ]
         }
       ],
@@ -724,6 +813,13 @@
           "cases": [
             "native:drawing-svg-autolink-escaping"
           ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/sharedPluginHelpers.test.mjs",
+          "cases": [
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::link commands keep static names, current window and distinct selection gates"
+          ]
         }
       ],
       "fixtures": [
@@ -823,7 +919,16 @@
           "cases": [
             "node:scripts/testing/sharedPluginHelpers.test.mjs::the asset pool orders indexed loads, accepts void and retains partial results",
             "node:scripts/testing/sharedPluginHelpers.test.mjs::crop-image checks Canvas selection without side effects, replaces images and appends PDF pages",
-            "node:scripts/testing/sharedPluginHelpers.test.mjs::annotate-image checks Canvas selection without side effects, replaces images and appends PDF pages"
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::annotate-image checks Canvas selection without side effects, replaces images and appends PDF pages",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::drawing crop uses live image or PDF selection including labels and frame children",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::image refresh preserves selected and all-file semantics including shared sources",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::image and legacy conversion checks stop at the first qualifying entry",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::crop-image checks Markdown targets without changes and declines unsupported inputs",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::crop-image preserves Markdown link style, aliases, PDF references and surrounding text",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::crop-image leaves Markdown unchanged on image failure or template cancellation",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::annotate-image checks Markdown targets without changes and declines unsupported inputs",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::annotate-image preserves Markdown link style, aliases, PDF references and surrounding text",
+            "node:scripts/testing/sharedPluginHelpers.test.mjs::annotate-image leaves Markdown unchanged on image failure or template cancellation"
           ]
         },
         {
@@ -1396,6 +1501,16 @@
             "node:scripts/testing/markdownMathStyles.test.mjs::Markdown math preserves overlapping glyph snapshots and shares identical font reads",
             "node:scripts/testing/markdownMathStyles.test.mjs::Markdown math retains only the latest of 100 accumulated glyph revisions"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/commandOptimization.mjs",
+          "cases": [
+            "native:command-optimization:main:links",
+            "native:command-optimization:main:markdown",
+            "native:command-optimization:popout:links",
+            "native:command-optimization:popout:markdown"
+          ]
         }
       ],
       "fixtures": [
@@ -1938,6 +2053,14 @@
           "cases": [
             "native:obsidian-more-options"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/drawingOptimization.mjs",
+          "cases": [
+            "native:drawing-mixed-roundtrip",
+            "native:drawing-bound-legacy-roundtrip"
+          ]
         }
       ],
       "fixtures": [],
@@ -2149,6 +2272,26 @@
           "path": "scripts/testing/host/obsidianCompatibility.mjs",
           "cases": [
             "native:color-picker-owner-document"
+          ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/fileExplorerLifetime.source.test.mjs",
+          "cases": [
+            "node:scripts/testing/fileExplorerLifetime.source.test.mjs::initial explorers tag drawings once, including expanded folders",
+            "node:scripts/testing/fileExplorerLifetime.source.test.mjs::delayed explorers tag drawings once, including expanded folders",
+            "node:scripts/testing/fileExplorerLifetime.source.test.mjs::pending explorer wait is retired on disable before drawer arrival",
+            "node:scripts/testing/fileExplorerLifetime.source.test.mjs::pending explorer wait is retired on destroy before drawer arrival",
+            "node:scripts/testing/fileExplorerLifetime.source.test.mjs::repeated enable leaves one current observer before and after drawer arrival"
+          ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/insertionPickers.mjs",
+          "cases": [
+            "native:insertion-picker:main",
+            "native:insertion-picker:popout",
+            "native:insertion-picker:embeddable-migration"
           ]
         }
       ],
@@ -2715,6 +2858,22 @@
             "network and scenario cleanup"
           ],
           "fixtureSource": "tests/fixtures/mermaid-diagrams.json"
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/cjkFonts.source.test.mjs",
+          "cases": [
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":true,\"j\":false,\"k\":false}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":false,\"j\":true,\"k\":false}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":true,\"j\":true,\"k\":false}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":false,\"j\":false,\"k\":true}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":true,\"j\":false,\"k\":true}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":false,\"j\":true,\"k\":true}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::shared CJK registry preserves former selection and bytes for {\"c\":true,\"j\":true,\"k\":true}",
+            "node:scripts/testing/cjkFonts.source.test.mjs::disabled CJK loading leaves the component registry uninitialized",
+            "node:scripts/testing/cjkFonts.source.test.mjs::missing registry and missing local files retain the failure signal",
+            "node:scripts/testing/cjkFonts.source.test.mjs::range filtering accepts FontFace-normalized uppercase ranges and structural URLs"
+          ]
         }
       ],
       "fixtures": [
