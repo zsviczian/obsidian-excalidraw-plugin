@@ -136,6 +136,17 @@
             "native:insertion-picker:manager-readiness",
             "native:insertion-picker:explorer-tags"
           ]
+        },
+        {
+          "layer": "source",
+          "path": "scripts/testing/settings/externalSettingsChange.test.mjs",
+          "cases": [
+            "node:scripts/testing/settings/externalSettingsChange.test.mjs::a host notification after unload skips the retired settings owner",
+            "node:scripts/testing/settings/externalSettingsChange.test.mjs::unload between a successful load and the awaiting callback skips UI and cache work",
+            "node:scripts/testing/settings/externalSettingsChange.test.mjs::a live reload preserves refresh order when the context menu changes",
+            "node:scripts/testing/settings/externalSettingsChange.test.mjs::a live reload preserves refresh order when the context menu stays unchanged",
+            "node:scripts/testing/settings/externalSettingsChange.test.mjs::a rejected settings payload leaves active views and caches alone"
+          ]
         }
       ],
       "fixtures": [],

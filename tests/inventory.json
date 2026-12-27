@@ -2970,6 +2970,10 @@
       "mode": "direct-module-or-tooling"
     },
     {
+      "path": "scripts/testing/settings/externalSettingsChange.test.mjs",
+      "mode": "isolated-or-extracted"
+    },
+    {
       "path": "scripts/testing/settings/settings.source.test.mjs",
       "mode": "direct-module-or-tooling"
     },
