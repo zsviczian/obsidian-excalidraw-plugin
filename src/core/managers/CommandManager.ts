@@ -1617,6 +1617,8 @@ export class CommandManager {
       },
     });
 
+    const isImageElement = (element: ExcalidrawElement) => element.type === "image";
+
     this.addCommand({
       id: "crop-image",
       name: t("CROP_IMAGE"),
@@ -1635,12 +1637,9 @@ export class CommandManager {
           if (!excalidrawView.excalidrawAPI) {
             return false;
           }
-          const embeddables = excalidrawView
-            .getViewSelectedElements()
-            .filter((el) => el.type === "embeddable");
-          const imageEls = excalidrawView
-            .getViewSelectedElements()
-            .filter((el) => el.type === "image");
+          const selected = excalidrawView.getViewSelectedElements();
+          const embeddables = selected.filter((el) => el.type === "embeddable");
+          const imageEls = selected.filter(isImageElement);
           const isPDF =
             imageEls.length === 0 &&
             embeddables.length === 1 &&
@@ -2094,23 +2093,17 @@ export class CommandManager {
       name: t("REFRESH_SCENE_IMAGES"),
       checkCallback: (checking: boolean) => {
         const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        const images = view
-          ?.getViewElements()
-          .filter((element) => element.type === "image");
-        if (!view?.excalidrawAPI || !images?.length) {
-          return false;
-        }
-        if (!checking) {
-          const selected = view.getViewSelectedElements();
-          const targets: ExcalidrawImageElement[] =
-            selected.length === 1 && selected[0].type === "image"
-              ? [selected[0]]
-              : images;
-          const fileIDs = new Set(
-            targets.map((element) => element.fileId),
-          );
-          void view.loadSceneFiles(false, fileIDs, undefined, fileIDs);
-        }
+        if (!view?.excalidrawAPI) return false;
+        const elements = view.getViewElements();
+        if (checking) return elements.some(isImageElement);
+        const images = elements.filter(isImageElement);
+        if (!images.length) return false;
+        const selected = view.getViewSelectedElements();
+        const targets = selected.length === 1 && selected[0].type === "image"
+          ? [selected[0]]
+          : images;
+        const fileIDs = new Set(targets.map((element) => element.fileId));
+        void view.loadSceneFiles(false, fileIDs, undefined, fileIDs);
         return true;
       },
     });
@@ -2394,10 +2387,7 @@ export class CommandManager {
       name: t("CONVERT_EXCALIDRAW"),
       checkCallback: (checking) => {
         if (checking) {
-          const files = this.app.vault
-            .getFiles()
-            .filter((f) => f.extension == "excalidraw");
-          return files.length > 0;
+          return this.app.vault.getFiles().some((f) => f.extension === "excalidraw");
         }
         void this.plugin.convertExcalidrawToMD();
         return true;

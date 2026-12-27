@@ -824,11 +824,13 @@ DOM ownership. JSX remains possible only as a separate mechanical checkpoint.
 | --- | --- | --- |
 | Asset pool preflight | Complete | 13 focused tests passed on the control and after switching CJK tests to the runtime pool. |
 | A1a | Source checks passed | Five reference commands share a callback factory. The clipped-area guard remains separate. |
+| A1b | Source checks passed | Crop now reads the selection once. Refresh and legacy eligibility stop at the first qualifying entry. |
 
 ### Action log
 
 - 2026-12-27 — Preserved CJK selection and font bytes. The real pool limits concurrent loads, orders results, handles void, startup errors and partial rejection, and removes listeners immediately on rejection and after a timer on success. Production build unchanged at 4,673,898 bytes, 19 cycles and five bundle checks passing. Test-only change.
 - 2026-12-27 — Static IDs, names, prefixes, availability and main-to-popout targeting passed on the control and after extraction. Focused Node 23/23, bundle 5/5, production 4,673,161 bytes (737 fewer). Native follow-up checks the actual reference preview and cancellation in each window.
+- 2026-12-27 — Two new work bounds failed before the change. On 10,000 entries both first-match checks visited 1 instead of 10,000, with 10,000 for last or absent. Two paired probes of 100 crop checks using the real selection method gave warm medians of 112 and 104 ms before, 55 and 53 ms after (one warm-up, seven runs per probe). These are synthetic inputs. Node 23/23, bundle 5/5, production 4,673,162 bytes (+1 for this step, 736 fewer overall). Verify selected versus shared images and PDF pages in both windows.
 
 ## Architectural target
 

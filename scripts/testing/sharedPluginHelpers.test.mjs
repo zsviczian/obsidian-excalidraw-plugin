@@ -358,6 +358,7 @@ test("drawing crop uses live image or PDF selection including labels and frame c
   assert.equal(run(false), false);
   assert.equal(actions[0][0], "notice");
   t.diagnostic(`Selection reads for one check and one execution: ${checkReads}, ${actionReads}`);
+  assert.deepEqual([checkReads, actionReads], [1, 1]);
 });
 
 test("image refresh preserves selected and all-file semantics including shared sources", () => {
@@ -420,6 +421,7 @@ test("image and legacy conversion checks stop at the first qualifying entry", t 
   assert.equal(convert(false), true);
   assert.deepEqual(actions, ["convert"]);
   t.diagnostic("Entries checked for first, last and no match: " + JSON.stringify(visits));
+  assert.deepEqual(visits, [[1, 1], [10000, 10000], [10000, 10000]]);
 });
 
 function markdownCommand(id, line, filePath, preserve = false) {
