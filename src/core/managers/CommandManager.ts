@@ -1158,7 +1158,7 @@ export class CommandManager {
 
     this.addCommand({
       id: "insert-link-to-element",
-      name: t("INSERT_LINK_TO_ELEMENT_NORMAL"),
+      name: t("COPY_IMAGE_REFERENCE"),
       checkCallback: (checking: boolean) => {
         if (checking) {
           return Boolean(

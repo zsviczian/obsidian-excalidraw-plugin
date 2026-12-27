@@ -5,6 +5,7 @@ const graph = sourceHarness({ "./pathUtils": { cleanBlockRef: value => value, cl
 const { rewriteDrawingPreviewLink: rewrite, getDrawingPreviewParts: parts } = await graph.importModule("src/utils/drawingPreviewLink.ts");
 const { getEmbeddedFileMasterLink: restore } = await graph.importModule("src/utils/linkUtils.ts");
 const { getThumbnailPaddingConfig } = await graph.importModule("src/utils/thumbnailPadding.ts");
+const { formatCopyReference, getCopyReferenceSelection, getCopyReferenceTab } = await graph.importModule("src/utils/copyImageReference.ts");
 test.after(() => graph.close());
 
 test("thumbnail and whole-scene padding remain independent of frame selection and anchoring", () => {
@@ -58,4 +59,28 @@ test("clipped-area parameters parse in either order and edit independently", () 
     assert.equal(invalid.hasClippedArearef, true, fragment);
     assert.equal(invalid.blockref, "", fragment);
   }
+});
+
+test("copy-reference defaults follow the selection and restore only available saved tabs", () => {
+  const text = { type: "text" }, frame = { type: "frame" }, polygon = { type: "line" }, shape = { type: "rectangle" };
+  assert.equal(getCopyReferenceSelection([text], false), "text");
+  assert.equal(getCopyReferenceSelection([frame], false), "frame");
+  assert.equal(getCopyReferenceSelection([polygon], false, polygon), "polygon");
+  assert.equal(getCopyReferenceSelection([polygon, shape], true, polygon), "group");
+  assert.equal(getCopyReferenceSelection([polygon, shape], false), "multiple");
+  const tabs = ["element", "area", "group", "frame"];
+  for (const [selection, expected] of [["text", "element"], ["frame", "frame"], ["group", "group"],
+    ["polygon", "area"], ["shape", "area"], ["element", "area"], ["multiple", "area"]]) {
+    assert.equal(getCopyReferenceTab(selection, tabs), expected);
+  }
+  assert.equal(getCopyReferenceTab("group", tabs, "area"), "area");
+  assert.equal(getCopyReferenceTab("group", ["element", "area", "group"], "frame"), "group");
+});
+
+test("copy-reference formatting shortens only the preview and retains the embed anchor", () => {
+  const path = "Drawings/With spaces/Drawing.md", fragment = "#^clippedarea=shape,hideShape=true";
+  assert.equal(formatCopyReference(path, fragment, "", "embed", true, true), `![[.../Drawing.md${fragment}|100%]]`);
+  assert.equal(formatCopyReference(path, fragment, "", "embed", true), `![[${path}${fragment}|100%]]`);
+  assert.equal(formatCopyReference(path, fragment, "", "link", true), `[[${path}${fragment}]]`);
+  assert.equal(formatCopyReference("Root.md", fragment, "Alias", "link", false, true), `[[Root.md${fragment}|Alias]]`);
 });

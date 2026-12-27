@@ -38,12 +38,22 @@ Padding is independent of the selected view. For example,
 scene with that padding. Switching views retains the padding override. Thumbnail
 contents stay clipped to the original frame rectangle before padding is added.
 
-Select a rectangle, ellipse, diamond, or closed line polygon and choose
-**Clipped Area** in **Copy image reference**. A group uses its largest supported
-clipping shape. Select a specific member to use its contour. The dialog shows the
-Markdown it will copy. **Copy as embed** adds the image preview and the `!` before
-the link. The embed shows the drawing inside the contour with a transparent
-exterior. **Outer padding** expands that contour in scene
+**Copy image reference** opens the **Element**, **Area**, **Group**, and **Frame**
+tabs as applicable. A single text element opens **Element**, a frame opens
+**Frame**, a selected group opens **Group**, and other selections open **Area**.
+Closed line polygons start with **Clipped Area** enabled and **Show reference
+shape** off. You can also enable **Clipped Area** for a rectangle, ellipse, or
+diamond, or enable **Clipped Frame** on the **Frame** tab. A group uses its largest
+supported clipping shape. Select a specific member to use its contour.
+
+**Copy link** and **Copy embed** copy the full drawing path. The smaller Markdown
+preview abbreviates folders and shows the default copy action, which Enter runs.
+The dialog remembers the last tab and the options for each reference type in the
+current selection context. Inserting a drawing embed with `|100%` on another
+Excalidraw canvas keeps it anchored to its original size.
+
+The embed shows the drawing inside the contour with a transparent exterior.
+**Outer padding** expands that contour in scene
 units and can reveal nearby content. The same popover includes **Show reference
 shape**. Turn it off to reveal the drawing under the shape while keeping its
 bound text visible. For example,

@@ -297,11 +297,15 @@ export async function insertEmbeddableToView(
     (IMAGE_TYPES.contains(file.extension) || ea.isExcalidrawFile(file)) &&
     !ANIMATED_IMAGE_TYPES.contains(file.extension)
   ) {
+    const anchoredDrawing = ea.isExcalidrawFile(file) && link?.endsWith("|100%");
+    const target = anchoredDrawing
+      ? file.path + getEmbeddedFilenameParts(link).linkpartReference + "|100%"
+      : link ?? file;
     return await insertImageToView(
       ea,
       position,
-      link ?? file,
-      undefined,
+      target,
+      anchoredDrawing ? false : undefined,
       shouldInsertToView,
     );
   }
@@ -821,13 +825,14 @@ export function isTextImageTransclusion(
   view: ExcalidrawView,
   callback: (link: string, file: TFile) => void,
 ): boolean {
-  const REG_TRANSCLUSION = /^!\[\[([^|\]]*)?.*?]]$|^!\[[^\]]*?]\((.*?)\)$/g;
+  const REG_TRANSCLUSION = /^!\[\[([^|\]]*?)(?:\\?\|([^\]]*))?]]$|^!\[[^\]]*?]\((.*?)\)$/g;
   const match: IteratorResult<RegExpMatchArray, undefined> = text
     .trim()
     .matchAll(REG_TRANSCLUSION)
     .next(); //reset the iterator
   if (match?.value?.[0]) {
-    const link = match.value[1] ?? match.value[2];
+    const [, wikiLink, alias, markdownLink] = match.value;
+    const link = wikiLink ?? markdownLink;
     const file = view.app.metadataCache.getFirstLinkpathDest(
       link?.split("#")[0],
       view.file.path,
@@ -843,15 +848,18 @@ export function isTextImageTransclusion(
       return false;
     }
     if (file && file instanceof TFile) {
+      const drawing = view.plugin.isExcalidrawFile(file);
       if (
-        view.plugin.isExcalidrawFile(file) &&
+        drawing &&
         link?.split("#")[1] &&
         !isImagePartRef(getEmbeddedFilenameParts(link))
       ) {
         return false;
       }
-      if (file.extension !== "md" || view.plugin.isExcalidrawFile(file)) {
-        callback(link, file);
+      if (file.extension !== "md" || drawing) {
+        // A trailing 100% is canvas image metadata. Other wiki aliases are display text.
+        const anchored = drawing && /(?:^|\|)100%$/.test(alias ?? "");
+        callback(anchored ? `${link}|100%` : link, file);
         return true;
       }
       new Notice(t("USE_INSERT_FILE_MODAL"), 5000);

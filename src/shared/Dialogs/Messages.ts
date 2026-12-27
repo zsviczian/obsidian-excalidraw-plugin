@@ -22,7 +22,7 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 - Fullscreen correctly hides Obsidian’s mobile controls and restores them when you exit fullscreen or switch tabs. [#3131](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3131) [#3133](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3133)
 
 ## Amazing new features
-- Crop a drawing embed to a rectangle, ellipse, diamond, or closed line polygon with **Clipped Area**. **Copy image reference** previews the Markdown and the resulting image before you copy. [#3120](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3120)
+- **Copy image reference** previews links and embeds and remembers your choices for each kind of selection. **Clipped Area** crops to a shape or closed polygon, and drawing embeds pasted onto another canvas keep their 100% size anchor. [#3120](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3120)
 - Install **Layer Manager** from the **Script Store** to reorder, hide, or lock drawing elements in the sidepanel. [#3122](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3122) 🙏[@tryingET](${URLs.GITHUB_COM}/tryingET)
 - Support for extra-large PNG exports. Save large scenes as full-size PNGs. [#3125](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3125)
 

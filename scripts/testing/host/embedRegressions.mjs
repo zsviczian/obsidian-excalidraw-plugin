@@ -306,6 +306,8 @@ async function exercise(c, env, template, modifier, context, font) {
         roundness: { type: 3 }, index: "a5" },
       { ...base, id: "polygon", type: "line", x: 960, y: 120, width: 100, height: 100, index: "a6",
         points: [[0, 0], [100, 0], [30, 100], [0, 0]], polygon: true },
+      { ...base, id: "anchor-source", type: "rectangle", x: 1200, y: 400, width: 1300, height: 700,
+        groupIds: ["pasted-group"], index: "a7" },
     ];
     const file = await create("assets/deep/Contour.excalidraw.md", template
       .replace("excalidraw-plugin: parsed", "excalidraw-plugin: parsed\nexcalidraw-export-padding: 30\nexcalidraw-export-transparent: false")
@@ -388,7 +390,7 @@ async function exercise(c, env, template, modifier, context, font) {
       const button = toolbars()[1];
       button.closest(".excalidraw-embed-controls-frame").scrollIntoView({ block: "center" });
       button.focus();
-      await click(button);
+      button.click();
     };
     await openPadding();
     await c.waitFor(() => checkbox()?.checked, "reference shape is visible by default");
@@ -414,7 +416,15 @@ async function exercise(c, env, template, modifier, context, font) {
         `both clipped-area ${type} previews decode in Live Preview`);
     }
     check(await app.vault.read(file) === original, "clipped-area settings changed the destination drawing");
-    const view = await env.openDrawing("Contour consumer", {}, template);
+    const consumerScene = JSON.parse(template.match(/```json\n([\s\S]*?)\n```/)[1]);
+    consumerScene.elements.push(
+      { ...source.elements.find(element => element.id === "polygon"), id: "standalone-polygon", groupIds: [], index: "a8" },
+      { ...source.elements.find(element => element.id === "label"), id: "copytext", containerId: null, index: "a9" },
+      { ...base, id: "standalone-frame", type: "frame", frameRole: null, name: "Named frame", x: 600, y: 600,
+        width: 200, height: 120, groupIds: [], index: "aA" },
+    );
+    const view = await env.openDrawing("Contour consumer", {}, template
+      .replace(/```json\n[\s\S]*?\n```/, "```json\n" + JSON.stringify(consumerScene) + "\n```"));
     const ea = p.ea.getAPI(view);
     let imageId;
     try {
@@ -449,25 +459,34 @@ async function exercise(c, env, template, modifier, context, font) {
       { ...source.elements.find(element => element.id === "polygon"), id: "large-member", x: 70, y: 200,
         groupIds: ["modal-group"] },
     ];
+    const oldPreferences = p.settings.copyImageReference;
+    p.settings.copyImageReference = {};
+    c.defer(async () => { p.settings.copyImageReference = oldPreferences; await p.saveSettings(); });
     const consumerFile = view.file;
-    const gallery = () => doc.querySelector(".excalidraw-copy-image-reference");
+    const gallery = () => [...doc.querySelectorAll(".excalidraw-copy-image-reference")].find(form =>
+      form.querySelector("code")?.textContent?.includes(consumerFile.name));
+    const copyButton = label => [...gallery()?.querySelectorAll(".modal-button-container button") ?? []]
+      .find(button => button.textContent === label);
+    c.defer(() => copyButton("Cancel")?.click());
     const code = () => gallery()?.querySelector("code")?.textContent;
     const imageReady = () => gallery()?.querySelector("img")?.naturalWidth > 0;
     view.excalidrawAPI.updateScene({ elements: [...view.getViewElements(), ...view.packages.excalidrawLib.restoreElements(grouped, null)],
       captureUpdate: "NEVER" });
-    await c.waitFor(() => grouped.every(member => view.getViewElements().some(element => element.id === member.id)), "group members enter the live scene");
-    const changeSelection = async ids => {
-      const single = ids.length === 1;
+    await c.waitFor(() => grouped.every(member => view.getViewElements().some(element => element.id === member.id)), "group fixtures enter the live scene");
+    const changeSelection = async (ids, group = false) => {
       view.excalidrawAPI.updateScene({
         appState: { selectedElementIds: Object.fromEntries(ids.map(id => [id, true])),
-          editingGroupId: single ? "modal-group" : null, selectedGroupIds: single ? {} : { "modal-group": true } },
+          editingGroupId: ids.length === 1 && grouped.some(element => element.id === ids[0]) ? "modal-group" : null,
+          selectedGroupIds: group ? { "modal-group": true } : {} },
         captureUpdate: "NEVER", forceFlushSync: true,
       });
       try {
         await c.waitFor(() => JSON.stringify(view.getViewSelectedElements(false).map(element => element.id)) === JSON.stringify(ids),
           "the requested group member selection reached the drawing view");
       } catch (error) {
-        throw new Error("Group selection remained " + JSON.stringify(view.excalidrawAPI.getAppState().selectedElementIds), { cause: error });
+        throw new Error("Expected selection " + JSON.stringify(ids) + ", reached " +
+          JSON.stringify(view.excalidrawAPI.getAppState().selectedElementIds) + " in scene with elements " +
+          JSON.stringify(view.getViewElements().map(element => element.id)), { cause: error });
       }
     };
     const waitForReferenceImage = async message => {
@@ -479,44 +498,127 @@ async function exercise(c, env, template, modifier, context, font) {
           hasImageSource: Boolean(dialog?.querySelector("img")?.getAttribute("src")) }), { cause: error });
       }
     };
+    const dismiss = async () => {
+      // The preview may resize the dialog while it opens. Activate the control
+      // directly while checking selection defaults across these short openings.
+      copyButton("Cancel").click();
+      await c.waitFor(() => !gallery(), "Copy image reference closes before changing the canvas selection");
+    };
     await changeSelection(["small-member"]);
     view.copyLinkToSelectedElementToClipboard("clippedarea=");
     await waitForReferenceImage("a directly selected group member previews from the live scene");
     check(code()?.includes("#^clippedarea=small-member"), "direct selection chose a different member of the group");
-    await key("Escape", "Escape", 27);
-    await changeSelection(["small-member", "large-member"]);
-    view.copyLinkToSelectedElementToClipboard("clippedarea=");
+    await dismiss();
+    const tab = name => [...gallery().querySelectorAll('[role="tab"]')].find(button => button.textContent === name);
+    const activeTab = () => gallery().querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+    const primary = () => gallery().querySelector('button[type="submit"]')?.textContent;
+    const option = name => gallery().querySelector('.checkbox-container[aria-label="' + name + '"]');
+    for (const [ids, expectedTab, expectedPrimary] of [
+      [["copytext"], "Element", "Copy link"],
+      [["standalone-frame"], "Frame", "Copy embed"],
+      [["standalone-polygon"], "Area", "Copy embed"],
+      [["standalone-polygon", "copytext"], "Area", "Copy embed"],
+    ]) {
+      await changeSelection(ids);
+      view.copyLinkToSelectedElementToClipboard("");
+      check(activeTab() === expectedTab && primary() === expectedPrimary, "selection opened the wrong default tab or copy action");
+      if (ids.length === 1 && ids[0] === "standalone-polygon") {
+        check(code()?.includes("clippedarea=standalone-polygon,hideShape=true") &&
+          !option("Show reference shape").classList.contains("is-enabled"), "polygon default did not hide the clipping shape");
+      }
+      await dismiss();
+    }
+    check(Object.keys(p.settings.copyImageReference).length === 0, "opening a dialog wrote preferences before the user made a choice");
+    await changeSelection(["small-member", "large-member"], true);
+    view.copyLinkToSelectedElementToClipboard("");
+    check(activeTab() === "Group" && primary() === "Copy embed", "whole-group selection did not default to a group embed");
+    tab("Area").click();
+    option("Clipped Area").click();
     await waitForReferenceImage("a group selection previews its polygon");
     check(code()?.includes("#^clippedarea=large-member"), "group selection missed its largest clipping shape");
-    const alias = gallery().querySelector('[aria-label="Alias"]');
+    const alias = gallery().querySelector(".excalidraw-reference-alias input");
+    check(Math.abs(alias.getBoundingClientRect().right - alias.parentElement.getBoundingClientRect().right) < 1,
+      "alias field did not fill the space next to its label");
+    const markdownPreview = gallery().querySelector("pre.excalidraw-reference-markdown");
+    const panelStyle = win.getComputedStyle(gallery().querySelector('[role="tabpanel"]'));
+    check(parseFloat(panelStyle.paddingTop) >= 8 && parseFloat(panelStyle.paddingBottom) >= 8 &&
+      markdownPreview?.getAttribute("aria-label") === "Markdown preview" &&
+      Math.abs(markdownPreview.getBoundingClientRect().width - gallery().getBoundingClientRect().width) < 1,
+      "the options panel needs vertical padding and the Markdown preview needs the full dialog width");
     alias.value = "200";
     alias.dispatchEvent(new win.Event("input", { bubbles: true }));
-    const embed = gallery().querySelector('.checkbox-container[aria-label="Copy as embed"]');
-    await click(embed);
-    check(code() === `[[${consumerFile.path}#^clippedarea=large-member|200]]` && !gallery().querySelector("img").hasAttribute("src"),
-      "link format or preview visibility did not follow the embed toggle");
-    await click(embed);
-    await click(gallery().querySelector('.checkbox-container[aria-label="Show reference shape"]'));
+    await click(option("Show reference shape"));
     await waitForReferenceImage("the visibility toggle rerenders the cropped image");
-    const expectedCode = `![[${consumerFile.path}#^clippedarea=large-member,hideShape=true|200]]`;
-    check(code() === expectedCode, "Markdown preview lost the alias or the visibility override");
+    const reference = "#^clippedarea=large-member,hideShape=true";
+    check(code() === `![[.../${consumerFile.name}${reference}|200]]`, "Markdown preview did not shorten the path or retain the options");
     const clipboard = win.navigator.clipboard;
     const write = Object.getOwnPropertyDescriptor(clipboard, "writeText");
     const copies = [];
     Object.defineProperty(clipboard, "writeText", { configurable: true, value: async value => { copies.push(value); } });
     try {
-      await click(gallery().querySelector('button[type="submit"]'));
-      await c.waitFor(() => copies.length === 1 && !gallery(), "Copy writes the previewed Markdown and closes the modal");
-      check(copies[0] === expectedCode, "the clipboard received different Markdown from the code preview");
+      copyButton("Copy link").click();
+      await c.waitFor(() => copies.length === 1 && !gallery(), "Copy link writes Markdown and closes the modal");
+      check(copies[0] === `[[${consumerFile.path}${reference}|200]]`, "Copy link did not preserve the full destination, alias and visibility");
+      await changeSelection(["small-member", "large-member"], true);
+      view.copyLinkToSelectedElementToClipboard("");
+      check(activeTab() === "Area" && primary() === "Copy link" && code() === `[[.../${consumerFile.name}${reference}]]`,
+        "area, clipping, visibility or link format was not remembered for this group selection");
+      tab("Group").click();
+      check(primary() === "Copy embed", "area copy format leaked into the group reference");
+      tab("Area").click();
+      check(primary() === "Copy link", "changing tabs lost the last copy action");
+      option("Anchor to 100% of original size").click();
+      copyButton("Copy embed").click();
+      await c.waitFor(() => copies.length === 2 && !gallery(), "Copy embed writes Markdown and closes the modal");
+      check(copies[1] === `![[${consumerFile.path}${reference}|100%]]`, "Copy embed did not use the full anchored destination");
     } finally {
       if (write) Object.defineProperty(clipboard, "writeText", write);
       else delete clipboard.writeText;
     }
+    const settingsPath = app.vault.configDir + "/plugins/obsidian-excalidraw-plugin/data.json";
+    await c.waitFor(async () => {
+      const group = JSON.parse(await app.vault.adapter.read(settingsPath)).copyImageReference?.group;
+      return group?.tab === "area" && group.clippedArea && group.references?.clippedArea?.format === "embed" &&
+        group.references.clippedArea.anchor && group.references.clippedArea.showShape === false;
+    }, "tab and variant preferences are saved to data.json");
+
+    const canvas = view.containerEl.querySelector("canvas.interactive");
+    const editor = view.containerEl.querySelector(".excalidraw");
+    const bounds = canvas.getBoundingClientRect();
+    editor.focus();
+    await env.input("Input.dispatchMouseEvent", { type: "mouseMoved", x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height / 2, button: "none" });
+    const anchoredFragment = "#^group=anchor-source|100%";
+    const pasteTarget = file.path + anchoredFragment;
+    const paste = new win.DataTransfer();
+    paste.setData("text/plain", `![[${pasteTarget}]]`);
+    editor.dispatchEvent(new win.ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: paste }));
+    const pasted = drawingView => drawingView.getViewElements().find(element => element.type === "image" &&
+      drawingView.excalidrawData.getFile(element.fileId)?.file === file &&
+      drawingView.excalidrawData.getFile(element.fileId).linkParts.original.includes("group=anchor-source"));
+    await c.waitFor(() => pasted(view), "group wiki embed pasted as a drawing image");
+    const verifyAnchor = drawingView => {
+      const image = pasted(drawingView), descriptor = drawingView.excalidrawData.getFile(image.fileId);
+      check(descriptor.linkParts.original.endsWith(anchoredFragment) && image.customData?.isAnchored,
+        "the drawing image lost its 100% anchor: " + descriptor.linkParts.original);
+      check(Math.abs(image.width - descriptor.size.width) < 1 && Math.abs(image.height - descriptor.size.height) < 1,
+        "anchored pasted image did not use its intrinsic dimensions");
+    };
+    check(view.excalidrawData.getFile(pasted(view).fileId).linkParts.original === pasteTarget,
+      "canvas paste changed the full drawing destination");
+    verifyAnchor(view);
+    const reopened = await env.saveReopen(view);
+    // Obsidian may shorten the serialized path according to its link settings.
+    check((await app.vault.read(consumerFile)).includes(anchoredFragment + "]]"), "saving removed the anchor from the drawing file");
+    await c.waitFor(() => pasted(reopened) && reopened.excalidrawData.getFile(pasted(reopened).fileId).size.width > 0,
+      "pasted drawing image loads after reopening");
+    verifyAnchor(reopened);
     return { assertions: ["native SVG and PNG share the Euclidean ellipse offset", "sharp diamond offsets round their vertices", "rotated rounded rectangles use tight bounds", "background clips and bound text stays visible",
       "default and zero padding, missing and unsupported targets", "inline masks are unique", "frameless toolbar previews, cancels and commits one undoable source change",
       "nested preview restores the visibility draft on view changes and cancels without editing the scene",
       "closed line polygons clip in PNG", "a single group member and the largest shape in a whole group preview from the live scene",
-      "the embed toggle, alias and visibility update the Markdown and image previews and Copy writes the exact previewed text"] };
+      "selection defaults, tab preferences and separate copy actions preserve reference options in data.json",
+      "the modal shortens only the displayed path", "an anchored group embed retains its size and link after canvas paste and reopen"] };
   });
 
   await c.case(`native:embed-regressions:${context}:arrow-area`, ["P02", "P05"], async () => {

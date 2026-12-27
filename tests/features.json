@@ -332,7 +332,9 @@
             "node:scripts/testing/drawingPreviewLink.source.test.mjs::thumbnail and whole-scene padding remain independent of frame selection and anchoring",
             "node:scripts/testing/drawingPreviewLink.source.test.mjs::preview changes preserve raw encoding, padding, other aliases and the shared master-map link",
             "node:scripts/testing/drawingPreviewLink.source.test.mjs::outer thumbnail padding enlarges the viewport while retaining the original frame clip",
-            "node:scripts/testing/drawingPreviewLink.source.test.mjs::clipped-area parameters parse in either order and edit independently"
+            "node:scripts/testing/drawingPreviewLink.source.test.mjs::clipped-area parameters parse in either order and edit independently",
+            "node:scripts/testing/drawingPreviewLink.source.test.mjs::copy-reference defaults follow the selection and restore only available saved tabs",
+            "node:scripts/testing/drawingPreviewLink.source.test.mjs::copy-reference formatting shortens only the preview and retains the embed anchor"
           ]
         },
         {

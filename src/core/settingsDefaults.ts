@@ -15,6 +15,7 @@ import { Modifier } from "obsidian";
 import type { ThumbnailRenamePolicy } from "src/types/frameTypes";
 import type { FrameworkInstallState, FrameworkRemote, VisualResourcePreferences } from "src/types/visualResourceTypes";
 import type { CodeBlockInsertionPreference } from "src/types/codeBlockTypes";
+import type { CopyImageReferencePreferences } from "src/types/copyImageReferenceTypes";
 import { PenStyle } from "src/types/penTypes";
 import { DynamicStyle, GridSettings } from "src/types/types";
 import { PreviewImageType } from "src/types/utilTypes";
@@ -52,6 +53,7 @@ export interface ExcalidrawSettings {
   showTabTitlebarButtons: boolean;
   copyLinkToElemenetAnchorTo100: boolean;
   copyFrameLinkByName: boolean;
+  copyImageReference: CopyImageReferencePreferences;
   disableDoubleClickTextEditing: boolean;
   phoneFooterSafeAreaPadding: boolean;
   tabletFooterSafeAreaPadding: boolean;
@@ -408,6 +410,7 @@ export const DEFAULT_SETTINGS: ExcalidrawSettings = {
   showTabTitlebarButtons: true,
   copyLinkToElemenetAnchorTo100: false,
   copyFrameLinkByName: false,
+  copyImageReference: {},
   disableDoubleClickTextEditing: false,
   phoneFooterSafeAreaPadding: false,
   tabletFooterSafeAreaPadding: false,
