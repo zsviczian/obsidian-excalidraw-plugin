@@ -22,10 +22,12 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 - Fullscreen correctly hides Obsidian’s mobile controls and restores them when you exit fullscreen or switch tabs. [#3131](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3131) [#3133](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3133)
 
 ## Amazing new features
-- **Copy image reference** previews links and embeds, remembers your choices for each kind of selection, and crops to a shape or closed polygon with **Clipped Area**. [#3120](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_ISSUES}/3120)
-- **Drawing embeds in Live Preview** can switch between rectangular and clipped areas in **Area settings**, and the frame picker lets you choose clipping and reference a frame by name or ID. [#3136](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3136)
-- Install **Layer Manager** from the **Script Store** to reorder, hide, or lock drawing elements in the sidepanel. [#3122](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3122) 🙏[@tryingET](${URLs.GITHUB_COM}/tryingET)
-- Support for extra-large PNG exports. Save large scenes as full-size PNGs. [#3125](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3125)
+- Image reference enhancements: [#3136](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3136)
+  - New type: **clippedarea**, including polygon areas.
+  - Markdown image preferences lets you choose between **frame** and **clippedframe**, and reference by id or name.
+  - "Set link alias" modal renamed to "Copy image reference". The modal now remembers your choices for each kind of selection.
+- New **Layer Manager** script by 🙏[@tryingET](${URLs.GITHUB_COM}/tryingET), to reorder, hide, or lock elements. Install it from the **Community Scripts**. [#3122](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3122) 
+- Support for extra-large PNG exports. Now you can save large scenes as full-size PNGs. [#3125](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3125)
 
 ## Also improved
 - Drawing embeds pasted onto another canvas keep their 100% size anchor.
