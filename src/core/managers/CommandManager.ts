@@ -1156,94 +1156,41 @@ export class CommandManager {
       },
     });
 
+    const copyReference = (prefix: string) => (checking: boolean) => {
+      const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
+      if (!view) return false;
+      if (!checking) view.copyLinkToSelectedElementToClipboard(prefix);
+      return true;
+    };
+
     this.addCommand({
       id: "insert-link-to-element",
       name: t("COPY_IMAGE_REFERENCE"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference(""),
     });
 
     this.addCommand({
       id: "insert-link-to-element-group",
       name: t("INSERT_LINK_TO_ELEMENT_GROUP"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("group=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("group="),
     });
 
     this.addCommand({
       id: "insert-link-to-element-frame",
       name: t("INSERT_LINK_TO_ELEMENT_FRAME"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("frame=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("frame="),
     });
 
     this.addCommand({
       id: "insert-link-to-element-frame-clipped",
       name: t("INSERT_LINK_TO_ELEMENT_FRAME_CLIPPED"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("clippedframe=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("clippedframe="),
     });
 
     this.addCommand({
       id: "insert-link-to-element-area",
       name: t("INSERT_LINK_TO_ELEMENT_AREA"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("area=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("area="),
     });
 
     this.addCommand({

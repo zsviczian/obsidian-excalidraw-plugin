@@ -823,10 +823,12 @@ DOM ownership. JSX remains possible only as a separate mechanical checkpoint.
 | Step | Progress | Evidence |
 | --- | --- | --- |
 | Asset pool preflight | Complete | 13 focused tests passed on the control and after switching CJK tests to the runtime pool. |
+| A1a | Source checks passed | Five reference commands share a callback factory. The clipped-area guard remains separate. |
 
 ### Action log
 
 - 2026-12-27 — Preserved CJK selection and font bytes. The real pool limits concurrent loads, orders results, handles void, startup errors and partial rejection, and removes listeners immediately on rejection and after a timer on success. Production build unchanged at 4,673,898 bytes, 19 cycles and five bundle checks passing. Test-only change.
+- 2026-12-27 — Static IDs, names, prefixes, availability and main-to-popout targeting passed on the control and after extraction. Focused Node 23/23, bundle 5/5, production 4,673,161 bytes (737 fewer). Native follow-up checks the actual reference preview and cancellation in each window.
 
 ## Architectural target
 
