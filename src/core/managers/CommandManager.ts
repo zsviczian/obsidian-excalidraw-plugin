@@ -1768,50 +1768,9 @@ export class CommandManager {
         }
 
         if (markdownView) {
-          const editor = markdownView.editor;
-          const cursor = editor.getCursor();
-          const line = editor.getLine(cursor.line);
-          const parts = REGEX_LINK.getResList(line);
-          if (parts.length === 0) {
-            return false;
-          }
-          let imgpath = REGEX_LINK.getLink(parts[0]);
-          const isWikilink = REGEX_LINK.isWikiLink(parts[0]);
-          let alias = REGEX_LINK.getAliasOrLink(parts[0]);
-          if (alias === imgpath) {
-            alias = null;
-          }
-          imgpath = decodeURI(imgpath);
-          const imagePathParts = imgpath.split("#");
-          const hasRef = imagePathParts.length === 2;
-          const imageFile = this.app.metadataCache.getFirstLinkpathDest(
-            hasRef ? imagePathParts[0] : imgpath,
-            markdownView.file.path,
-          );
-          const isFile = imageFile && imageFile instanceof TFile;
-          const isExcalidraw = isFile
-            ? this.isExcalidrawFile(imageFile)
-            : false;
-          let imagepath = isFile ? imageFile.path : "";
-          let extension = isFile ? imageFile.extension : "";
-          if (imgpath.match(/^https?|file/)) {
-            imagepath = imgpath;
-            extension = getURLImageExtension(imgpath);
-          }
-          if (imagepath === "") {
-            return false;
-          }
-          if (
-            extension !== "pdf" &&
-            !IMAGE_TYPES.contains(extension) &&
-            !isExcalidraw
-          ) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-          const ref = imagePathParts[1];
+          const target = this.getMarkdownImageTarget(markdownView, checking);
+          if (typeof target === "boolean") return target;
+          const { editor, cursor, line, parts, isWikilink, alias, imageFile, isFile, imagepath, ref } = target;
           const replacer = (link: string) => {
             const lineparts = line.split(parts[0].value[0]);
             const pdfLink =
@@ -1960,50 +1919,9 @@ export class CommandManager {
         }
 
         if (markdownView) {
-          const editor = markdownView.editor;
-          const cursor = editor.getCursor();
-          const line = editor.getLine(cursor.line);
-          const parts = REGEX_LINK.getResList(line);
-          if (parts.length === 0) {
-            return false;
-          }
-          let imgpath = REGEX_LINK.getLink(parts[0]);
-          const isWikilink = REGEX_LINK.isWikiLink(parts[0]);
-          let alias = REGEX_LINK.getAliasOrLink(parts[0]);
-          if (alias === imgpath) {
-            alias = null;
-          }
-          imgpath = decodeURI(imgpath);
-          const imagePathParts = imgpath.split("#");
-          const hasRef = imagePathParts.length === 2;
-          const imageFile = this.app.metadataCache.getFirstLinkpathDest(
-            hasRef ? imagePathParts[0] : imgpath,
-            markdownView.file.path,
-          );
-          const isFile = imageFile && imageFile instanceof TFile;
-          const isExcalidraw = isFile
-            ? this.isExcalidrawFile(imageFile)
-            : false;
-          let imagepath = isFile ? imageFile.path : "";
-          let extension = isFile ? imageFile.extension : "";
-          if (imgpath.match(/^https?|file/)) {
-            imagepath = imgpath;
-            extension = getURLImageExtension(imgpath);
-          }
-          if (imagepath === "") {
-            return false;
-          }
-          if (
-            extension !== "pdf" &&
-            !IMAGE_TYPES.contains(extension) &&
-            !isExcalidraw
-          ) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-          const ref = imagePathParts[1];
+          const target = this.getMarkdownImageTarget(markdownView, checking);
+          if (typeof target === "boolean") return target;
+          const { editor, cursor, line, parts, isWikilink, alias, imageFile, isFile, imagepath, ref } = target;
           const replacer = (link: string, _: TFile, size: string) => {
             const lineparts = line.split(parts[0].value[0]);
             const pdfLink =
@@ -2393,6 +2311,54 @@ export class CommandManager {
         return true;
       },
     });
+  }
+
+  /** Return eligibility for palette checks and the first link's edit context for execution. */
+  private getMarkdownImageTarget(markdownView: MarkdownView, checking: boolean) {
+    const editor = markdownView.editor;
+    const cursor = editor.getCursor();
+    const line = editor.getLine(cursor.line);
+    const parts = REGEX_LINK.getResList(line);
+    if (parts.length === 0) {
+      return false;
+    }
+    let imgpath = REGEX_LINK.getLink(parts[0]);
+    const isWikilink = REGEX_LINK.isWikiLink(parts[0]);
+    let alias = REGEX_LINK.getAliasOrLink(parts[0]);
+    if (alias === imgpath) {
+      alias = null;
+    }
+    imgpath = decodeURI(imgpath);
+    const imagePathParts = imgpath.split("#");
+    const hasRef = imagePathParts.length === 2;
+    const imageFile = this.app.metadataCache.getFirstLinkpathDest(
+      hasRef ? imagePathParts[0] : imgpath,
+      markdownView.file.path,
+    );
+    const isFile = imageFile && imageFile instanceof TFile;
+    const isExcalidraw = isFile
+      ? this.isExcalidrawFile(imageFile)
+      : false;
+    let imagepath = isFile ? imageFile.path : "";
+    let extension = isFile ? imageFile.extension : "";
+    if (imgpath.match(/^https?|file/)) {
+      imagepath = imgpath;
+      extension = getURLImageExtension(imgpath);
+    }
+    if (imagepath === "") {
+      return false;
+    }
+    if (
+      extension !== "pdf" &&
+      !IMAGE_TYPES.contains(extension) &&
+      !isExcalidraw
+    ) {
+      return false;
+    }
+    if (checking) return true;
+    return {
+      editor, cursor, line, parts, isWikilink, alias, imageFile, isFile, imagepath, ref: imagePathParts[1],
+    };
   }
 
   /** Check a single focused Canvas node, and only start the selected action on execution. */
