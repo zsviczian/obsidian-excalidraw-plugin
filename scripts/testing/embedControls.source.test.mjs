@@ -23,8 +23,9 @@ async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, pa
   const image = frame.createEl("img", { cls: "excalidraw-embedded-img" }); image.bounds = { left: 0, top: 0, right: 180, bottom: 130, width: 180, height: 130 };
   const source = { text, isCurrent: () => sourceCurrent, replace: value => { if (!sourceCurrent) return false; writes.push(value); return true; }, select: () => { selects++; return sourceCurrent; } };
   if (paddingSource) source.replacePadding = () => true;
-  if (paddingSource) source.replaceFrame = reference => { if (!sourceCurrent) return false; writes.push(["frame", reference]); return true; };
-  const controls = new DrawingEmbedControls(frame, { app: {}, target: "Map", frames, isCurrent: () => current, openDrawing: () => opens++, getOpenTooltip: () => "configured open shortcuts", ...(padding ? { padding: { value: 10 } } : {}) }, source, preference); controls.load();
+  if (paddingSource) source.replaceFrame = (...choice) => { if (!sourceCurrent) return false; writes.push(["frame", ...choice]); return true; };
+  const target = text.slice(3).split(/[|\]]/)[0];
+  const controls = new DrawingEmbedControls(frame, { app: {}, target, frames, isCurrent: () => current, openDrawing: () => opens++, getOpenTooltip: () => "configured open shortcuts", ...(padding ? { padding: { value: 10 } } : {}) }, source, preference); controls.load();
   const handle = frame.querySelector(".excalidraw-embed-resize-handle"), toolbar = frame.querySelector(".excalidraw-embed-toolbar");
   handle.bounds = { left: 156, top: 106, right: 178, bottom: 128, width: 22, height: 22 };
   const buttons = toolbar.children.filter(element => element.tagName === "BUTTON");
@@ -96,6 +97,22 @@ test("padding toolbar action requires both an area-rendering capability and a wr
       if (button) assert.equal(button.icon, "box-select");
     }
     finally { f.close(); }
+  }
+});
+
+test("the frame picker offers a checked clipping option only for an explicit frame", async () => {
+  const frames = [{ id: "frame-a", reference: "frame-a", name: "Main" }];
+  for (const [fragment, checked] of [["#^frame=Main,padding=10", false], ["#^clippedframe=frame-a", true], ["#^frame=", undefined], ["", undefined]]) {
+    const f = await fixture(`![[Map${fragment}|200]]`, true, true, frames);
+    try {
+      f.buttons.find(button => button.getAttribute("data-excalidraw-embed-action") === "frame").fire("click");
+      const option = f.menus[0].items.find(item => item.title === "EMBED_CLIP_TO_FRAME");
+      assert.equal(option?.checked, checked);
+      if (option) {
+        option.click();
+        assert.deepEqual(f.writes, [["frame", undefined, !checked]]);
+      }
+    } finally { f.close(); }
   }
 });
 

@@ -389,7 +389,8 @@ async function exercise(c, env, template, modifier, context, font) {
     check(masks()[0].id !== masks()[1].id, "inline SVG mask ids collide");
     const toolbars = () => [...root()?.querySelectorAll('[data-excalidraw-embed-action="padding"]') ?? []];
     await c.waitFor(() => toolbars().length === 2, "clipped area has padding controls without frames");
-    const checkbox = () => doc.querySelector(".excalidraw-embed-padding-popover input[type=checkbox]");
+    const checkbox = () => doc.querySelector(".excalidraw-embed-area-shape input");
+    const clipping = () => doc.querySelector(".excalidraw-embed-area-clip input");
     const openPadding = async () => {
       const button = toolbars()[1];
       button.closest(".excalidraw-embed-controls-frame").scrollIntoView({ block: "center" });
@@ -412,6 +413,26 @@ async function exercise(c, env, template, modifier, context, font) {
     leaf.view.editor.cm.focus();
     await key("z", "KeyZ", 90, modifier);
     await c.waitFor(() => leaf.view.editor.getValue() === content, "one undo restores the original link");
+    await c.waitFor(() => masks().length === 2, "both clipped images restored");
+    await openPadding();
+    await c.waitFor(() => clipping()?.checked, "Area settings opens with clipping enabled");
+    check(toolbars()[1].getAttribute("aria-label") === "Area settings", "Area settings toolbar label");
+    await click(clipping());
+    await c.waitFor(() => root()?.querySelector(".excalidraw-embed-padding-preview svg") &&
+      !root()?.querySelector(".excalidraw-embed-padding-preview mask"), "rectangular crop previews without its contour mask");
+    check(checkbox().closest("label").hidden && leaf.view.editor.getValue() === content, "rectangular mode hides shape visibility and leaves the source untouched");
+    await key("Enter", "Enter", 13);
+    const plain = token + "\n\n" + token.replace("clippedarea=", "area=") + "\n\nEnd\n";
+    await c.waitFor(() => leaf.view.editor.getValue() === plain && masks().length === 1 && toolbars().length === 2, "only the second embed becomes a rectangular area");
+    await openPadding();
+    await c.waitFor(() => clipping() && !clipping().closest("label").hidden && !clipping().checked, "the ellipse supports switching back to clipping");
+    await click(clipping());
+    await c.waitFor(() => root()?.querySelector(".excalidraw-embed-padding-preview mask"), "clipping previews from a rectangular area");
+    await key("Escape", "Escape", 27);
+    check(leaf.view.editor.getValue() === plain, "Escape cancels clipping change");
+    leaf.view.editor.cm.focus();
+    await key("z", "KeyZ", 90, modifier);
+    await c.waitFor(() => leaf.view.editor.getValue() === content, "one undo restores the clipped reference");
     for (const type of ["SVGIMG", "PNG"]) {
       p.settings.previewImageType = type;
       await leaf.setViewState({ type: "empty", state: {} });

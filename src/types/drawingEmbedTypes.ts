@@ -23,8 +23,8 @@ export interface DrawingEmbedActions extends DrawingEmbedPreview {
   frames?: readonly DrawingFrameChoice[];
   padding?: {
     value: number;
-    getMax?: () => Promise<number>;
-    create: (padding: number | null | undefined, isCurrent: () => boolean, hideShape?: boolean) => Promise<HTMLElement>;
+    getAreaOptions?: () => Promise<{ max: number; canClip: boolean }>;
+    create: (padding: number | null | undefined, isCurrent: () => boolean, hideShape?: boolean, clippedArea?: boolean) => Promise<HTMLElement>;
   };
 }
 
@@ -32,7 +32,7 @@ export interface EmbedSourceBinding {
   readonly text: string;
   isCurrent(): boolean;
   replace(text: string): boolean;
-  replacePadding?(padding: number | null | undefined, hideShape?: boolean): boolean;
-  replaceFrame?(reference: string | null): boolean;
+  replacePadding?(padding: number | null | undefined, hideShape?: boolean, clippedArea?: boolean): boolean;
+  replaceFrame?(reference: string | null | undefined, clippedFrame?: boolean): boolean;
   select(): boolean;
 }

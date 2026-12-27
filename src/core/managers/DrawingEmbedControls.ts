@@ -1,5 +1,5 @@
 import { Component, MarkdownRenderChild, Menu, Notice, setIcon, setTooltip } from "obsidian";
-import { getEmbeddedFilenameParts } from "src/utils/embeddedFilenameParts";
+import { getDrawingPreviewParts } from "src/utils/drawingPreviewLink";
 import { getEmbedDimensions, rewriteEmbedDimensions } from "../editor/embedDimensions";
 import type { DrawingEmbedActions, EmbedSourceBinding } from "src/types/drawingEmbedTypes";
 import { DrawingEmbedPreviewModal } from "src/shared/Dialogs/DrawingEmbedPreviewModal";
@@ -137,22 +137,29 @@ export class DrawingEmbedControls extends MarkdownRenderChild {
           if (!this.current()) return;
           this.padding?.close(false); this.finish(false); this.frameMenu?.hide();
           const menu = this.frameMenu = new Menu(); menu.setUseNativeMenu(false);
-          const parts = getEmbeddedFilenameParts(this.actions.target), ref = parts.blockref ?? parts.sectionref;
+          const parts = getDrawingPreviewParts(this.actions.target), ref = parts.blockref ?? parts.sectionref;
+          const explicit = parts.hasFrameref || parts.hasClippedFrameref;
           const choose = (reference: string | null) => { if (!this.current() || !this.source.replaceFrame(reference)) this.changed(); };
           menu.addItem(item => item.setTitle(t("FRAME_DEFAULT")).setChecked(!parts.hasBlockref && !parts.hasSectionref || ref === "as-image").onClick(() => choose(null)));
           menu.addItem(item => item.setTitle(t("FRAME_WHOLE")).setChecked(parts.hasFrameref && ref === "").onClick(() => choose("")));
           menu.addSeparator();
           for (const frame of this.actions.frames) {
             const label = frame.name?.trim() ? frame.name : `${t(frame.marker ? "FRAME_UNNAMED_MARKER" : "FRAME_UNNAMED")} (${frame.id})`;
-            menu.addItem(item => item.setTitle(label).setChecked((parts.hasFrameref || parts.hasClippedFrameref) && (ref === frame.id || ref === frame.name)).onClick(() => choose(frame.reference)));
+            menu.addItem(item => item.setTitle(label).setChecked(explicit && (ref === frame.id || ref === frame.name)).onClick(() => choose(frame.reference)));
+          }
+          if (explicit && ref && this.actions.frames.filter(frame => ref === frame.id || ref === frame.name).length === 1) {
+            menu.addSeparator();
+            menu.addItem(item => item.setTitle(t("EMBED_CLIP_TO_FRAME")).setChecked(parts.hasClippedFrameref).onClick(() => {
+              if (!this.current() || !this.source.replaceFrame(undefined, !parts.hasClippedFrameref)) this.changed();
+            }));
           }
           menu.onHide(() => { if (this.frameMenu === menu) this.frameMenu = null; });
           const bounds = picker.getBoundingClientRect(); menu.showAtPosition({ x: bounds.left, y: bounds.bottom }, doc);
         });
       }
       if (this.actions.padding && this.source.replacePadding) {
-        const area = getEmbeddedFilenameParts(this.actions.target).hasArearef;
-        const padding = button("padding", area ? "square-dot" : "box-select", t(area ? "PREVIEW_AREA_EXPANSION" : "PREVIEW_OUTER_PADDING"), () => {
+        const area = getDrawingPreviewParts(this.actions.target).hasArearef;
+        const padding = button("padding", area ? "square-dot" : "box-select", t("EMBED_AREA_SETTINGS"), () => {
           if (this.padding) { this.padding.close(true); return; }
           if (!this.current()) return;
           this.finish(false);

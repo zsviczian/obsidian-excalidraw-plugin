@@ -17,6 +17,12 @@ test("frame selection preserves raw paths, clipping, dimensions, titles, padding
   ]) assert.equal(rewriteEmbedFrame(text, "frame-id"), expected);
   assert.equal(rewriteEmbedFrame('![[Map#^frame=Old,padding=50|200]]', null), '![[Map#^as-image,padding=50|200]]');
   assert.equal(rewriteEmbedFrame('![[Map#^clippedframe=Old,padding=50|200]]', ''), '![[Map#^frame=,padding=50|200]]');
+  const named = '![Caption](Map%20one%23%5Eframe%3DPart%2C%20One%2Cpadding%3D00%2E50 "Keep")';
+  const clipped = named.replace("%5Eframe%3D", "%5Eclippedframe%3D");
+  assert.equal(rewriteEmbedFrame(named, undefined, true), clipped);
+  assert.equal(rewriteEmbedFrame(clipped, undefined, false), named);
+  assert.equal(rewriteEmbedFrame('![[Map#^frame=|200]]', undefined, true), null);
+  assert.equal(rewriteEmbedFrame('![[Map|200]]', undefined, true), null);
   for (const ref of ['../Other', 'frame#evil', 'Name,padding=20']) assert.equal(rewriteEmbedFrame('![[Map]]', ref), null);
 });
 

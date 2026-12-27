@@ -1131,7 +1131,8 @@
             "node:scripts/testing/embedControls.source.test.mjs::resize previews proportionally without writing, then commits once on the owned pointer release",
             "node:scripts/testing/embedControls.source.test.mjs::toolbar compatibility events cannot activate the surrounding native table cell",
             "node:scripts/testing/embedControls.source.test.mjs::Escape, lost capture, stale source and visual replacement cancel without stale writes",
-            "node:scripts/testing/embedControls.source.test.mjs::hiding embed actions closes toolbar sessions and leaves the existing resize control writable"
+            "node:scripts/testing/embedControls.source.test.mjs::hiding embed actions closes toolbar sessions and leaves the existing resize control writable",
+            "node:scripts/testing/embedControls.source.test.mjs::the frame picker offers a checked clipping option only for an explicit frame"
           ]
         },
         {
@@ -1147,7 +1148,8 @@
             "node:scripts/testing/embedPadding.source.test.mjs::padding wheel, outside close and default reset use the configured gesture without duplicate writes",
             "node:scripts/testing/embedPadding.source.test.mjs::padding row aligns beneath the whole toolbar, stays onscreen, and exposes disclosure state",
             "node:scripts/testing/embedPadding.source.test.mjs::area limits load once before the gesture and stay fixed across value digit changes",
-            "node:scripts/testing/embedPadding.source.test.mjs::opening a capped padding control preserves larger saved values until edited"
+            "node:scripts/testing/embedPadding.source.test.mjs::opening a capped padding control preserves larger saved values until edited",
+            "node:scripts/testing/embedPadding.source.test.mjs::area settings preview clipping and adapt their options without writing until commit"
           ]
         },
         {

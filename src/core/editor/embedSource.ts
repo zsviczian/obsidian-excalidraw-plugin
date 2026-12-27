@@ -52,8 +52,8 @@ export class DrawingEmbedSource implements EmbedSourceBinding {
   }
 
   /** Commit the padding popover's edited options in one isolated transaction. */
-  replacePadding(padding: number | null | undefined, hideShape?: boolean): boolean {
-    const text = rewriteEmbedPadding(this.text, padding, hideShape);
+  replacePadding(padding: number | null | undefined, hideShape?: boolean, clippedArea?: boolean): boolean {
+    const text = rewriteEmbedPadding(this.text, padding, hideShape, clippedArea);
     if (!text || !this.isCurrent() || this.validateRange && !this.validateRange(this.from, this.to)) return false;
     if (text === this.text) return true;
     return this.commit(text, "input.excalidraw-embed-padding");
@@ -69,8 +69,8 @@ export class DrawingEmbedSource implements EmbedSourceBinding {
   }
 
   /** Frame choices can change a region reference without exposing arbitrary destination writes. */
-  replaceFrame(reference: string | null): boolean {
-    const text = rewriteEmbedFrame(this.text, reference);
+  replaceFrame(reference: string | null | undefined, clippedFrame?: boolean): boolean {
+    const text = rewriteEmbedFrame(this.text, reference, clippedFrame);
     if (!text || !this.isCurrent() || this.validateRange && !this.validateRange(this.from, this.to)) return false;
     if (text === this.text) return true;
     return this.commit(text, "input.excalidraw-embed-frame");

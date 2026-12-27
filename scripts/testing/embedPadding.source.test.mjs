@@ -54,21 +54,24 @@ test("padding never writes through a stale source, owner or physical table-cell 
 });
 
 test("one clipped-area gesture writes both overrides with one undo and preserves raw Markdown syntax", () => {
-  const token = '![Caption|200](<../100% Map#%5Eclippedarea%3Dshape%2Cpadding%3D0> "Keep title")';
+  const token = '![Caption|200](<../100% Map#%5Earea%3Dshape%2Cpadding%3D0> "Keep title")';
   const next = '![Caption|200](<../100% Map#%5Eclippedarea%3Dshape,hideShape=true,padding=5.5> "Keep title")';
   const doc = token + "\n" + token;
   let state = EditorState.create({ doc, extensions: [history()] });
   const view = { get state() { return state; }, dispatch(spec) { state = (spec instanceof Transaction ? spec : state.update(spec)).state; } };
   const source = new DrawingEmbedSource(view, token.length + 1, doc.length, token, () => true);
-  assert.equal(source.replacePadding(5.5, true), true);
+  assert.equal(source.replacePadding(5.5, true, true), true);
   assert.equal(state.doc.toString(), token + "\n" + next);
   assert.equal(undo(view), true);
   assert.equal(state.doc.toString(), doc);
   assert.equal(rewriteEmbedPadding("![[Map#^clippedarea=shape,padding=0\\|Alias\\|100%]]", undefined, true),
     "![[Map#^clippedarea=shape,hideShape=true,padding=0\\|Alias\\|100%]]");
+  assert.equal(rewriteEmbedPadding("![[Map#^clippedarea=shape,padding=0,hideShape=true\\|Alias\\|100%]]", undefined, undefined, false),
+    "![[Map#^area=shape,padding=0\\|Alias\\|100%]]");
+  assert.equal(rewriteEmbedPadding("![[Map#area=Named heading|200]]", undefined, undefined, true), null);
 });
 
-async function fixture({ value = 10, target = "Map", getMax } = {}) {
+async function fixture({ value = 10, target = "Map", getAreaOptions } = {}) {
   const dom = embedTestDOM(), timers = new Map(), requests = [], discarded = [], writes = [];
   let id = 0, current = true, closed = 0;
   dom.document.events = new Map(); dom.document.body = new dom.Element(); dom.window.innerHeight = 600;
@@ -84,9 +87,11 @@ async function fixture({ value = 10, target = "Map", getMax } = {}) {
     "src/lang/helpers": { t: key => key }, "src/utils/styleUtils": { setStyle: (el, values) => Object.assign(el.style, values) } });
   const { DrawingEmbedPaddingControl } = await module.importModule("src/core/managers/DrawingEmbedPaddingControl.ts");
   const frame = new dom.Element(), toolbar = frame.createDiv({ cls: "excalidraw-embed-toolbar" }), opener = toolbar.createEl("button"), original = frame.createEl("img", { cls: "excalidraw-embedded-img" });
-  const actions = { target, isCurrent: () => current, discard: image => discarded.push(image), padding: { value, getMax,
-    create: (value, active) => new Promise(resolve => requests.push({ value, active, resolve })) } };
-  const source = { isCurrent: () => current, replacePadding: value => { writes.push(value); return true; } };
+  const actions = { target, isCurrent: () => current, discard: image => discarded.push(image), padding: { value, getAreaOptions,
+    create: (value, active, hideShape, clippedArea) => new Promise(resolve => requests.push({ value, active, hideShape, clippedArea, resolve })) } };
+  const source = { isCurrent: () => current, replacePadding: (...values) => {
+    writes.push(values[2] === undefined ? values[0] : values); return true;
+  } };
   const popup = new DrawingEmbedPaddingControl(frame, opener, actions, source, () => closed++); popup.load();
   const root = dom.document.body.children[0], slider = root.querySelector("input");
   const flush = () => { for (const [id, callback] of timers) { timers.delete(id); callback(); } };
@@ -163,10 +168,10 @@ test("padding wheel, outside close and default reset use the configured gesture 
 test("area limits load once before the gesture and stay fixed across value digit changes", async () => {
   let calls=0, resolve;
   const limit=new Promise(done=>{resolve=done;});
-  const f=await fixture({target:"Map#^area=a",getMax:()=>{calls++;return limit;}});
+  const f=await fixture({target:"Map#^area=a",getAreaOptions:()=>{calls++;return limit;}});
   try{
     assert.equal(f.slider.disabled,true);assert.equal(calls,1);
-    resolve(5432);await Promise.resolve();await Promise.resolve();
+    resolve({ max: 5432, canClip: false });await Promise.resolve();await Promise.resolve();
     assert.equal(f.slider.disabled,false);assert.equal(f.slider.getAttribute("max"),"5432");
     f.change(9);f.change(100);f.change(2000);
     assert.equal(f.slider.getAttribute("max"),"5432");assert.equal(calls,1);
@@ -175,12 +180,37 @@ test("area limits load once before the gesture and stay fixed across value digit
     f.popup.close(true);assert.deepEqual(f.writes,[2000]);
   }finally{f.close();}
   let resolveStale;
-  const stale=await fixture({target:"Map#^area=a",getMax:()=>new Promise(done=>{resolveStale=done;})});
+  const stale=await fixture({target:"Map#^area=a",getAreaOptions:()=>new Promise(done=>{resolveStale=done;})});
   try{
-    stale.popup.close(false);resolveStale(9000);await Promise.resolve();await Promise.resolve();
+    stale.popup.close(false);resolveStale({ max: 9000, canClip: true });await Promise.resolve();await Promise.resolve();
     assert.equal(stale.slider.disabled,true,"a closed popup must ignore the completed range read");
     assert.deepEqual(stale.writes,[]);
   }finally{stale.close();}
+});
+
+test("area settings preview clipping and adapt their options without writing until commit", async () => {
+  for (const canClip of [true, false]) {
+    const f = await fixture({ target: "Map#^area=a", value: 180, getAreaOptions: async () => ({ max: 500, canClip }) });
+    try {
+      const clip = f.root.querySelector(".excalidraw-embed-area-clip");
+      const shape = f.root.querySelector(".excalidraw-embed-area-shape");
+      assert.equal(clip.hidden, !canClip);
+      assert.equal(shape.hidden, true);
+      assert.equal(f.root.getAttribute("aria-label"), "EMBED_AREA_SETTINGS");
+      if (!canClip) continue;
+      const toggle = clip.querySelector("input");
+      toggle.checked = true; toggle.fire("change"); f.flush();
+      assert.equal(shape.hidden, false);
+      assert.equal(f.slider.getAttribute("max"), "100");
+      assert.equal(f.root.children[1].text, "180", "a type switch preserves previously authored padding");
+      assert.equal(f.requests[0].clippedArea, true);
+      const show = shape.querySelector("input");
+      show.checked = false; show.fire("change");
+      assert.deepEqual(f.writes, []);
+      f.popup.close(true);
+      assert.deepEqual(f.writes, [[undefined, true, true]]);
+    } finally { f.close(); }
+  }
 });
 
 test("opening a capped padding control preserves larger saved values until edited", async () => {

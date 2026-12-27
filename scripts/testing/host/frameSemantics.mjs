@@ -271,6 +271,16 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     await c.waitFor(() => frames()[2].querySelector(".excalidraw-embed-padding-preview svg"), "frame padding export preview");
     await key("Escape", "Escape", 27);
     check(leaf.view.editor.getValue() === source, "canceling frame padding changed source");
+    for (const clipped of [true, false]) {
+      const trigger = frames()[2].querySelector('[data-excalidraw-embed-action="frame"]');
+      trigger.focus(); await click(trigger);
+      const option = () => [...doc.querySelectorAll(".menu .menu-item")].find(item => item.textContent.includes("Clip to frame"));
+      await c.waitFor(option, "explicit frame offers a Clip to frame checkbox");
+      await click(option());
+      const expected = clipped ? source.replace("#^frame=frame-marker", "#^clippedframe=frame-marker") : source;
+      await c.waitFor(() => leaf.view.editor.getValue() === expected &&
+        frames()[2]?.querySelector('[data-excalidraw-embed-action="frame"]'), "frame clipping switches only the explicit reference");
+    }
     await leaf.view.save();
     check(await app.vault.read(drawing) === drawingBytes, "embed controls mutated destination drawing");
     check((await yaml())["excalidraw-thumbnail"] === "Main, α", "embed frame picker changed drawing thumbnail");

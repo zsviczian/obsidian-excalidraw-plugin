@@ -171,6 +171,7 @@ export default {
 
   PREVIEW_VIEW_HELP: "Create views by adding frames or marker frames to the source drawing and naming them. Replace the default “Frame” name.",
   PREVIEW_OUTER_PADDING: "Outer padding",
+  EMBED_AREA_SETTINGS: "Area settings",
   PREVIEW_AREA_EXPANSION: "Area expansion",
   PREVIEW_PADDING_HELP: "Add padding.",
   PREVIEW_AREA_HELP: "Include more of the surroundings",
@@ -205,6 +206,7 @@ export default {
   PREVIEW_CURRENT: "Current reference",
   FRAME_NAVIGATE: "Navigate to frame",
   FRAME_PICK: "Choose frame",
+  EMBED_CLIP_TO_FRAME: "Clip to frame",
   FRAME_DEFAULT: "Default thumbnail",
   FRAME_WHOLE: "Whole scene",
   FRAME_UNNAMED: "Unnamed frame",

@@ -57,6 +57,7 @@ import { setElementDisplay } from "src/utils/htmlUtils";
 import { setStyle } from "src/utils/styleUtils";
 import { getDrawingPaddingMax } from "src/utils/drawingPadding";
 import { readDrawingPreviewElements } from "src/utils/drawingPreviewScene";
+import { isClippedAreaShape } from "src/utils/clippedAreaGeometry";
 import { getGlobalTaskQueue } from "src/shared/GlobalTaskQueue";
 import { observePointerPress } from "../../utils/pointerPress";
 import { renderMarkdownEmbed } from "./MarkdownEmbedRenderChild";
@@ -790,6 +791,7 @@ const createImgElement = async (
   const isCurrent = () => currentPlugin._loaded && vault.getFileByPath(drawingPath) === drawingFile &&
     (!isRenderActive || isRenderActive());
   const frames = !onCanvas && drawingFile ? await getDrawingFrames(drawingFile) : [];
+  const parts = getEmbeddedFilenameParts(attr.fname);
   if (!isCurrent()) { discardImage(imgOrDiv); return null; }
   if (!onCanvas && drawingFile) setDrawingEmbedActions(imgOrDiv, {
     app: app, target: attr.fname, isCurrent,
@@ -819,10 +821,20 @@ const createImgElement = async (
     discard: discardImage,
     ...(withAreaPadding(attr.fname, null) !== null ? {
       padding: {
-        value: getEmbeddedFilenameParts(attr.fname).padding ?? getExportPadding(currentPlugin, drawingFile),
-        getMax: async () => getDrawingPaddingMax(await readDrawingPreviewElements(vault, drawingFile), attr.fname, getCommonBoundingBox),
-        create: async (padding: number | null | undefined, active: () => boolean, hideShape?: boolean) => {
-          const fname = withAreaPadding(attr.fname, padding, hideShape);
+        value: parts.padding ?? getExportPadding(currentPlugin, drawingFile),
+        ...(parts.hasArearef || parts.hasClippedArearef ? {
+          getAreaOptions: async () => {
+            const elements = await readDrawingPreviewElements(vault, drawingFile);
+            const plain = withAreaPadding(attr.fname, undefined, undefined, false);
+            return {
+              max: getDrawingPaddingMax(elements, plain ?? attr.fname, getCommonBoundingBox),
+              canClip: parts.hasArearef && !!withAreaPadding(attr.fname, undefined, undefined, true) &&
+                elements.some(element => element.id === parts.blockref && isClippedAreaShape(element)),
+            };
+          },
+        } : {}),
+        create: async (padding: number | null | undefined, active: () => boolean, hideShape?: boolean, clippedArea?: boolean) => {
+          const fname = withAreaPadding(attr.fname, padding, hideShape, clippedArea);
           if (fname === null) return null;
           return getIMG({ ...attr, fname }, false, undefined, () => active() && isCurrent(), true, imgOrDiv.ownerDocument);
         },

@@ -3,12 +3,16 @@ import { getClippedAreaFragment, getEmbeddedFilenameParts } from "./embeddedFile
 /** Persisted preview overrides live in the embedded-file link, including |100%. */
 export interface DrawingPreviewChanges {
   frame?: string | null;
+  clippedFrame?: boolean;
+  clippedArea?: boolean;
   padding?: number | null;
   hideShape?: boolean;
   anchored?: boolean;
 }
 
 const PADDING_SUFFIX = /(?:,|%2c)padding(?:=|%3d)(?:\d+(?:(?:\.|%2e)\d+)?|(?:\.|%2e)\d+)$/i;
+const AREA_PREFIX = /^(#|%23)(\^|%5e)?(?:clippedarea|area)(=|%3d)/i;
+const FRAME_PREFIX = /^(#|%23)(\^|%5e)?(?:clippedframe|frame)(=|%3d)/i;
 
 /** Read the reference without decoding a vault filename that may contain a literal %. */
 export function getDrawingPreviewParts(link: string) {
@@ -31,13 +35,30 @@ export function rewriteDrawingPreviewLink(link: string, changes: DrawingPreviewC
   const clipped = getClippedAreaFragment(raw);
   const { padding, hideShape } = changes;
   if (padding != null && (!Number.isFinite(padding) || padding < 0 || padding > Number.MAX_SAFE_INTEGER)) return null;
+  if (changes.clippedArea !== undefined && changes.clippedArea !== Boolean(parts.hasClippedArearef)) {
+    const prefix = raw.match(AREA_PREFIX);
+    const id = clipped?.id ?? (parts.hasArearef && parts.blockref);
+    if (!prefix || !id || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
+    const [, hashMarker, blockMarker, equals] = prefix;
+    const kind = changes.clippedArea ? "clippedarea" : "area";
+    const retainedPadding = parts.padding === undefined ? "" : raw.match(PADDING_SUFFIX)?.[0] ??
+      (clipped?.paddingText ? `,padding=${clipped.paddingText}` : "");
+    const next = path + hashMarker + (blockMarker ?? (hashMarker === "#" ? "^" : "%5E")) + kind + equals + id + retainedPadding + alias;
+    return rewriteDrawingPreviewLink(next, { padding, hideShape: changes.clippedArea ? hideShape : undefined, anchored: changes.anchored });
+  }
   let reference = raw;
+  if (changes.clippedFrame !== undefined && changes.frame === undefined) {
+    const ref = parts.blockref ?? parts.sectionref;
+    if (!ref || !(parts.hasFrameref || parts.hasClippedFrameref) || !FRAME_PREFIX.test(raw)) return null;
+    reference = raw.replace(FRAME_PREFIX, (_, hash: string, caret: string | undefined, equals: string) =>
+      hash + (caret ?? "") + (changes.clippedFrame ? "clippedframe" : "frame") + equals);
+  }
   if (changes.frame !== undefined) {
     const frame = changes.frame;
     if (frame !== null && frame !== "" && !/^[A-Za-z0-9_-]+$/.test(frame)) return null;
     const retainedPadding = clipped?.paddingText !== undefined ? `,padding=${clipped.paddingText}` :
       parts.padding === undefined ? "" : raw.match(PADDING_SUFFIX)?.[0] ?? "";
-    const kind = frame && parts.hasClippedFrameref ? "clippedframe" : "frame";
+    const kind = frame && (changes.clippedFrame ?? parts.hasClippedFrameref) ? "clippedframe" : "frame";
     const equals = raw.match(/(?:clippedframe|frame)(%3d|=)/i)?.[1] ?? "=";
     const nextMarker = clipped ? "#^" : marker + caret;
     reference = frame === null ? (retainedPadding ? nextMarker + "as-image" + retainedPadding : "") : nextMarker + kind + equals + frame + retainedPadding;
