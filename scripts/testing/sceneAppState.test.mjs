@@ -319,6 +319,7 @@ test("capturing a drawing without files returns an empty copy", t => {
   } });
   const result = view.getScene();
   t.diagnostic("Empty-file capture type reads: " + reads);
+  assert.equal(reads, 0, "an empty file copy needs no image scan");
   assert.equal(result.elements, elements);
   assert.notEqual(result.files, files);
   assert.deepEqual(result.files, {});
