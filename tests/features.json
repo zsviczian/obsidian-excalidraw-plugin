@@ -627,6 +627,16 @@
             "native:insertion-picker:popout",
             "native:insertion-picker:embeddable-migration"
           ]
+        },
+        {
+          "layer": "native",
+          "path": "scripts/testing/host/aiAndEmbeds.mjs",
+          "cases": [
+            "native:iframe-and-data-embeddable:main",
+            "native:iframe-and-data-embeddable:popout",
+            "native:diagram-to-code-provider-failure:main",
+            "native:diagram-to-code-provider-failure:popout"
+          ]
         }
       ],
       "fixtures": [
@@ -1483,7 +1493,11 @@
           "path": "scripts/testing/host/aiAndEmbeds.mjs",
           "cases": [
             "native:markdown-embed-scroll-3055:main",
-            "native:markdown-embed-scroll-3055:popout"
+            "native:markdown-embed-scroll-3055:popout",
+            "native:iframe-and-data-embeddable:main",
+            "native:iframe-and-data-embeddable:popout",
+            "native:diagram-to-code-provider-failure:main",
+            "native:diagram-to-code-provider-failure:popout"
           ]
         },
         {

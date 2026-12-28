@@ -169,8 +169,14 @@ export class ViewExcalidrawExtensionRenderer {
 
   /** Renders Excalidraw's diagram-to-code extension backed by ExcaliAI. */
   public diagramToCode() {
+    const { excalidrawLib } = this.view.packages;
+    // Fork #524 exports this alongside the plain-text generation error overlay.
+    // The pinned 0.18.157 package still interpolates rejected messages as HTML.
+    const hasErrorOverlay =
+      "DiagramToCodeError" in excalidrawLib &&
+      typeof excalidrawLib.DiagramToCodeError === "function";
     return this.view.packages.react.createElement(
-      this.view.packages.excalidrawLib.DiagramToCodePlugin,
+      excalidrawLib.DiagramToCodePlugin,
       {
         generate: async ({
           frame,
@@ -187,25 +193,21 @@ export class ViewExcalidrawExtensionRenderer {
             (child): child is NonDeletedExcalidrawElement => !child.isDeleted,
           );
           try {
-            const blob =
-              await this.view.packages.excalidrawLib.exportToBlob({
-                elements: nonDeletedChildren,
-                appState: {
-                  ...appState,
-                  exportBackground: true,
-                  viewBackgroundColor: appState.viewBackgroundColor,
-                },
-                exportingFrame: frame,
-                files: this.view.excalidrawAPI.getFiles(),
-                mimeType: "image/jpeg",
-              });
+            const blob = await excalidrawLib.exportToBlob({
+              elements: nonDeletedChildren,
+              appState: {
+                ...appState,
+                exportBackground: true,
+                viewBackgroundColor: appState.viewBackgroundColor,
+              },
+              exportingFrame: frame,
+              files: this.view.excalidrawAPI.getFiles(),
+              mimeType: "image/jpeg",
+            });
 
-            const dataURL =
-              await this.view.packages.excalidrawLib.getDataURL(blob);
+            const dataURL = await excalidrawLib.getDataURL(blob);
             const textFromFrameChildren =
-              this.view.packages.excalidrawLib.getTextFromElements(
-                nonDeletedChildren,
-              );
+              excalidrawLib.getTextFromElements(nonDeletedChildren);
 
             const response = await this.dependencies.diagramToHTML({
               image: dataURL,
@@ -214,29 +216,27 @@ export class ViewExcalidrawExtensionRenderer {
             });
 
             if (!response.ok) {
-              const text =
+              throw new Error(
                 response.error ||
-                this.dependencies.getJsonErrorMessage(response.json) ||
-                "Unknown error during generation";
-              return {
-                html: this.dependencies.errorHTML(text),
-              };
+                  this.dependencies.getJsonErrorMessage(response.json) ||
+                  "Unknown error during generation",
+              );
             }
 
             if (!response.html) {
-              return {
-                html: this.dependencies.errorHTML("Nothing generated"),
-              };
+              throw new Error("Nothing generated");
             }
 
             return { html: response.html };
           } catch (error) {
-            const err = error as { message?: string };
-            return {
-              html: this.dependencies.errorHTML(
-                err?.message ?? "Request failed",
-              ),
-            };
+            const detail = (error as { message?: unknown } | null)?.message;
+            const message = typeof detail === "string" && detail
+              ? detail
+              : "Request failed";
+            if (hasErrorOverlay) {
+              throw new Error(message);
+            }
+            return { html: this.dependencies.errorHTML(message) };
           }
         },
       },
