@@ -18,6 +18,7 @@ import type {
 } from "../../types/excalidrawViewTypes";
 import type {
   ExportSettings,
+  LargePngFileExport,
   PageOrientation,
   PageSize,
 } from "../../types/exportUtilTypes";
@@ -606,6 +607,7 @@ export class ViewExportManager {
     scene: ExcalidrawViewScene,
     theme?: string,
     embedScene?: boolean,
+    largeFileExport?: LargePngFileExport,
   ): Promise<Blob> {
     const exportSettings: ExportSettings = {
       withBackground: !!this.getViewExportWithBackground(),
@@ -615,6 +617,9 @@ export class ViewExportManager {
 
     const exportTheme = this.getViewExportTheme(theme) as "dark" | "light";
     const overrideFiles = await this.loadFilesForExport(exportTheme);
+    if (largeFileExport?.signal.aborted) {
+      return null;
+    }
 
     return await this.dependencies.getPNG(
       {
@@ -631,6 +636,9 @@ export class ViewExportManager {
       this.getViewExportPadding(),
       this.getViewExportScale(),
       overrideFiles ?? undefined,
+      false,
+      undefined,
+      largeFileExport,
     );
   }
 
@@ -720,20 +728,24 @@ export class ViewExportManager {
   public async exportPNG(
     embedScene?: boolean,
     selectedOnly?: boolean,
+    largeFileExport?: LargePngFileExport,
   ): Promise<void> {
     if (!this.view.excalidrawAPI || !this.view.file) {
       return;
     }
 
+    const filename = this.view.file.basename;
+    const fileExport = DEVICE.isDesktop ? largeFileExport : undefined;
     const png = await this.png(
       this.view.getScene(selectedOnly),
       undefined,
       embedScene,
+      fileExport,
     );
-    if (!png) {
+    if (!png || fileExport?.signal.aborted) {
       return;
     }
-    exportPNG(png, this.view.file.basename);
+    exportPNG(png, filename);
   }
 
   /** Reloads embedded files when an export theme differs from the view theme. */

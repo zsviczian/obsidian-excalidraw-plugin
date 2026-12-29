@@ -1,5 +1,6 @@
 import type { TFile } from "obsidian";
 import { cleanBlockRef, cleanSectionHeading } from "./pathUtils";
+import { getEmbeddedFilenameParts } from "./embeddedFilenameParts";
 
 /** Parsed components of an Obsidian drawing or embedded-file link. */
 export type LinkParts = {
@@ -37,6 +38,14 @@ export function getLinkParts(filename: string, file?: TFile): LinkParts {
   const isBlockRef = parts[2] === "^";
   let page = parseInt(parts[3]?.match(/page=(\d*)/)?.[1]);
   page = isNaN(page) ? null : page;
+  const image = getEmbeddedFilenameParts(filename);
+  if (image.hasClippedArearef) {
+    return {
+      original: filename, path: image.filepath || file?.path || "", isBlockRef: image.hasBlockref,
+      ref: image.linkpartReference.replace(/^(?:#|%23)(?:\^|%5e)?/i, ""),
+      width: parts[4] ? parseInt(parts[4]) : undefined, height: parts[5] ? parseInt(parts[5]) : undefined, page: null,
+    };
+  }
   return {
     original: filename,
     path: file && parts[1] === "" ? file.path : parts[1],

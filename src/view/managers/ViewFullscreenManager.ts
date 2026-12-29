@@ -29,9 +29,18 @@ export interface ViewFullscreenHost {
 export class ViewFullscreenManager {
   private static readonly active = new WeakMap<Document, ViewFullscreenManager>();
   private document: Document | null = null;
+  private nativeChromeCover: HTMLDivElement | null = null;
   private readonly classes = new Map<Element, Set<string>>();
 
   public constructor(private readonly host: ViewFullscreenHost) {}
+
+  /** Reveal the workspace when Obsidian activates a different view in this window. */
+  public static onActiveViewChange(container: HTMLElement): void {
+    const fullscreen = ViewFullscreenManager.active.get(container.ownerDocument);
+    if (fullscreen && !container.contains(fullscreen.host.contentEl)) {
+      fullscreen.exitFullscreen();
+    }
+  }
 
   private addClass(element: Element, name: string): void {
     if (element.hasClass(name)) return;
@@ -65,20 +74,30 @@ export class ViewFullscreenManager {
     }
     doc.body.querySelectorAll(".workspace-ribbon, .mobile-navbar, .status-bar, .titlebar")
       .forEach(node => this.addClass(node, FULLSCREEN_HIDDEN_CLASS));
+
+    if (doc.body.hasClass("has-native-chrome")) {
+      // Obsidian's native overlay detection looks at direct children of the body.
+      this.nativeChromeCover = doc.body.createDiv({
+        cls: "excalidraw-native-chrome-cover",
+        attr: { "data-covers-native-chrome": "true", "aria-hidden": "true" },
+      });
+    }
   }
 
   /** Returns whether this view owns an active fullscreen operation. */
   public isFullscreen(): boolean { return this.document !== null; }
 
-  /** Restores only classes added by this operation, including after window migration. */
+  /** Removes this session's cover and restores only the classes it added. */
   public exitFullscreen(): void {
     if (!this.document) return;
-    this.host.toolsPanelRef?.current?.setFullscreen(false);
     for (const [element, names] of this.classes) {
       for (const name of names) element.removeClass(name);
     }
     this.classes.clear();
+    this.nativeChromeCover?.remove();
+    this.nativeChromeCover = null;
     ViewFullscreenManager.active.delete(this.document);
     this.document = null;
+    this.host.toolsPanelRef?.current?.setFullscreen(false);
   }
 }

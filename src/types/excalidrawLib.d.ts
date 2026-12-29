@@ -257,6 +257,7 @@ export declare namespace ExcalidrawLib {
       mimeType?: string;
       quality?: number;
       exportPadding?: number;
+      largeFileExport?: import("./exportUtilTypes").LargePngFileExport;
     },
   ): Promise<Blob>;
 

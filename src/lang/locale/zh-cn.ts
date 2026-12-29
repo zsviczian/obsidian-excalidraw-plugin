@@ -107,6 +107,7 @@ export default {
   VR_DARK_BG: "深色模式缩略图背景",
   VR_SAVE: "保存",
   VR_DELETE: "删除",
+  VR_DELETE_RESOURCES_CONFIRM: "删除下列资源？",
   VR_NAME: "名称",
   VR_PATTERN: "文件名或标题正则",
   VR_FOLDER_PATTERN: "文件夹路径正则",
@@ -165,9 +166,28 @@ export default {
 
   PREVIEW_VIEW_HELP: "在源绘图中添加画框或标记画框并为其命名，即可创建视图。请将默认名称“Frame”改为有意义的名称。",
   PREVIEW_OUTER_PADDING: "外部留白",
+  EMBED_AREA_SETTINGS: "区域设置",
   PREVIEW_AREA_EXPANSION: "扩展区域",
   PREVIEW_PADDING_HELP: "添加留白。",
   PREVIEW_AREA_HELP: "包含更多周边内容",
+  CLIPPED_AREA: "裁剪区域",
+  CLIPPED_AREA_SHOW_SHAPE: "显示参考形状",
+  CLIPPED_AREA_PADDING_HELP: "向外扩展裁剪轮廓以显示更多绘图内容",
+  COPY_IMAGE_REFERENCE: "复制图像引用",
+  COPY_REFERENCE_KIND: "引用类型",
+  COPY_REFERENCE_ELEMENT: "元素",
+  COPY_REFERENCE_AREA: "区域",
+  COPY_REFERENCE_GROUP: "群组",
+  COPY_REFERENCE_FRAME: "画框",
+  COPY_REFERENCE_CLIPPED_FRAME: "裁剪画框",
+  COPY_REFERENCE_ALIAS: "别名",
+  COPY_REFERENCE_CODE: "Markdown 预览",
+  COPY_REFERENCE_IMAGE: "图像预览",
+  COPY_REFERENCE_LOADING: "正在生成预览…",
+  COPY_REFERENCE_UNAVAILABLE: "此引用没有绘图预览",
+  COPY_REFERENCE_LINK_ACTION: "复制链接",
+  COPY_REFERENCE_EMBED_ACTION: "复制嵌入",
+  INSERT_LINK_TO_ELEMENT_AREA_CLIPPED: "复制所选形状的裁剪区域链接",
   PREVIEW_CONFIGURE: "配置绘图预览",
   PREVIEW_CONFIGURE_HELP: "选择视图、留白和原始大小。如果此绘图多次出现，你可以选择要更新的图像。",
   PREVIEW_VIEW: "视图",
@@ -181,6 +201,8 @@ export default {
   PREVIEW_CURRENT: "当前引用",
   FRAME_NAVIGATE: "跳转到画框",
   FRAME_PICK: "选择画框",
+  EMBED_CLIP_TO_FRAME: "裁剪至画框",
+  EMBED_REFERENCE_FRAME_BY_NAME: "按名称引用画框",
   FRAME_DEFAULT: "默认缩略图",
   FRAME_WHOLE: "完整场景",
   FRAME_UNNAMED: "未命名画框",
@@ -1303,7 +1325,7 @@ export default {
     `<b>关闭：</b>鼠标悬停在 <code>[[内部链接]]</code> 上，并且按住 ${labelCTRL()} 才能预览。`,
   LINKOPACITY_NAME: "链接标识的不透明度",
   LINKOPACITY_DESC:
-    "含有链接的元素，其右上角的链接标识的不透明度。0 为完全透明，1 为完全不透明。",
+    "含有链接的元素，其右上角的链接标识的不透明度。0 全透明 ⟺ 1 不透明。",
   LINK_CTRL_CLICK_NAME: `按住 ${labelCTRL()} 并点击含有 [[链接]] 或 [别名](链接) 的文本来打开链接`,
   LINK_CTRL_CLICK_DESC:
     "如果此功能影响到您使用某些原版 Excalidraw 功能，可将其关闭。" +
@@ -2096,7 +2118,8 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `Excalidraw 的新版本已在社区插件中可用。\n\n您正在使用 ${PLUGIN_VERSION}。\n最新版本是`,
   SCRIPT_UPDATES_AVAILABLE: `脚本更新可用 - 请检查脚本商店。\n\n${DEVICE.isDesktop ? `此消息可在控制台日志中查看 (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}只检查 Downloaded 文件夹下的社区脚本更新。脚本文件夹中其他位置的副本会被忽略。`,
-  ERROR_PNG_TOO_LARGE: "导出 PNG 时出错 - PNG 文件过大，请尝试较小的分辨率",
+  ERROR_PNG_EXPORT: "无法导出 PNG。",
+  ERROR_PNG_TOO_LARGE: "此 PNG 太大，无法导出。请降低缩放比例、缩小选区或改用 SVG。",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2199,6 +2222,11 @@ export default {
   EXPORTDIALOG_SAVE_CONFIRMATION: "PDF 配置已保存为插件默认设置",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "导出 PNG",
+  EXPORTDIALOG_PNG_PREPARING: "正在准备导出 PNG…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "导出 {width} × {height} 的 PNG 吗？这可能需要很长时间，而且某些图片查看器可能无法打开该文件。",
+  EXPORTDIALOG_PNG_FULL_SIZE: "按完整尺寸导出",
+  EXPORTDIALOG_PNG_ENCODING: "正在编码 PNG…",
   EXPORTDIALOG_SVGTOFILE: "导出 SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG 保存到仓库",
   EXPORTDIALOG_SVGTOVAULT: "SVG 保存到仓库",

@@ -35,6 +35,7 @@ import { exportImageToFile, getIMGFilename } from "src/utils/fileUtils";
 import { setStyle } from "src/utils/styleUtils";
 import { setElementHidden } from "src/utils/htmlUtils";
 import { systemFontName } from "src/core/managers/SystemFonts";
+import { errorlog } from "src/utils/coreUtils";
 
 export class ExportDialog extends Modal {
   private ea: ExcalidrawAutomate;
@@ -70,6 +71,8 @@ export class ExportDialog extends Modal {
   public margin: PDFPageMarginString = "normal";
   private scaleSetting: Setting | null = null;
   private systemFontWarning?: HTMLElement;
+  private exportForm: HTMLDivElement;
+  private pngExportController?: AbortController;
 
   constructor(
     private plugin: ExcalidrawPlugin,
@@ -106,6 +109,7 @@ export class ExportDialog extends Modal {
   }
 
   destroy() {
+    this.pngExportController?.abort();
     this.app = null;
     this.plugin = null;
     this.ea.destroy();
@@ -156,13 +160,15 @@ export class ExportDialog extends Modal {
   }
 
   onClose() {
+    this.pngExportController?.abort();
     this.dirty = this.saveSettings;
   }
 
   createForm() {
+    this.exportForm = this.contentEl.createDiv();
     if (DEVICE.isDesktop) {
       // Create tab container
-      const tabContainer = this.contentEl.createDiv("nav-buttons-container");
+      const tabContainer = this.exportForm.createDiv("nav-buttons-container");
       const imageTab = tabContainer.createEl("button", {
         text: t("EXPORTDIALOG_TAB_IMAGE"),
         cls: `nav-button ${this.activeTab === "image" ? "is-active" : ""}`,
@@ -205,11 +211,11 @@ export class ExportDialog extends Modal {
     }
 
     // Create content container
-    this.contentContainer = this.contentEl.createDiv();
-    this.buttonContainerRow1 = this.contentEl.createDiv({
+    this.contentContainer = this.exportForm.createDiv();
+    this.buttonContainerRow1 = this.exportForm.createDiv({
       cls: "excalidraw-export-buttons-div",
     });
-    this.buttonContainerRow2 = this.contentEl.createDiv({
+    this.buttonContainerRow2 = this.exportForm.createDiv({
       cls: "excalidraw-export-buttons-div",
     });
     setStyle(this.buttonContainerRow2, { marginTop: "10px" });
@@ -455,10 +461,10 @@ export class ExportDialog extends Modal {
               }
             })();
           });
+          this.close();
         } else {
-          void this.view.exportPNG(this.embedScene, this.isSelectedOnly);
+          void this.exportPngFile(bPNG);
         }
-        this.close();
       };
     }
 
@@ -572,6 +578,74 @@ export class ExportDialog extends Modal {
       await exportSVGToClipboard(svg);
       this.close();
     };
+  }
+
+  private async exportPngFile(trigger: HTMLButtonElement): Promise<void> {
+    if (this.pngExportController) return;
+
+    const controller = new AbortController();
+    this.pngExportController = controller;
+    const { signal } = controller;
+    setElementHidden(this.exportForm, true);
+
+    const panel = this.contentEl.createDiv();
+    const status = panel.createEl("p", {
+      text: t("EXPORTDIALOG_PNG_PREPARING"),
+      attr: { role: "status" },
+    });
+    const progress = panel.createEl("progress", {
+      attr: { max: "1", value: "0", "aria-label": t("EXPORTDIALOG_PNG_ENCODING") },
+    });
+    setElementHidden(progress, true);
+    setStyle(progress, { width: "100%" });
+    const buttons = panel.createDiv("modal-button-container");
+    const cancel = buttons.createEl("button", { text: t("PROMPT_BUTTON_CANCEL") });
+    cancel.onclick = () => controller.abort();
+    cancel.focus();
+
+    try {
+      await this.view.exportPNG(this.embedScene, this.isSelectedOnly, {
+        signal,
+        confirm: ({ width, height }) => new Promise((resolve) => {
+          if (signal.aborted) {
+            resolve(false);
+            return;
+          }
+          status.setText(t("EXPORTDIALOG_PNG_LARGE_CONFIRM")
+            .replace("{width}", width.toLocaleString())
+            .replace("{height}", height.toLocaleString()));
+          const confirm = buttons.createEl("button", {
+            text: t("EXPORTDIALOG_PNG_FULL_SIZE"),
+            cls: "mod-cta",
+          });
+          const finish = (approved: boolean) => {
+            signal.removeEventListener("abort", onAbort);
+            confirm.remove();
+            if (approved) {
+              status.setText(t("EXPORTDIALOG_PNG_ENCODING"));
+              setElementHidden(progress, false);
+              cancel.focus();
+            }
+            resolve(approved);
+          };
+          const onAbort = () => finish(false);
+          signal.addEventListener("abort", onAbort, { once: true });
+          confirm.onclick = () => finish(true);
+        }),
+        onProgress: (fraction) => { progress.value = fraction; },
+      });
+      if (!signal.aborted) this.close();
+    } catch (error) {
+      if (!signal.aborted) {
+        errorlog({ where: "ExportDialog.exportPngFile", error });
+        new Notice(t("ERROR_PNG_EXPORT"));
+      }
+    } finally {
+      this.pngExportController = undefined;
+      panel.remove();
+      setElementHidden(this.exportForm, false);
+      if (trigger.isConnected) trigger.focus();
+    }
   }
 
   private createPDFButton() {

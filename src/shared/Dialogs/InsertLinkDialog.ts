@@ -3,8 +3,10 @@ import { t } from "../../lang/helpers";
 import ExcalidrawPlugin from "src/core/main";
 import { getLink } from "src/utils/fileUtils";
 import { LinkSuggestion } from "src/types/types";
+import { deferredPickerRelease } from "./deferredPickerRelease";
 import {
   getLinkSuggestionsFiltered,
+  getLinkSuggestionText,
   getSortedLinkMatches,
   renderLinkSuggestion,
 } from "src/shared/Suggesters/LinkSuggesterUtils";
@@ -15,7 +17,12 @@ export class InsertLinkDialog extends FuzzySuggestModal<LinkSuggestion> {
     | null;
   private drawingPath: string;
 
+  private readonly release = deferredPickerRelease(() => {
+    this.addText = null;
+  });
+
   destroy() {
+    this.release.cancel();
     this.app = null;
     this.addText = null;
     this.drawingPath = null;
@@ -41,7 +48,7 @@ export class InsertLinkDialog extends FuzzySuggestModal<LinkSuggestion> {
   }
 
   getItemText(item: LinkSuggestion): string {
-    return item.path + (item.alias ? `|${item.alias}` : "");
+    return getLinkSuggestionText(item);
   }
 
   onChooseItem(item: LinkSuggestion): void {
@@ -69,9 +76,7 @@ export class InsertLinkDialog extends FuzzySuggestModal<LinkSuggestion> {
   }
 
   onClose(): void {
-    window.setTimeout(() => {
-      this.addText = null;
-    }); //make sure this happens after onChooseItem runs
+    this.release.defer();
     super.onClose();
   }
 
@@ -89,6 +94,7 @@ export class InsertLinkDialog extends FuzzySuggestModal<LinkSuggestion> {
     addText: (markdownlink: string, path?: string, alias?: string) => void,
     link?: string,
   ) {
+    this.release.cancel();
     this.addText = addText;
     this.drawingPath = drawingPath;
     this.inLink = link;

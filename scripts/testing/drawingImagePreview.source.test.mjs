@@ -103,6 +103,21 @@ test("100% anchoring follows rendered intrinsic dimensions and remains in the li
   } finally { f.close(); }
 });
 
+test("scoped shape visibility affects only clipped-area images and retains their reference and padding", async () => {
+  const f = await fixture();
+  try {
+    f.source.linkParts.original = "Source.md#^clippedarea=shape,padding=15|100%";
+    assert.equal(await f.apply({ hideShape: true }, "all"), true);
+    const [one, two, three] = f.elements();
+    assert.equal(one.fileId, two.fileId);
+    assert.equal(three.fileId, "other");
+    assert.equal(f.registry.get(one.fileId).linkParts.original, "Source.md#^clippedarea=shape,hideShape=true,padding=15|100%");
+    assert.equal(f.renders.length, 1);
+    f.undo();
+    assert.equal(f.elements()[0].fileId, "shared");
+  } finally { f.close(); }
+});
+
 test("cancel, stale scene changes and retired views do not register partial links or write a scene", async () => {
   for (const kind of ["cancel", "changed", "retired"]) {
     const f=await fixture();

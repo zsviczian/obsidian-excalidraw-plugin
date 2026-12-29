@@ -67,6 +67,7 @@ export async function runIssueRegressionsScenario({
     const error = Error("Issue regressions failed: " + reasons.join(", "));
     error.evidence = result.tests;
     error.observations = { errors, unsettled };
+    if (!unsettled.length && !errors.length) error.cleanupVerified = true;
     throw error;
   }
   return { id: "issue-regressions", status: failed ? "failed" : "passed", ...result };
@@ -133,8 +134,11 @@ export async function runMobileWorkspaceReload({ cli, drawingPath }) {
         cli("dev:errors", "clear");
         // Using the supported emulation method again reloads the renderer and
         // reads the persisted workspace while retaining the mobile profile.
-        evaluate("(()=>{ setTimeout(() => app.emulateMobile(true), 500); return true; })()");
-        await new Promise(resolve => setTimeout(resolve, 750));
+        // Keep the original renderer and its operation receipt alive through
+        // the CLI response and one recovery read. Never replay a reload.
+        const reloadDelay = 6500;
+        evaluate(`(()=>{ setTimeout(() => app.emulateMobile(true), ${reloadDelay}); return true; })()`);
+        await new Promise(resolve => setTimeout(resolve, reloadDelay + 250));
         const device = await waitForNativeReady(cli);
         assert.equal(device.mobile, true, "Renderer reload left Obsidian mobile mode");
         const result = await runInAppTask({
@@ -530,8 +534,9 @@ async function exerciseLatexInk(c, env, template, modifier) {
     await c.waitFor(async () => selected()?.customData?.latex?.includes("color{blue}") && (await env.decode(dataURL(selected()))).blue > 0, "explicit TeX blue after pencil edit");
     api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: "NEVER" });
     const stroke = () => [...view.contentEl.querySelectorAll('.color-picker-container')].find(panel => panel.querySelector('button[aria-label="Stroke"]') && panel.getBoundingClientRect().width > 0);
+    const edit = () => view.contentEl.querySelector('.tray-selection-actions button[aria-label="Edit"]');
     if (api.getEditorInterface().desktopUIMode === "tray" && !stroke()) {
-      await click(() => view.contentEl.querySelector('.App-toolbar-content button[aria-label="Edit"]'));
+      await click(edit);
     }
     await c.waitFor(() => {
       const panel = stroke();
@@ -558,7 +563,7 @@ async function exerciseLatexInk(c, env, template, modifier) {
     api.updateScene({ appState: { selectedElementIds: { [duplicateId]: true } }, captureUpdate: "NEVER" });
     await c.waitFor(() => api.getAppState().selectedElementIds[duplicateId], "duplicate selected for recoloring");
     if (api.getEditorInterface().desktopUIMode === "tray" && !stroke()) {
-      await click(() => view.contentEl.querySelector('.App-toolbar-content button[aria-label="Edit"]'));
+      await click(edit);
     }
     await click(() => stroke()?.querySelector('[data-testid="color-top-pick-#2f9e44"]'));
     const duplicate = () => images().find(element => element.id === duplicateId);

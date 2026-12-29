@@ -37,7 +37,7 @@ type LocaleFactory = (
   metaLabel: typeof labelMETA,
   shiftLabel: typeof labelSHIFT,
   pluginVersion: string,
-) => Partial<typeof en>;
+) => Partial<typeof en> | [values: (string | null)[], extra: Partial<typeof en>];
 
 type LocaleRuntimeGlobals = {
   unpackBase64Deflate?: (value: string) => string;
@@ -103,6 +103,20 @@ function loadLocale(lang: string): Partial<typeof en> {
       PLUGIN_VERSION,
     );
 
+    // Production shares English's key order. Preserve empty translations and
+    // omit missing ones so t() keeps its existing per-key English fallback.
+    if (Array.isArray(x)) {
+      const [values, extra] = x;
+      const keys = Object.keys(en);
+      if (keys.length !== values.length) {
+        throw new Error("Translation key count mismatch");
+      }
+      const translated: Record<string, string> = {};
+      values.forEach((value, index) => {
+        if (value !== null) translated[keys[index]] = value;
+      });
+      return Object.assign(translated, extra);
+    }
     return x || en;
   } catch (error) {
     console.error("Error loading locale", loadLocale, error);

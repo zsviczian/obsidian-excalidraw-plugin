@@ -25,6 +25,8 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
             x:e.clientX,y:e.clientY,target:e.target?.outerHTML?.slice(0,250),
           });
       const toolsPanelLayouts = [];
+      const toolsPanelChecks = {};
+      const imagePanelLayouts = [];
       const flowchartHotkeys = [];
       if (checkColorShortcut) {
         // Match the reported core-Obsidian conflict without persisting hotkeys.
@@ -397,6 +399,62 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
               api.updateScene({elements: originalElements, appState: {selectedElementIds: {}, openPopup: null}, captureUpdate: "NEVER"});
               view.setUIMode(priorMode);
             }
+
+            const wrapper = view.excalidrawWrapperRef.current;
+            const priorWidth = wrapper.style.width;
+            const priorMenu = api.getAppState().openMenu;
+            const priorDesktopPreference = p.settings.desktopUIMode;
+            const getPanel = () => wrapper.querySelector('.App-menu__left[data-viewport-ui-name="stylesPanel"]');
+            const ea = p.ea.getAPI(view);
+            try {
+              const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=";
+              const imageId = await ea.addImage(30, 30, pixel, false);
+              check(imageId, "Image properties fixture failed to load");
+              api.addFiles(Object.values(ea.imagesDict));
+              api.updateScene({
+                elements: ea.getElements(),
+                appState: {selectedElementIds: {[imageId]: true}},
+                captureUpdate: "NEVER",
+              });
+              for (const mode of ["full", "tray"]) {
+                p.settings.desktopUIMode = mode;
+                view.setUIMode(mode);
+                api.updateScene({appState: {openMenu: "shape"}, captureUpdate: "NEVER"});
+                for (const paneWidth of [1200, 800, 640]) {
+                  wrapper.style.width = `${paneWidth}px`;
+                  await c.waitFor(
+                    () => api.getAppState().width === paneWidth &&
+                      api.getEditorInterface().desktopUIMode === mode &&
+                      view.excalidrawContainer.classList.contains("excalidraw--tray") === (mode === "tray") &&
+                      getPanel()?.querySelector('button[aria-label="Crop image"]'),
+                    `${mode} image properties at ${paneWidth}px`,
+                  );
+                  const panel = getPanel();
+                  const buttonRows = [...panel.querySelectorAll(".buttonList")].map(
+                    list => new Set([...list.children].map(button => button.getBoundingClientRect().top)).size,
+                  );
+                  imagePanelLayouts.push({
+                    mode, paneWidth, buttonRows, panelWidth: panel.getBoundingClientRect().width,
+                  });
+                }
+              }
+              c.caseTrace = {imagePanelLayouts};
+              for (const mode of ["full", "tray"]) {
+                const [wide, ...narrower] = imagePanelLayouts.filter(layout => layout.mode === mode);
+                check(
+                  wide.panelWidth > 0 && wide.buttonRows.length > 0 &&
+                    narrower.every(layout => Math.abs(layout.panelWidth - wide.panelWidth) < 1 &&
+                      JSON.stringify(layout.buttonRows) === JSON.stringify(wide.buttonRows)),
+                  `${mode} image properties change width or wrap as the pane narrows: ${JSON.stringify(imagePanelLayouts)}`,
+                );
+              }
+            } finally {
+              wrapper.style.width = priorWidth;
+              api.updateScene({elements: originalElements, appState: {selectedElementIds: {}, openMenu: priorMenu}, captureUpdate: "NEVER"});
+              p.settings.desktopUIMode = priorDesktopPreference;
+              view.setUIMode(priorMode);
+              ea.destroy();
+            }
           }
           const panel = view.toolsPanelRef.current;
           const wasVisible = panel.state.visible;
@@ -413,8 +471,41 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
             await c.waitFor(() => body.getBoundingClientRect().height > 0, "expanded Obsidian tools panel");
             await click(() => body.querySelector('button[title="Insert ANY file"]'));
             await c.waitFor(() => doc.querySelector(".prompt .prompt-input"), "first Tools panel click opens the vault file picker");
+            if (checkColorShortcut) {
+              await env.input("Input.insertText", {text: "Uncompressed"});
+              await c.waitFor(() => [...doc.querySelectorAll(".prompt .suggestion-title")].some(title =>
+                title.textContent === "Uncompressed.excalidraw.md" &&
+                title.querySelector(".suggestion-highlight")?.textContent === "Uncompressed" &&
+                title.nextElementSibling?.textContent === "Drawings/Uncompressed.excalidraw.md"),
+              "file picker displays a highlighted filename and its full vault path");
+            }
             await key("Escape", "Escape", 27);
             await c.waitFor(() => !doc.querySelector(".prompt .prompt-input"), "vault file picker closes");
+            if (checkColorShortcut) {
+              const ea = p.ea.getAPI(view);
+              const field = doc.body.createEl("input");
+              const suggester = ea.attachInlineLinkSuggester(field, field);
+              try {
+                let popup;
+                for (const term of ["Uncom", "Uncompressed"]) {
+                  field.value = "[[" + term;
+                  field.setSelectionRange(field.value.length, field.value.length);
+                  field.dispatchEvent(new env.win.Event("input", {bubbles: true}));
+                  await c.waitFor(() => suggester.suggestEl.isConnected &&
+                    [...suggester.suggestEl.querySelectorAll(".suggestion-highlight")].some(el => el.textContent === term),
+                  "inline filename highlight for " + term);
+                  popup ??= suggester.popper;
+                  check(popup && popup === suggester.popper && suggester.suggestEl.ownerDocument === doc,
+                    "inline link typing must reuse the popup in its owning window");
+                }
+                suggester.close();
+                check(!suggester.suggestEl.isConnected && !suggester.popper, "inline popup did not close");
+              } finally {
+                field.remove();
+                suggester.close();
+                ea.destroy();
+              }
+            }
             const aligned = () => {
               const headerRect = handle.getBoundingClientRect();
               const bodyRect = body.getBoundingClientRect();
@@ -433,6 +524,69 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
             await click(handle);
             await c.waitFor(() => body.getBoundingClientRect().height > 0, "tools panel expand");
             aligned();
+            if (checkColorShortcut) {
+              const {win, input} = env;
+              const rect = handle.getBoundingClientRect();
+              const x = rect.left + rect.width / 2;
+              const y = rect.top + rect.height / 2;
+              let pointerId;
+              handle.addEventListener("pointerdown", event => { pointerId = event.pointerId; }, {once: true});
+              const sendMouse = (type, dx) => input("Input.dispatchMouseEvent", {
+                type, x: x + dx, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1,
+              });
+              const pointer = (type, id, dx) => handle.dispatchEvent(new win.PointerEvent(type, {
+                bubbles: true, cancelable: true, pointerId: id, clientX: x + dx, clientY: y, buttons: 1,
+              }));
+              await sendMouse("mousePressed", 0);
+              try {
+                await sendMouse("mouseMoved", -35);
+                await c.waitFor(() => handle.getBoundingClientRect().left < rect.left - 25, "dragging the panel");
+                check(pointerId != null, "The handle did not receive the pointer");
+                const left = handle.getBoundingClientRect().left;
+                const foreign = pointer("pointermove", pointerId + 10, -70);
+                pointer("pointercancel", pointerId, -35);
+                const canceled = pointer("pointermove", pointerId, -90);
+                await new Promise(resolve => window.setTimeout(resolve, 50));
+                check(!panel.state.minimized, "drag keeps panel expanded");
+                toolsPanelChecks.drag = {foreign, canceled, drift: handle.getBoundingClientRect().left - left};
+              } finally {
+                await sendMouse("mouseReleased", -35);
+              }
+
+              // Reopen inside a short split and check both the handle and the scrolling body.
+              const pane = view.excalidrawWrapperRef.current;
+              const {width, height} = pane.style;
+              try {
+                await click(toggleTools);
+                await c.waitFor(() => !panel.state.visible, "panel closed before resizing");
+                pane.setCssStyles({width: "320px", height: "260px"});
+                await c.waitFor(() => wrapper.clientWidth === 320 && wrapper.clientHeight === 260, "narrow panel host");
+                panel.toggleVisibility(false);
+                await c.waitFor(() => body.clientHeight > 0, "panel open in a narrow split");
+                const bounds = wrapper.getBoundingClientRect();
+                const island = handle.parentElement.getBoundingClientRect();
+                toolsPanelChecks.split = {
+                  left: island.left - bounds.left, top: island.top - bounds.top,
+                  right: bounds.right - island.right, bottom: bounds.bottom - island.bottom,
+                };
+                body.scrollTop = body.scrollHeight;
+                toolsPanelChecks.scrolled = body.scrollTop > 0;
+                const handleTop = handle.getBoundingClientRect().top;
+                await click(handle);
+                await c.waitFor(() => body.clientHeight === 0, "collapse in a short split");
+                await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+                toolsPanelChecks.collapseShift = handle.getBoundingClientRect().top - handleTop;
+                await click(handle);
+                await c.waitFor(() => body.clientHeight > 0, "expand in a short split");
+              } finally {
+                pane.setCssStyles({width, height});
+              }
+              c.caseTrace = {toolsPanelChecks};
+              const {drag, split, scrolled, collapseShift} = toolsPanelChecks;
+              check(drag.foreign && drag.canceled && Math.abs(drag.drift) < 1 &&
+                Object.values(split).every(gap => gap >= -1) && scrolled && Math.abs(collapseShift) < 1,
+              "Tools panel drag or bounds failed: " + JSON.stringify(toolsPanelChecks));
+            }
           } finally {
             if (!wasVisible && panel.state.visible) panel.toggleVisibility(true);
           }
@@ -606,6 +760,8 @@ export async function exerciseInteractionBehavior(c, env, rows, modifier) {
             "trusted CDP mouse/touch/keyboard; context menu uses mouse compatibility input in mobile emulation",
           events,
           toolsPanelLayouts,
+          toolsPanelChecks,
+          imagePanelLayouts,
         };
       } finally {
         for (const {id, prior} of flowchartHotkeys) {

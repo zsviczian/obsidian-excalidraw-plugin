@@ -1,3 +1,5 @@
+import { getSelectedClippedAreaShape } from "src/utils/clippedAreaGeometry";
+import { CLIPPED_AREA_PREFIX } from "src/utils/embeddedFilenameParts";
 import {
   TFile,
   App,
@@ -1162,93 +1164,51 @@ export class CommandManager {
       },
     });
 
+    const copyReference = (prefix: string) => (checking: boolean) => {
+      const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
+      if (!view) return false;
+      if (!checking) view.copyLinkToSelectedElementToClipboard(prefix);
+      return true;
+    };
+
     this.addCommand({
       id: "insert-link-to-element",
-      name: t("INSERT_LINK_TO_ELEMENT_NORMAL"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("");
-          return true;
-        }
-        return false;
-      },
+      name: t("COPY_IMAGE_REFERENCE"),
+      checkCallback: copyReference(""),
     });
 
     this.addCommand({
       id: "insert-link-to-element-group",
       name: t("INSERT_LINK_TO_ELEMENT_GROUP"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("group=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("group="),
     });
 
     this.addCommand({
       id: "insert-link-to-element-frame",
       name: t("INSERT_LINK_TO_ELEMENT_FRAME"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("frame=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("frame="),
     });
 
     this.addCommand({
       id: "insert-link-to-element-frame-clipped",
       name: t("INSERT_LINK_TO_ELEMENT_FRAME_CLIPPED"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
-        const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("clippedframe=");
-          return true;
-        }
-        return false;
-      },
+      checkCallback: copyReference("clippedframe="),
     });
 
     this.addCommand({
       id: "insert-link-to-element-area",
       name: t("INSERT_LINK_TO_ELEMENT_AREA"),
-      checkCallback: (checking: boolean) => {
-        if (checking) {
-          return Boolean(
-            this.app.workspace.getActiveViewOfType(ExcalidrawView),
-          );
-        }
+      checkCallback: copyReference("area="),
+    });
+
+    this.addCommand({
+      id: "insert-link-to-element-area-clipped",
+      name: t("INSERT_LINK_TO_ELEMENT_AREA_CLIPPED"),
+      checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        if (view) {
-          view.copyLinkToSelectedElementToClipboard("area=");
-          return true;
-        }
-        return false;
+        if (!view?.excalidrawAPI || !getSelectedClippedAreaShape(view.getViewSelectedElements(false))) return false;
+        if (!checking) view.copyLinkToSelectedElementToClipboard(CLIPPED_AREA_PREFIX);
+        return true;
       },
     });
 
@@ -1665,6 +1625,8 @@ export class CommandManager {
       },
     });
 
+    const isImageElement = (element: ExcalidrawElement) => element.type === "image";
+
     this.addCommand({
       id: "crop-image",
       name: t("CROP_IMAGE"),
@@ -1673,48 +1635,8 @@ export class CommandManager {
           this.app.workspace.getActiveViewOfType(ExcalidrawView);
         const markdownView =
           this.app.workspace.getActiveViewOfType(MarkdownView);
-        type CanvasNodeLike = {
-          //2026.05.15
-          nodeEl: {
-            hasClass(className: string): boolean;
-          };
-          file?: TFile;
-          url?: string;
-          child?: View;
-          canvas: {
-            createFileNode(options: {
-              pos: { x: number; y: number };
-              file: TFile;
-            }): void;
-          };
-          setFile(file: TFile): void;
-          x: number;
-          y: number;
-          width: number;
-        };
-        type CanvasViewLike = View & {
-          getViewType(): string;
-          file: TFile;
-          canvas: {
-            nodes: CanvasNodeLike[];
-          };
-        };
-        const activeView = this.app.workspace.getMostRecentLeaf()?.view;
-        const isCanvasViewLike = (
-          view: typeof activeView,
-        ): view is CanvasViewLike =>
-          Boolean(
-            view &&
-            view.getViewType() === "canvas" &&
-            "canvas" in view &&
-            Array.isArray(
-              (view as { canvas?: { nodes?: CanvasNodeLike[] } }).canvas?.nodes,
-            ),
-          );
-        const canvasView = isCanvasViewLike(activeView)
-          ? activeView
-          : undefined;
-        const isCanvas = canvasView && canvasView.getViewType() === "canvas";
+        const canvasView = this.app.workspace.getMostRecentLeaf()?.view;
+        const isCanvas = isCanvasView(canvasView);
         if (!excalidrawView && !markdownView && !isCanvas) {
           return false;
         }
@@ -1723,12 +1645,9 @@ export class CommandManager {
           if (!excalidrawView.excalidrawAPI) {
             return false;
           }
-          const embeddables = excalidrawView
-            .getViewSelectedElements()
-            .filter((el) => el.type === "embeddable");
-          const imageEls = excalidrawView
-            .getViewSelectedElements()
-            .filter((el) => el.type === "image");
+          const selected = excalidrawView.getViewSelectedElements();
+          const embeddables = selected.filter((el) => el.type === "embeddable");
+          const imageEls = selected.filter(isImageElement);
           const isPDF =
             imageEls.length === 0 &&
             embeddables.length === 1 &&
@@ -1794,13 +1713,8 @@ export class CommandManager {
           })();
         }
 
-        const carveout = async (
-          isFile: boolean,
-          sourceFile: TFile,
-          imageFile: TFile,
-          imageURL: string,
-          replacer: (link: string, file?: TFile, size?: string | null) => void,
-          ref?: string,
+        const carveout: ImageCarveout = async (
+          isFile, sourceFile, imageFile, imageURL, replacer, ref,
         ) => {
           const ea = getEA();
           const imageID = await ea.addImage(
@@ -1857,109 +1771,14 @@ export class CommandManager {
         };
 
         if (isCanvas) {
-          const selectedNodes: CanvasNodeLike[] = [];
-          canvasView.canvas.nodes.forEach((node: CanvasNodeLike) => {
-            if (node.nodeEl.hasClass("is-focused")) {
-              selectedNodes.push(node);
-            }
-          });
-          if (selectedNodes.length !== 1) {
-            return false;
-          }
-          const node = selectedNodes[0];
-          let extension = "";
-          let isExcalidraw = false;
-          if (node.file) {
-            extension = node.file.extension;
-            isExcalidraw = this.isExcalidrawFile(node.file);
-          }
-          if (node.url) {
-            extension = getURLImageExtension(node.url);
-          }
-          const page =
-            extension === "pdf"
-              ? getActivePDFPageNumberFromPDFView(node?.child)
-              : undefined;
-          if (!page && !IMAGE_TYPES.contains(extension) && !isExcalidraw) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-
-          const replacer = (link: string, file: TFile) => {
-            if (node.file) {
-              if (node.file.extension === "pdf") {
-                node.canvas.createFileNode({
-                  pos: { x: node.x + node.width + 10, y: node.y },
-                  file,
-                });
-              } else {
-                node.setFile(file);
-              }
-            }
-            if (node.url) {
-              node.canvas.createFileNode({
-                pos: { x: node.x + 20, y: node.y + 20 },
-                file,
-              });
-            }
-          };
-          void carveout(
-            Boolean(node.file),
-            canvasView.file,
-            node.file,
-            node.url,
-            replacer,
-            page ? `page=${page}` : undefined,
-          );
+          const result = this.handleCanvasImage(canvasView, checking, carveout);
+          if (result !== undefined) return result;
         }
 
         if (markdownView) {
-          const editor = markdownView.editor;
-          const cursor = editor.getCursor();
-          const line = editor.getLine(cursor.line);
-          const parts = REGEX_LINK.getResList(line);
-          if (parts.length === 0) {
-            return false;
-          }
-          let imgpath = REGEX_LINK.getLink(parts[0]);
-          const isWikilink = REGEX_LINK.isWikiLink(parts[0]);
-          let alias = REGEX_LINK.getAliasOrLink(parts[0]);
-          if (alias === imgpath) {
-            alias = null;
-          }
-          imgpath = decodeURI(imgpath);
-          const imagePathParts = imgpath.split("#");
-          const hasRef = imagePathParts.length === 2;
-          const imageFile = this.app.metadataCache.getFirstLinkpathDest(
-            hasRef ? imagePathParts[0] : imgpath,
-            markdownView.file.path,
-          );
-          const isFile = imageFile && imageFile instanceof TFile;
-          const isExcalidraw = isFile
-            ? this.isExcalidrawFile(imageFile)
-            : false;
-          let imagepath = isFile ? imageFile.path : "";
-          let extension = isFile ? imageFile.extension : "";
-          if (imgpath.match(/^https?|file/)) {
-            imagepath = imgpath;
-            extension = getURLImageExtension(imgpath);
-          }
-          if (imagepath === "") {
-            return false;
-          }
-          if (
-            extension !== "pdf" &&
-            !IMAGE_TYPES.contains(extension) &&
-            !isExcalidraw
-          ) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-          const ref = imagePathParts[1];
+          const target = this.getMarkdownImageTarget(markdownView, checking);
+          if (typeof target === "boolean") return target;
+          const { editor, cursor, line, parts, isWikilink, alias, imageFile, isFile, imagepath, ref } = target;
           const replacer = (link: string) => {
             const lineparts = line.split(parts[0].value[0]);
             const pdfLink =
@@ -2006,58 +1825,14 @@ export class CommandManager {
       checkCallback: (checking: boolean) => {
         const markdownView =
           this.app.workspace.getActiveViewOfType(MarkdownView);
-        type CanvasNodeLike = {
-          nodeEl: {
-            hasClass(className: string): boolean;
-          };
-          file?: TFile;
-          url?: string;
-          child?: View;
-          canvas: {
-            createFileNode(options: {
-              pos: { x: number; y: number };
-              file: TFile;
-            }): void;
-          };
-          setFile(file: TFile): void;
-          x: number;
-          y: number;
-          width: number;
-        };
-        type CanvasViewLike = View & {
-          getViewType(): string;
-          file: TFile;
-          canvas: {
-            nodes: CanvasNodeLike[];
-          };
-        };
-        const activeView = this.app.workspace.getMostRecentLeaf()?.view;
-        const isCanvasViewLike = (
-          view: typeof activeView,
-        ): view is CanvasViewLike =>
-          Boolean(
-            view &&
-            view.getViewType() === "canvas" &&
-            "canvas" in view &&
-            Array.isArray(
-              (view as { canvas?: { nodes?: CanvasNodeLike[] } }).canvas?.nodes,
-            ),
-          );
-        const canvasView = isCanvasViewLike(activeView)
-          ? activeView
-          : undefined;
-        const isCanvas = canvasView && canvasView.getViewType() === "canvas";
+        const canvasView = this.app.workspace.getMostRecentLeaf()?.view;
+        const isCanvas = isCanvasView(canvasView);
         if (!markdownView && !isCanvas) {
           return false;
         }
 
-        const carveout = async (
-          isFile: boolean,
-          sourceFile: TFile,
-          imageFile: TFile,
-          imageURL: string,
-          replacer: (link: string, file?: TFile, size?: string | null) => void,
-          ref?: string,
+        const carveout: ImageCarveout = async (
+          isFile, sourceFile, imageFile, imageURL, replacer, ref,
         ) => {
           const ea = getEA();
           const imageID = await ea.addImage(
@@ -2147,109 +1922,14 @@ export class CommandManager {
         };
 
         if (isCanvas) {
-          const selectedNodes: CanvasNodeLike[] = [];
-          canvasView.canvas.nodes.forEach((node: CanvasNodeLike) => {
-            if (node.nodeEl.hasClass("is-focused")) {
-              selectedNodes.push(node);
-            }
-          });
-          if (selectedNodes.length !== 1) {
-            return false;
-          }
-          const node = selectedNodes[0];
-          let extension = "";
-          let isExcalidraw = false;
-          if (node.file) {
-            extension = node.file.extension;
-            isExcalidraw = this.isExcalidrawFile(node.file);
-          }
-          if (node.url) {
-            extension = getURLImageExtension(node.url);
-          }
-          const page =
-            extension === "pdf"
-              ? getActivePDFPageNumberFromPDFView(node?.child)
-              : undefined;
-          if (!page && !IMAGE_TYPES.contains(extension) && !isExcalidraw) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-
-          const replacer = (link: string, file: TFile) => {
-            if (node.file) {
-              if (node.file.extension === "pdf") {
-                node.canvas.createFileNode({
-                  pos: { x: node.x + node.width + 10, y: node.y },
-                  file,
-                });
-              } else {
-                node.setFile(file);
-              }
-            }
-            if (node.url) {
-              node.canvas.createFileNode({
-                pos: { x: node.x + 20, y: node.y + 20 },
-                file,
-              });
-            }
-          };
-          void carveout(
-            Boolean(node.file),
-            canvasView.file,
-            node.file,
-            node.url,
-            replacer,
-            page ? `page=${page}` : undefined,
-          );
+          const result = this.handleCanvasImage(canvasView, checking, carveout);
+          if (result !== undefined) return result;
         }
 
         if (markdownView) {
-          const editor = markdownView.editor;
-          const cursor = editor.getCursor();
-          const line = editor.getLine(cursor.line);
-          const parts = REGEX_LINK.getResList(line);
-          if (parts.length === 0) {
-            return false;
-          }
-          let imgpath = REGEX_LINK.getLink(parts[0]);
-          const isWikilink = REGEX_LINK.isWikiLink(parts[0]);
-          let alias = REGEX_LINK.getAliasOrLink(parts[0]);
-          if (alias === imgpath) {
-            alias = null;
-          }
-          imgpath = decodeURI(imgpath);
-          const imagePathParts = imgpath.split("#");
-          const hasRef = imagePathParts.length === 2;
-          const imageFile = this.app.metadataCache.getFirstLinkpathDest(
-            hasRef ? imagePathParts[0] : imgpath,
-            markdownView.file.path,
-          );
-          const isFile = imageFile && imageFile instanceof TFile;
-          const isExcalidraw = isFile
-            ? this.isExcalidrawFile(imageFile)
-            : false;
-          let imagepath = isFile ? imageFile.path : "";
-          let extension = isFile ? imageFile.extension : "";
-          if (imgpath.match(/^https?|file/)) {
-            imagepath = imgpath;
-            extension = getURLImageExtension(imgpath);
-          }
-          if (imagepath === "") {
-            return false;
-          }
-          if (
-            extension !== "pdf" &&
-            !IMAGE_TYPES.contains(extension) &&
-            !isExcalidraw
-          ) {
-            return false;
-          }
-          if (checking) {
-            return true;
-          }
-          const ref = imagePathParts[1];
+          const target = this.getMarkdownImageTarget(markdownView, checking);
+          if (typeof target === "boolean") return target;
+          const { editor, cursor, line, parts, isWikilink, alias, imageFile, isFile, imagepath, ref } = target;
           const replacer = (link: string, _: TFile, size: string) => {
             const lineparts = line.split(parts[0].value[0]);
             const pdfLink =
@@ -2339,23 +2019,17 @@ export class CommandManager {
       name: t("REFRESH_SCENE_IMAGES"),
       checkCallback: (checking: boolean) => {
         const view = this.app.workspace.getActiveViewOfType(ExcalidrawView);
-        const images = view
-          ?.getViewElements()
-          .filter((element) => element.type === "image");
-        if (!view?.excalidrawAPI || !images?.length) {
-          return false;
-        }
-        if (!checking) {
-          const selected = view.getViewSelectedElements();
-          const targets: ExcalidrawImageElement[] =
-            selected.length === 1 && selected[0].type === "image"
-              ? [selected[0]]
-              : images;
-          const fileIDs = new Set(
-            targets.map((element) => element.fileId),
-          );
-          void view.loadSceneFiles(false, fileIDs, undefined, fileIDs);
-        }
+        if (!view?.excalidrawAPI) return false;
+        const elements = view.getViewElements();
+        if (checking) return elements.some(isImageElement);
+        const images = elements.filter(isImageElement);
+        if (!images.length) return false;
+        const selected = view.getViewSelectedElements();
+        const targets = selected.length === 1 && selected[0].type === "image"
+          ? [selected[0]]
+          : images;
+        const fileIDs = new Set(targets.map((element) => element.fileId));
+        void view.loadSceneFiles(false, fileIDs, undefined, fileIDs);
         return true;
       },
     });
@@ -2639,14 +2313,168 @@ export class CommandManager {
       name: t("CONVERT_EXCALIDRAW"),
       checkCallback: (checking) => {
         if (checking) {
-          const files = this.app.vault
-            .getFiles()
-            .filter((f) => f.extension == "excalidraw");
-          return files.length > 0;
+          return this.app.vault.getFiles().some((f) => f.extension === "excalidraw");
         }
         void this.plugin.convertExcalidrawToMD();
         return true;
       },
     });
   }
+
+  /** Return eligibility for palette checks and the first link's edit context for execution. */
+  private getMarkdownImageTarget(markdownView: MarkdownView, checking: boolean) {
+    const editor = markdownView.editor;
+    const cursor = editor.getCursor();
+    const line = editor.getLine(cursor.line);
+    const parts = REGEX_LINK.getResList(line);
+    if (parts.length === 0) {
+      return false;
+    }
+    let imgpath = REGEX_LINK.getLink(parts[0]);
+    const isWikilink = REGEX_LINK.isWikiLink(parts[0]);
+    let alias = REGEX_LINK.getAliasOrLink(parts[0]);
+    if (alias === imgpath) {
+      alias = null;
+    }
+    imgpath = decodeURI(imgpath);
+    const imagePathParts = imgpath.split("#");
+    const hasRef = imagePathParts.length === 2;
+    const imageFile = this.app.metadataCache.getFirstLinkpathDest(
+      hasRef ? imagePathParts[0] : imgpath,
+      markdownView.file.path,
+    );
+    const isFile = imageFile && imageFile instanceof TFile;
+    const isExcalidraw = isFile
+      ? this.isExcalidrawFile(imageFile)
+      : false;
+    let imagepath = isFile ? imageFile.path : "";
+    let extension = isFile ? imageFile.extension : "";
+    if (imgpath.match(/^https?|file/)) {
+      imagepath = imgpath;
+      extension = getURLImageExtension(imgpath);
+    }
+    if (imagepath === "") {
+      return false;
+    }
+    if (
+      extension !== "pdf" &&
+      !IMAGE_TYPES.contains(extension) &&
+      !isExcalidraw
+    ) {
+      return false;
+    }
+    if (checking) return true;
+    return {
+      editor, cursor, line, parts, isWikilink, alias, imageFile, isFile, imagepath, ref: imagePathParts[1],
+    };
+  }
+
+  /** Check a single focused Canvas node, and only start the selected action on execution. */
+  private handleCanvasImage(
+    canvasView: CanvasViewLike,
+    checking: boolean,
+    carveout: ImageCarveout,
+  ): boolean | void {
+    const selectedNodes: CanvasNodeLike[] = [];
+    canvasView.canvas.nodes.forEach((node: CanvasNodeLike) => {
+      if (node.nodeEl.hasClass("is-focused")) {
+        selectedNodes.push(node);
+      }
+    });
+    if (selectedNodes.length !== 1) {
+      return false;
+    }
+    const node = selectedNodes[0];
+    let extension = "";
+    let isExcalidraw = false;
+    if (node.file) {
+      extension = node.file.extension;
+      isExcalidraw = this.isExcalidrawFile(node.file);
+    }
+    if (node.url) {
+      extension = getURLImageExtension(node.url);
+    }
+    const page =
+      extension === "pdf"
+        ? getActivePDFPageNumberFromPDFView(node?.child)
+        : undefined;
+    if (!page && !IMAGE_TYPES.contains(extension) && !isExcalidraw) {
+      return false;
+    }
+    if (checking) {
+      return true;
+    }
+
+    const replacer = (link: string, file: TFile) => {
+      if (node.file) {
+        if (node.file.extension === "pdf") {
+          node.canvas.createFileNode({
+            pos: { x: node.x + node.width + 10, y: node.y },
+            file,
+          });
+        } else {
+          node.setFile(file);
+        }
+      }
+      if (node.url) {
+        node.canvas.createFileNode({
+          pos: { x: node.x + 20, y: node.y + 20 },
+          file,
+        });
+      }
+    };
+    void carveout(
+      Boolean(node.file),
+      canvasView.file,
+      node.file,
+      node.url,
+      replacer,
+      page ? `page=${page}` : undefined,
+    );
+  }
+}
+
+type CanvasNodeLike = {
+  nodeEl: {
+    hasClass(className: string): boolean;
+  };
+  file?: TFile;
+  url?: string;
+  child?: View;
+  canvas: {
+    createFileNode(options: {
+      pos: { x: number; y: number };
+      file: TFile;
+    }): void;
+  };
+  setFile(file: TFile): void;
+  x: number;
+  y: number;
+  width: number;
+};
+type CanvasViewLike = View & {
+  getViewType(): string;
+  file: TFile;
+  canvas: {
+    nodes: CanvasNodeLike[];
+  };
+};
+
+type ImageCarveout = (
+  isFile: boolean,
+  sourceFile: TFile,
+  imageFile: TFile,
+  imageURL: string,
+  replacer: (link: string, file?: TFile, size?: string | null) => void,
+  ref?: string,
+) => Promise<void>;
+
+/** Canvas is an unpublished API. Retain the command's node-list guard. */
+function isCanvasView(view: View | undefined): view is CanvasViewLike {
+  return Boolean(
+    view &&
+    view.getViewType() === "canvas" &&
+    "canvas" in view &&
+    Array.isArray((view as CanvasViewLike).canvas?.nodes),
+  );
 }

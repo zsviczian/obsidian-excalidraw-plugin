@@ -1,5 +1,5 @@
 /** Bounded centerline sampling uses the same Rough.js curve as the fork's collision geometry. */
-import { RoughGenerator } from "roughjs/bin/generator";
+import { curve } from "roughjs/bin/renderer";
 import type { ExcalidrawElement, ExcalidrawLinearElement, ExcalidrawLineElement, ExcalidrawFreeDrawElement } from "@zsviczian/excalidraw/types/element/src/types";
 import type { Packages } from "src/types/types";
 import { segmentDistance } from "src/shared/svgToExcalidraw/pathGeometry";
@@ -48,9 +48,16 @@ export function strokeCenterline(element: StrokeElement, runtime: NonNullable<Pa
   };
   if (element.type === "line" && element.roundness) {
     // Matches generateLinearCollisionShape: remove rough jitter, retain the exact spline model.
-    const ops = new RoughGenerator().curve(element.points.map((p): StrokePoint => [p[0], p[1]]), {
+    // Pass the resolved Rough.js defaults directly to its curve renderer. This
+    // avoids retaining unrelated generators and fill algorithms. The renderer
+    // attaches a randomizer to this options object, so it must be fresh per call.
+    const ops = curve(element.points.map((p): StrokePoint => [p[0], p[1]]), {
       seed: element.seed, roughness: 0, preserveVertices: true, disableMultiStroke: true, disableMultiStrokeFill: true,
-    }).sets[0].ops.slice(0, element.points.length);
+      maxRandomnessOffset: 2, bowing: 1, stroke: "#000", strokeWidth: 1,
+      curveTightness: 0, curveFitting: 0.95, curveStepCount: 9, fillStyle: "hachure",
+      fillWeight: -1, hachureAngle: -41, hachureGap: -1, dashOffset: -1,
+      dashGap: -1, zigzagOffset: -1, fillShapeRoughnessGain: 0.8,
+    }).ops.slice(0, element.points.length);
     let previous: StrokePoint;
     for (const op of ops) {
       if (op.op === "move") { previous = [op.data[0], op.data[1]]; push(previous); }

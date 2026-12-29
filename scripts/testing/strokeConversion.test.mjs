@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { bundleEntry } from './bundleEntry.mjs';
 import { sourceHarness } from './sourceHarness.mjs';
 const require = createRequire(import.meta.url), rough = require('roughjs');
+const { curve } = await bundleEntry('export { curve } from "roughjs/bin/renderer";');
 const graph = sourceHarness({
-  'roughjs/bin/generator': { RoughGenerator: rough.generator().constructor },
+  'roughjs/bin/renderer': { curve },
   './excalidrawElementUtils': { cloneElement: e => ({ ...structuredClone(e), version: e.version + 1 }) },
 });
 const { convertWorkbenchStroke } = await graph.importModule('src/utils/strokeConversion.ts');

@@ -152,21 +152,44 @@ export class StencilLibraryManager {
   public async renameResourceStencil(path: string | undefined, id: string, name: string): Promise<void> {
     const title = name.trim();
     if (!title) throw Error("Stencil name is empty");
-    const rename = (items: LibraryItems): LibraryItems => {
+    await this.editResourceStencils(path, items => {
       const matching = items.filter(item => item.id === id);
       if (matching.length !== 1) throw Error("Stencil no longer has a unique match in its library");
       if (matching[0].name === title) return items;
       return items.map(item => item.id === id ? { ...item, name: title } : item);
+    });
+  }
+
+  /** Remove selected stencil IDs in one write to their owning library. */
+  public async deleteResourceStencils(path: string | undefined, ids: readonly string[], active?: () => boolean): Promise<void> {
+    if (!ids.length) return;
+    const selected = new Set(ids);
+    await this.editResourceStencils(path, items => {
+      const removed = new Set<string>();
+      const remaining = items.filter(item => {
+        if (!selected.has(item.id)) return true;
+        if (removed.has(item.id)) throw Error("Stencil no longer has a unique match in its library");
+        removed.add(item.id);
+        return false;
+      });
+      return removed.size ? remaining : items;
+    }, active);
+  }
+
+  private async editResourceStencils(path: string | undefined, edit: (items: LibraryItems) => LibraryItems, active?: () => boolean): Promise<void> {
+    const update = (items: LibraryItems) => {
+      if (active && !active()) throw Error("Stencil library target retired");
+      return edit(items);
     };
     if (path === undefined) {
       await this.queueSave(async () => {
         if (this.plugin.settings.libraryStorageMode !== "data-json") throw Error("Stencil storage changed");
         const data = this.plugin.getLegacyStencilLibrary();
         const items = getLibraryItems(data);
-        const renamed = rename(items);
-        if (renamed === items) return;
-        await this.plugin.setLegacyStencilLibrary(this.withLibraryItems(data, renamed));
-        await this.updateLibrariesInOpenViews(restoreLibraryItems(renamed, "unpublished"));
+        const updated = update(items);
+        if (updated === items) return;
+        await this.plugin.setLegacyStencilLibrary(this.withLibraryItems(data, updated));
+        await this.updateLibrariesInOpenViews(restoreLibraryItems(updated, "unpublished"));
       });
       return;
     }
@@ -177,8 +200,8 @@ export class StencilLibraryManager {
       await vault.process(file, raw => {
         const data = this.parseLibrary(raw);
         const items = getLibraryItems(data);
-        const renamed = rename(items);
-        return renamed === items ? raw : JSON.stringify(this.withLibraryItems(data, renamed), null, 2);
+        const updated = update(items);
+        return updated === items ? raw : JSON.stringify(this.withLibraryItems(data, updated), null, 2);
       });
     }, path);
   }

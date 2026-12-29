@@ -1,7 +1,9 @@
 import { Component, MarkdownRenderChild, Menu, Notice, setIcon, setTooltip } from "obsidian";
-import { getEmbeddedFilenameParts } from "src/utils/embeddedFilenameParts";
+import { getDrawingPreviewParts } from "src/utils/drawingPreviewLink";
+import { encodeFrameName, resolveFrameReference } from "src/utils/frameReference";
 import { getEmbedDimensions, rewriteEmbedDimensions } from "../editor/embedDimensions";
 import type { DrawingEmbedActions, EmbedSourceBinding } from "src/types/drawingEmbedTypes";
+import type { DrawingFrameChoice, DrawingFrameReference } from "src/types/frameTypes";
 import { DrawingEmbedPreviewModal } from "src/shared/Dialogs/DrawingEmbedPreviewModal";
 import { t } from "src/lang/helpers";
 import { removeStyle, setStyle } from "src/utils/styleUtils";
@@ -118,8 +120,17 @@ export class DrawingEmbedControls extends MarkdownRenderChild {
       setIcon(element, icon);
       if (action === "preview") labelDrawingEmbedControl(element, label);
       else setTooltip(element, label);
-      owner.registerDomEvent(element, "pointerdown", event => event.stopPropagation());
-      owner.registerDomEvent(element, "click", event => { event.preventDefault(); event.stopPropagation(); callback(event); });
+      const dismissFrameMenu = () => { if (action !== "frame") this.frameMenu?.hide(); };
+      owner.registerDomEvent(element, "pointerdown", event => {
+        event.stopPropagation();
+        dismissFrameMenu();
+      });
+      owner.registerDomEvent(element, "click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissFrameMenu();
+        callback(event);
+      });
       return element;
     };
     button("preview", "expand", t("EMBED_PREVIEW_TITLE"), event => {
@@ -137,22 +148,41 @@ export class DrawingEmbedControls extends MarkdownRenderChild {
           if (!this.current()) return;
           this.padding?.close(false); this.finish(false); this.frameMenu?.hide();
           const menu = this.frameMenu = new Menu(); menu.setUseNativeMenu(false);
-          const parts = getEmbeddedFilenameParts(this.actions.target), ref = parts.blockref ?? parts.sectionref;
-          const choose = (reference: string | null) => { if (!this.current() || !this.source.replaceFrame(reference)) this.changed(); };
+          const parts = getDrawingPreviewParts(this.actions.target), ref = parts.blockref ?? parts.sectionref;
+          const explicit = parts.hasFrameref || parts.hasClippedFrameref;
+          const frames = this.actions.frames;
+          const selected = explicit && ref ? resolveFrameReference(ref, frames) : undefined;
+          const namedReference = (frame: DrawingFrameChoice): DrawingFrameReference | null => {
+            const encoded = encodeFrameName(frame.name, !this.source.text.startsWith("![["));
+            return encoded && resolveFrameReference(encoded, frames) === frame ? { name: frame.name } : null;
+          };
+          const choose = (reference: DrawingFrameReference | null) => { if (!this.current() || !this.source.replaceFrame(reference)) this.changed(); };
           menu.addItem(item => item.setTitle(t("FRAME_DEFAULT")).setChecked(!parts.hasBlockref && !parts.hasSectionref || ref === "as-image").onClick(() => choose(null)));
           menu.addItem(item => item.setTitle(t("FRAME_WHOLE")).setChecked(parts.hasFrameref && ref === "").onClick(() => choose("")));
           menu.addSeparator();
           for (const frame of this.actions.frames) {
             const label = frame.name?.trim() ? frame.name : `${t(frame.marker ? "FRAME_UNNAMED_MARKER" : "FRAME_UNNAMED")} (${frame.id})`;
-            menu.addItem(item => item.setTitle(label).setChecked((parts.hasFrameref || parts.hasClippedFrameref) && (ref === frame.id || ref === frame.name)).onClick(() => choose(frame.reference)));
+            menu.addItem(item => item.setTitle(label).setChecked(frame === selected).onClick(() => choose(namedReference(frame) ?? frame.reference)));
+          }
+          if (selected) {
+            menu.addSeparator();
+            menu.addItem(item => item.setTitle(t("EMBED_CLIP_TO_FRAME")).setChecked(parts.hasClippedFrameref).onClick(() => {
+              if (!this.current() || !this.source.replaceFrame(undefined, !parts.hasClippedFrameref)) this.changed();
+            }));
+            const name = namedReference(selected);
+            if (name && selected.name !== selected.id) {
+              const byName = selected.id !== ref;
+              menu.addItem(item => item.setTitle(t("EMBED_REFERENCE_FRAME_BY_NAME")).setChecked(byName)
+                .onClick(() => choose(byName ? selected.reference : name)));
+            }
           }
           menu.onHide(() => { if (this.frameMenu === menu) this.frameMenu = null; });
           const bounds = picker.getBoundingClientRect(); menu.showAtPosition({ x: bounds.left, y: bounds.bottom }, doc);
         });
       }
       if (this.actions.padding && this.source.replacePadding) {
-        const area = getEmbeddedFilenameParts(this.actions.target).hasArearef;
-        const padding = button("padding", area ? "square-dot" : "box-select", t(area ? "PREVIEW_AREA_EXPANSION" : "PREVIEW_OUTER_PADDING"), () => {
+        const area = getDrawingPreviewParts(this.actions.target).hasArearef;
+        const padding = button("padding", area ? "square-dot" : "box-select", t("EMBED_AREA_SETTINGS"), () => {
           if (this.padding) { this.padding.close(true); return; }
           if (!this.current()) return;
           this.finish(false);
@@ -210,18 +240,23 @@ export class DrawingEmbedControls extends MarkdownRenderChild {
     if (!this.active || !frame.isConnected || (!this.toolbar && !this.handle)) return;
     let visual = this.visual?.getBoundingClientRect() ?? frame.getBoundingClientRect();
     if (this.toolbar) {
-      // Small previews need an in-flow row so the widget does not clip the toolbar.
-      const right = frame.closest(".cm-content, .markdown-preview-view")?.getBoundingClientRect().right ?? frame.ownerDocument.defaultView.innerWidth;
-      setStyle(frame, { "--excalidraw-embed-toolbar-width": `${Math.max(44, right - visual.left - 8)}px` });
+      const win = frame.ownerDocument.defaultView;
+      const column = frame.closest(".cm-content, .markdown-preview-view")?.getBoundingClientRect();
+      const right = column?.right ?? win.innerWidth;
+      // Touch controls are always visible, and CodeMirror table cells can clip overlays.
+      // Ordinary inline embeds must keep the same line height as the image alone.
+      const inFlow = !!frame.closest(".cm-table-widget, .is-mobile") || win.matchMedia("(hover: none), (pointer: coarse)").matches;
+      const left = inFlow ? visual.left : (column?.left ?? 0);
+      setStyle(frame, { "--excalidraw-embed-toolbar-width": `${Math.max(44, right - left - 8)}px` });
       const toolbar = this.toolbar.getBoundingClientRect();
-      frame.toggleClass("excalidraw-embed-controls-below", visual.width < toolbar.width + 8 || visual.height < toolbar.height + 8);
-      // The row changes the bounds immediately.
+      frame.toggleClass("excalidraw-embed-controls-below", inFlow && (visual.width < toolbar.width + 8 || visual.height < toolbar.height + 8));
       const bounds = frame.getBoundingClientRect();
       visual = this.visual?.getBoundingClientRect() ?? bounds;
       const top = frame.closest(".cm-scroller, .markdown-preview-view")?.getBoundingClientRect().top ?? 0;
+      const toolbarRight = Math.min(right - 4, Math.max(visual.left + toolbar.width, visual.right - 4));
       setStyle(frame, {
         "--excalidraw-embed-toolbar-row-width": `${toolbar.width}px`,
-        "--excalidraw-embed-toolbar-right": `${Math.max(0, bounds.right - visual.right + 4)}px`,
+        "--excalidraw-embed-toolbar-right": `${bounds.right - toolbarRight}px`,
         "--excalidraw-embed-control-top": `${Math.max(visual.top, top) - bounds.top + 4}px`,
       });
     }

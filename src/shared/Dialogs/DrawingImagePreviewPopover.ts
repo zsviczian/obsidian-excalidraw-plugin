@@ -3,9 +3,11 @@ import type { ExcalidrawFrameElement } from "@zsviczian/excalidraw/types/element
 import type ExcalidrawView from "src/view/ExcalidrawView";
 import type { EmbeddedFile } from "src/shared/EmbeddedFileLoader";
 import { getDrawingPreviewParts, rewriteDrawingPreviewLink, type DrawingPreviewChanges } from "src/utils/drawingPreviewLink";
+import { resolveFrameReference } from "src/utils/frameReference";
 import { FloatingModal } from "./FloatingModal";
 import { t } from "src/lang/helpers";
 import { OUTER_PADDING_MAX } from "src/utils/drawingPadding";
+import { setComponentVisibility } from "src/utils/styleUtils";
 
 /** Draft image-link controls: preview locally, then commit once after choosing scope. */
 export class DrawingImagePreviewPopover extends FloatingModal {
@@ -47,17 +49,27 @@ export class DrawingImagePreviewPopover extends FloatingModal {
     this.popup.createDiv({ cls: "setting-item-description", text: t("PREVIEW_CONFIGURE_HELP") });
     this.image = this.popup.createDiv({ cls: "excalidraw-drawing-preview-image" }).createEl("img", { attr: { alt: t("PREVIEW_VIEW") } });
     const parts = getDrawingPreviewParts(this.original), ref = parts.blockref ?? parts.sectionref;
+    const referencedFrame = (parts.hasFrameref || parts.hasClippedFrameref) ? resolveFrameReference(ref, this.frames) : undefined;
     const initialFrame = parts.hasFrameref && ref === "" ? "whole" :
       !(parts.hasBlockref || parts.hasSectionref) || ref === "as-image" ? "default" :
-        (parts.hasFrameref || parts.hasClippedFrameref) && this.frames.some(frame => frame.id === ref || frame.name === ref)
-          ? "frame:" + this.frames.find(frame => frame.id === ref || frame.name === ref).id : "current";
+        referencedFrame ? "frame:" + referencedFrame.id : "current";
     const paddingSetting = new Setting(this.popup);
     paddingSetting.settingEl.addClass("excalidraw-drawing-preview-padding");
+    let visibilityDraft: boolean | undefined;
+    const shapeSetting = parts.hasClippedArearef ? new Setting(this.popup).setName(t("CLIPPED_AREA_SHOW_SHAPE")).addToggle(toggle =>
+      toggle.setValue(!parts.hideShape).onChange(show => {
+        const hidden = !show;
+        visibilityDraft = hidden === Boolean(parts.hideShape) ? undefined : hidden;
+        if (visibilityDraft === undefined) delete this.changes.hideShape;
+        else this.changes.hideShape = visibilityDraft;
+        this.queuePreview();
+      })) : null;
     const updatePaddingLabel = () => {
       const next = getDrawingPreviewParts(rewriteDrawingPreviewLink(this.original, this.changes));
       const area = next.hasArearef;
+      if (shapeSetting !== null) setComponentVisibility(shapeSetting, Boolean(next.hasClippedArearef));
       paddingSetting.setName(t(area ? "PREVIEW_AREA_EXPANSION" : "PREVIEW_OUTER_PADDING"))
-        .setDesc(t(area ? "PREVIEW_AREA_HELP" : "PREVIEW_PADDING_HELP"));
+        .setDesc(t(area ? "PREVIEW_AREA_HELP" : next.hasClippedArearef ? "CLIPPED_AREA_PADDING_HELP" : "PREVIEW_PADDING_HELP"));
       paddingSetting.nameEl.empty();
       setIcon(paddingSetting.nameEl, area ? "square-dot" : "box-select");
       paddingSetting.nameEl.appendText(" " + t(area ? "PREVIEW_AREA_EXPANSION" : "PREVIEW_OUTER_PADDING"));
@@ -75,6 +87,8 @@ export class DrawingImagePreviewPopover extends FloatingModal {
       dropdown.setValue(initialFrame).onChange(value => {
         if (value === initialFrame) delete this.changes.frame;
         else this.changes.frame = value === "default" ? null : value === "whole" ? "" : value.slice(6);
+        if (value === initialFrame && visibilityDraft !== undefined) this.changes.hideShape = visibilityDraft;
+        else delete this.changes.hideShape;
         updatePaddingLabel(); this.queuePreview();
       });
     });
@@ -125,7 +139,9 @@ export class DrawingImagePreviewPopover extends FloatingModal {
       try {
         const result = await this.render(link);
         if (this.current() && generation === this.generation) { this.image.src = result.image.dataURL; }
-      } catch { /* The owned controller reports apply failures; a stale draft never writes. */ }
+      } catch {
+        if (this.current() && generation === this.generation) this.image.removeAttribute("src");
+      }
     })(); }, 300);
   }
 

@@ -183,34 +183,6 @@ export function createExcalidrawRootElement(
     };
   }, []);
 
-  const observer = React.useRef(
-    new ResizeObserver((entries) => {
-      if (!toolsPanelRef || !toolsPanelRef.current) {
-        return;
-      }
-      const { width, height } = entries[0].contentRect;
-      if (width === 0 || height === 0) {
-        return;
-      }
-      const dx = toolsPanelRef.current.onRightEdge
-        ? toolsPanelRef.current.previousWidth - width
-        : 0;
-      const dy = toolsPanelRef.current.onBottomEdge
-        ? toolsPanelRef.current.previousHeight - height
-        : 0;
-      toolsPanelRef.current.updatePosition(dy, dx);
-    }),
-  );
-
-  React.useEffect(() => {
-    if (toolsPanelRef?.current) {
-      observer.current.observe(toolsPanelRef.current.containerRef.current);
-    }
-    return () => {
-      //unobserve is done in ToolsPanel componentWillUnmount
-    };
-  }, [toolsPanelRef, observer]);
-
   //---------------------------------------------------------------------------------
   //---------------------------------------------------------------------------------
   // Render Excalidraw DIV
@@ -336,7 +308,7 @@ export function createExcalidrawRootElement(
         view.diagramToCode(),
         view.ttdDialogTrigger(),
       ),
-      view.renderToolsPanel(observer),
+      view.renderToolsPanel(),
     ),
   );
 }

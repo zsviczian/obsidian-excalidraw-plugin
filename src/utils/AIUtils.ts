@@ -2708,13 +2708,20 @@ export const extractCodeBlocks = (
   return result;
 };
 
-export const errorHTML = (message: string) => `<html>
+/** Renders provider errors as text for the published fork's HTML preview. */
+export const errorHTML = (message: string) => {
+  const text = message
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  return `<html>
   <body style="margin: 0; text-align: center">
   <div style="display: flex; align-items: center; justify-content: center; flex-direction: column; height: 100vh; padding: 0 60px">
     <div style="color:red">There was an error during generation</div>
-    </br>
-    </br>
-    <div>${message}</div>
+    <br>
+    <br>
+    <div>${text}</div>
   </div>
   </body>
   </html>`;
+};

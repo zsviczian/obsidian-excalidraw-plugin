@@ -300,6 +300,51 @@ async function exercise(c, drawingPath, library, catalog) {
     check(filter.getAttribute("aria-expanded") === "true" && filterOption("has-named-frames").parentElement.textContent.includes("2.29.4"),
       "The drawing facet was missing its requirement, or the popover closed after editing");
     filterOption("done").click();
+    search("");
+    const scroll = panel.querySelector(".excalidraw-resource-main");
+    const pageButton = key => scroll.querySelector(`button[aria-label="${plugin.getLabel(key)}"]`);
+    const firstResult = () => scroll.querySelector(".excalidraw-resource-body")?.getAttribute("aria-label");
+    const firstPage = firstResult();
+    const nextPage = pageButton("LUCIDE_NEXT");
+    check(nextPage && !nextPage.disabled && scroll.scrollHeight > scroll.clientHeight, "The resource pagination fixture does not span multiple pages");
+    // Reproduce a status bar that spans the width of the docked gallery.
+    const maxHeight = scroll.style.maxHeight;
+    scroll.style.maxHeight = "240px";
+    const pane = scroll.getBoundingClientRect();
+    const banner = doc.body.createDiv({ cls: "status-bar", text: "Status bar" });
+    Object.assign(banner.style, { position: "fixed", top: `${pane.bottom - 40}px`, bottom: "auto", right: "auto",
+      left: `${pane.left}px`, width: `${pane.width}px`, height: "40px", display: "block", pointerEvents: "auto", zIndex: "99" });
+    const unobstructed = button => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.bottom <= banner.getBoundingClientRect().top + 0.5 &&
+        button.contains(doc.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+    };
+    const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; };
+    const lastCard = () => [...scroll.querySelectorAll(".excalidraw-resource-card")].at(-1);
+    try {
+      toBottom();
+      check(nextPage.getBoundingClientRect().top >= lastCard().getBoundingClientRect().bottom && unobstructed(nextPage),
+        "Next page is not reachable below the results and above the status bar");
+      nextPage.click();
+      check(firstResult() && firstResult() !== firstPage, "Next page did not replace the first page");
+      toBottom();
+      const previousPage = pageButton("LUCIDE_PREVIOUS");
+      check(unobstructed(previousPage), "Previous page is covered by the status bar");
+      previousPage.click();
+      check(firstResult() === firstPage, "Previous page did not restore the first page");
+
+      search("chevron");
+      check(!nextPage.getClientRects().length && lastCard() && scroll.scrollHeight > scroll.clientHeight,
+        "The no-pagination fixture must have a scrollable single page");
+      toBottom();
+      const lastMenu = lastCard().querySelector(`button[aria-label="${plugin.getLabel("VR_ACTIONS")}"]`);
+      check(lastMenu && unobstructed(lastMenu), "The last card menu is covered when the pager is hidden");
+      lastMenu.click();
+      await c.waitFor(() => [...doc.querySelectorAll(".menu-item-title")].some(el => el.textContent === plugin.getLabel("VR_RESOURCE_INFO")),
+        "last resource menu opens with the status bar present");
+      controller.menu?.hide();
+    } finally { banner.remove(); scroll.style.maxHeight = maxHeight; }
+    search("Resource probe");
     toolbarButton("VR_SETTINGS").click();
     let settings;
     await c.waitFor(() => (settings = doc.querySelector(".excalidraw-resource-settings-modal")), "settings opens the compact editor");
@@ -444,6 +489,7 @@ async function exercise(c, drawingPath, library, catalog) {
     return { assertions: ["canvas button uses neighboring toolbar styling", "toolbar shares the search row at wide widths and wraps when narrow",
       "bulk filter actions change resource types and preserve their fine filters",
       "bulk favorite works without a playlist, and selection preserves the scene",
+      "bottom paging and the last card menu remain reachable above the status bar with or without a pager",
       "settings uses a paged compact editor and both background swatches",
       "context insertion remains available while the drawing saves, and bulk insertion has one undo",
       "frame pane shows the entire selection and follows the parent search results"] };
@@ -577,7 +623,7 @@ async function exercise(c, drawingPath, library, catalog) {
     check(plugin.visualResources.collections.state(stencilLocator).favorite && count() === before.size,
       "Renaming lost the favorite or inserted another stencil");
     const alternate = { ...sibling, id: "separate-library", name: "Separate stencil" };
-    await vault.create(libraryFolderPath + "/Other collection.excalidrawlib",
+    const otherLibrary = await vault.create(libraryFolderPath + "/Other collection.excalidrawlib",
       JSON.stringify({ ...library, libraryItems: [alternate] }));
     search("");
     await c.waitFor(() => cardFor(alternate.name), "both stencil libraries load");
@@ -593,13 +639,67 @@ async function exercise(c, drawingPath, library, catalog) {
     await c.waitFor(() => cardFor(alternate.name) && !cardFor(renamed.name), "selected library limits stencil results");
     await browse(plugin.getLabel("VR_ALL"));
     await c.waitFor(() => cardFor(alternate.name) && cardFor(renamed.name), "All resources brings back both libraries");
+    controller.show = function(menu, ...args) { return showMenu.call(this, menu.setUseNativeMenu(false), ...args); };
+    try {
+      const deleteDialog = async (trigger, labels) => {
+        trigger.click();
+        let action;
+        await c.waitFor(() => (action = [...doc.querySelectorAll(".menu-item-title")].find(el => el.textContent === plugin.getLabel("VR_DELETE"))),
+          "Delete is available in the resource action menu");
+        action.closest(".menu-item").click();
+        let dialog;
+        await c.waitFor(() => (dialog = [...doc.querySelectorAll(".modal")].find(el =>
+          el.textContent.includes(plugin.getLabel("VR_DELETE_RESOURCES_CONFIRM")))), "Delete asks for confirmation");
+        check(JSON.stringify([...dialog.querySelectorAll("li")].map(item => item.textContent)) === JSON.stringify(labels),
+          "Confirmation lists different resources from the action's targets");
+        return dialog;
+      };
+      const clickDialogButton = (dialog, label) => [...dialog.querySelectorAll("button")]
+        .find(button => button.textContent === plugin.getLabel(label)).click();
+      const readLibrary = async owner => (JSON.parse(await vault.read(owner))).libraryItems;
+      const single = () => cardFor(alternate.name).querySelector(".excalidraw-resource-actions button:last-child");
+      const singleLabels = [alternate.name + " · " + otherLibrary.path];
+      const cancelled = await deleteDialog(single(), singleLabels);
+      clickDialogButton(cancelled, "PROMPT_BUTTON_CANCEL");
+      check((await readLibrary(otherLibrary)).some(item => item.id === alternate.id), "Cancel removed a stencil");
+      clickDialogButton(await deleteDialog(single(), singleLabels), "VR_DELETE");
+      await c.waitFor(() => !cardFor(alternate.name), "individual Delete removes the stencil card");
+      check(vault.getFileByPath(otherLibrary.path) === otherLibrary && !(await readLibrary(otherLibrary)).length,
+        "Deleting the last stencil removed its library file or left the stencil in it");
+
+      const picture = await vault.create(root + "/Delete probe picture.svg", await vault.read(svg));
+      const drawing = await vault.create(root + "/Delete probe drawing.excalidraw.md", await vault.read(view.file));
+      plugin.settings.visualResources.filters = ["stencil", "image", "drawing"];
+      const selectionButton = panel.querySelector(`button[aria-label="${plugin.getLabel("VR_SELECT")}"]`);
+      selectionButton.click();
+      for (const name of [renamed.name, picture.basename, drawing.basename]) {
+        search(name);
+        let checkbox;
+        await c.waitFor(() => (checkbox = cardFor(name)?.querySelector(".excalidraw-resource-checkbox")), "select a mixed resource for deletion");
+        checkbox.click();
+      }
+      const selectedActions = panel.querySelector(".excalidraw-resource-selection button");
+      const labels = [renamed.name + " · " + file.path, picture.path, drawing.path];
+      clickDialogButton(await deleteDialog(selectedActions, labels), "PROMPT_BUTTON_CANCEL");
+      check(!selectedActions.disabled && vault.getFileByPath(picture.path) === picture && vault.getFileByPath(drawing.path) === drawing &&
+        (await readLibrary(file)).some(item => item.id === renamed.id), "Cancelling bulk Delete changed the selection or removed a source");
+      clickDialogButton(await deleteDialog(selectedActions, labels), "VR_DELETE");
+      await c.waitFor(() => !vault.getFileByPath(picture.path) && !vault.getFileByPath(drawing.path) && selectedActions.disabled,
+        "confirmed bulk Delete trashes both files and clears the deleted selection");
+      check((await readLibrary(file)).map(item => item.id).join() === sibling.id && vault.getFileByPath(svg.path) === svg,
+        "Bulk Delete failed to preserve the other stencil and file");
+      check(!plugin.visualResources.collections.state(stencilLocator).favorite, "The deleted stencil still has a visible favorite");
+      selectionButton.click();
+    } finally { controller.show = showMenu; }
     plugin.settings.visualResources = preferences;
     return { assertions: ["tall stencil thumbnail fits entirely", "drag inserts visible and editable text when rawText is empty",
       "one undo removes the stencil", "inline rename accepts Enter and cancels with Escape",
       "action menu rename preserves identity, elements and curation",
       "rename preserves search context, tile position and keyboard focus",
       "refresh and sort reuse loaded previews, while edits refresh only their own stencil",
-      "named library collections filter stencils and All resources restores them"] };
+      "named library collections filter stencils and All resources restores them",
+      "single and mixed bulk Delete show the exact targets and support cancellation",
+      "confirmed deletion removes stencil entries and vault files while preserving other resources and empty libraries"] };
   });
   await runCase("native:visual-resources:svg-strokes-and-curation", async () => {
     const resources = plugin.visualResources;

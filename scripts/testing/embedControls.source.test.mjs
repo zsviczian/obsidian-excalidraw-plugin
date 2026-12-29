@@ -5,6 +5,7 @@ import { embedTestDOM } from "./embedTestDOM.mjs";
 
 async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, paddingSource = true, frames = [], preference) {
   const dom = embedTestDOM(), notices = [], modals = [], writes = [], menus = [];
+  dom.window.matchMedia = () => ({ matches: false });
   class Menu {
     items = []; constructor() { menus.push(this); }
     setUseNativeMenu() { return this; } addSeparator() { return this; }
@@ -14,6 +15,7 @@ async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, pa
   let current = true, sourceCurrent = true, selects = 0, opens = 0;
   const graph = sourceHarness({ obsidian: { Menu, Component: dom.Component, MarkdownRenderChild: dom.MarkdownRenderChild, SliderComponent: class {}, Notice: class { constructor(text) { notices.push(text); } }, setIcon(element, icon) { element.icon = icon; }, setTooltip() {} },
     "src/lang/helpers": { t: key => key },
+    "src/utils/htmlUtils": { setElementHidden: (el, hidden) => el.toggleClass("excalidraw-display-none", hidden) },
     "src/utils/styleUtils": { setStyle: (el, values) => Object.assign(el.style, values), removeStyle: (el, keys) => { for (const key of keys) delete el.style[key]; } },
     "src/shared/Dialogs/DrawingEmbedPreviewModal": { DrawingEmbedPreviewModal: class { constructor(_app, _preview, _opener, close) { this.onClosed = close; modals.push(this); } open() { this.active = true; } close() { this.active = false; this.onClosed(); } } },
   });
@@ -22,8 +24,9 @@ async function fixture(text = "![[Map|Alias|180x130|left]]", padding = false, pa
   const image = frame.createEl("img", { cls: "excalidraw-embedded-img" }); image.bounds = { left: 0, top: 0, right: 180, bottom: 130, width: 180, height: 130 };
   const source = { text, isCurrent: () => sourceCurrent, replace: value => { if (!sourceCurrent) return false; writes.push(value); return true; }, select: () => { selects++; return sourceCurrent; } };
   if (paddingSource) source.replacePadding = () => true;
-  if (paddingSource) source.replaceFrame = reference => { if (!sourceCurrent) return false; writes.push(["frame", reference]); return true; };
-  const controls = new DrawingEmbedControls(frame, { app: {}, target: "Map", frames, isCurrent: () => current, openDrawing: () => opens++, getOpenTooltip: () => "configured open shortcuts", ...(padding ? { padding: { value: 10 } } : {}) }, source, preference); controls.load();
+  if (paddingSource) source.replaceFrame = (...choice) => { if (!sourceCurrent) return false; writes.push(["frame", ...choice]); return true; };
+  const target = text.slice(3).split(/[|\]]/)[0];
+  const controls = new DrawingEmbedControls(frame, { app: {}, target, frames, isCurrent: () => current, openDrawing: () => opens++, getOpenTooltip: () => "configured open shortcuts", ...(padding ? { padding: { value: 10 } } : {}) }, source, preference); controls.load();
   const handle = frame.querySelector(".excalidraw-embed-resize-handle"), toolbar = frame.querySelector(".excalidraw-embed-toolbar");
   handle.bounds = { left: 156, top: 106, right: 178, bottom: 128, width: 22, height: 22 };
   const buttons = toolbar.children.filter(element => element.tagName === "BUTTON");
@@ -98,6 +101,45 @@ test("padding toolbar action requires both an area-rendering capability and a wr
   }
 });
 
+test("another toolbar action dismisses the frame menu before running", async () => {
+  const f = await fixture(undefined, false, true, [{ id: "frame-a", reference: "frame-a", name: "Main" }]);
+  const button = action => f.buttons.find(element => element.getAttribute("data-excalidraw-embed-action") === action);
+  try {
+    button("frame").fire("click");
+    button("open").fire("pointerdown");
+    assert.equal(f.menus[0].hidden, true, "close the menu before native mouse handling");
+    assert.equal(f.opens(), 0, "pointer down does not activate the next action");
+    button("open").fire("click");
+    assert.equal(f.opens(), 1);
+
+    button("frame").fire("click");
+    button("edit").fire("click");
+    assert.equal(f.menus[1].hidden, true, "keyboard activation also closes the menu");
+    assert.equal(f.selects(), 1);
+    assert.deepEqual(f.writes, []);
+  } finally { f.close(); }
+});
+
+test("the frame picker offers a checked clipping option only for an explicit frame", async () => {
+  const frames = [{ id: "frame-a", reference: "frame-a", name: "Main" }];
+  for (const [fragment, checked] of [["#^frame=Main,padding=10", false], ["#^clippedframe=frame-a", true], ["#^frame=", undefined], ["", undefined]]) {
+    const f = await fixture(`![[Map${fragment}|200]]`, true, true, frames);
+    try {
+      f.buttons.find(button => button.getAttribute("data-excalidraw-embed-action") === "frame").fire("click");
+      const option = f.menus[0].items.find(item => item.title === "EMBED_CLIP_TO_FRAME");
+      assert.equal(option?.checked, checked);
+      if (option) {
+        option.click();
+        assert.deepEqual(f.writes, [["frame", undefined, !checked]]);
+        const byName = f.menus[0].items.find(item => item.title === "EMBED_REFERENCE_FRAME_BY_NAME");
+        assert.equal(byName.checked, !checked);
+        byName.click();
+        assert.deepEqual(f.writes[1], ["frame", checked ? { name: "Main" } : "frame-a"]);
+      }
+    } finally { f.close(); }
+  }
+});
+
 test("toolbar compatibility events cannot activate the surrounding native table cell", async () => {
   const f = await fixture();
   try {
@@ -160,6 +202,7 @@ test("keyboard resizing commits once on release, keeps shortcuts, and reset pres
 test("cancel and viewport changes restore controls to the visible image corner", async () => {
   const f = await fixture();
   try {
+    f.toolbar.bounds = { ...f.toolbar.bounds, width: 112, height: 28 };
     const originalFrame = { ...f.frame.bounds }, originalImage = { ...f.image.bounds };
     f.frame.getBoundingClientRect = () => f.frame.hasClass("excalidraw-embed-resizing") ? { ...originalFrame, right: 220, width: 220, bottom: 159, height: 159 } : originalFrame;
     f.image.getBoundingClientRect = () => f.frame.hasClass("excalidraw-embed-resizing") ? { ...originalImage, right: 220, width: 220, bottom: 159, height: 159 } : originalImage;
@@ -189,9 +232,10 @@ test("a full-width no-op retains percentage syntax and a replacement gesture use
   } finally { f.close(); }
 });
 
-test("late image sizing leaves the toolbar inside paint containment and remeasures the changed frame", async () => {
+test("table widgets retain an in-flow row when an image is too small for the toolbar", async () => {
   const f = await fixture();
   try {
+    f.frame.parentElement.addClass("cm-table-widget");
     f.toolbar.bounds = { ...f.toolbar.bounds, width: 142, height: 40 };
     f.frame.getBoundingClientRect = () => ({ ...f.frame.bounds, bottom: f.frame.hasClass("excalidraw-embed-controls-below") ? 170 : 130 });
     f.image.bounds = { ...f.image.bounds, bottom: 0, height: 0 };
@@ -206,4 +250,17 @@ test("late image sizing leaves the toolbar inside paint containment and remeasur
     observer.fire(); assert.equal(f.pendingFrames(), 1);
   } finally { f.close(); }
   assert.equal(f.pendingFrames(), 0); f.flushFrames();
+});
+
+test("a small desktop inline embed uses an overlay that starts at the image edge", async () => {
+  const f = await fixture();
+  try {
+    f.frame.parentElement.bounds.right = 700;
+    f.frame.bounds = { ...f.frame.bounds, width: 40, right: 40 };
+    f.image.bounds = { ...f.image.bounds, width: 40, right: 40 };
+    f.toolbar.bounds = { ...f.toolbar.bounds, width: 142, height: 40 };
+    f.frame.fire("load");
+    assert.equal(f.frame.hasClass("excalidraw-embed-controls-below"), false);
+    assert.equal(f.frame.style["--excalidraw-embed-toolbar-right"], "-102px");
+  } finally { f.close(); }
 });

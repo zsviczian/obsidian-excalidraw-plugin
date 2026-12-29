@@ -1,4 +1,6 @@
 /** Frame UI data contains no editor or plugin capability. */
+export type DrawingFrameReference = string | { name: string; markdown?: boolean };
+
 export interface DrawingFrameChoice {
   id: string;
   name: string | null;

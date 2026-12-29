@@ -17,6 +17,39 @@ I build this plugin as a labor of love. Curious about the philosophy behind it? 
 
 <div class="ex-coffee-div"><a href="${URLs.KO_FI_COM_ZSOLT}"><img src="${URLs.CDN_KO_FI_COM_CDN_KOFI3_PNG}" border="0" alt="Buy Me a Coffee at ko-fi.com"  height=45></a></div>
 `,
+"2.30.2": `
+## Obsidian 1.16 mobile fixes
+- Fullscreen correctly hides Obsidian’s mobile controls and restores them when you exit fullscreen or switch tabs. [#3131](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3131) [#3133](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3133)
+
+## Amazing new features
+- Image reference enhancements: [#3136](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3136)
+  - New type: **clippedarea**, including polygon areas.
+  - Markdown image preferences lets you choose between **frame** and **clippedframe**, and reference by id or name.
+  - "Set link alias" modal renamed to "Copy image reference". The modal now remembers your choices for each kind of selection.
+- New **Layer Manager** script by 🙏[@tryingET](${URLs.GITHUB_COM}/tryingET), to reorder, hide, or lock elements. Install it from the **Community Scripts**. [#3122](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3122) 
+- Support for extra-large PNG exports. Now you can save large scenes as full-size PNGs. [#3125](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3125)
+
+## Also improved
+- Drawing embeds pasted onto another canvas keep their 100% size anchor.
+- Embedded notes in drawings load their light and dark styling more reliably. [#3133](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3133)
+- Temporarily disable/enable context menu on mobile devices, available via the Obsidian Command Palette, is fixed. [#3132](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3132)
+`,
+"2.30.1": `
+## New and improved
+- **System fonts on desktop.** In **Configure fonts**, select **Allow system font access**, then **Manage system fonts** to add installed fonts to the picker. Drawings may use a fallback on devices missing the font, and you can opt in to embedding eligible fonts in SVG exports. [#3111](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3111)
+- **Delete visual resources.** Use **Delete** in the Visual Resource Manager to delete vault files or remove stencils from their libraries, individually or in a batch. [#3116](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3116)
+- **Insert the whole scene.** Choose **Whole scene** in **Insert Any File** or in the Visual Resource Manager’s frame list to insert the entire drawing even when it has a thumbnail frame. [#3109](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3109)
+- **Desktop layouts.** The Library sits below the action buttons in Desktop, Compact, and Tray. Desktop Tray also adds **Quick search** to the font picker.
+- **Narrow drawing panes.** Diamond, Line, and Sticky note are the first tools to move into **More tools** as the toolbar runs out of space, including in desktop Tray. [#13013](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/13013)
+
+## Fixed
+- Excalidraw fullscreen hides Obsidian’s native mobile controls until you exit. [#3131](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3131)
+- Visual Resource Manager includes bottom padding to stay clear of Obsidian’s status bar. [#3117](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3117)
+- Small inline drawing embeds keep their place in the surrounding text when the embed toolbar appears on desktop. [#3117](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3117)
+- Obsidian’s **Close** command (CMD/CTRL+W) saves edits to a Markdown image before closing its popout. [#3117](${URLs.GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_PULL}/3117)
+- Clicking an arrow label selects its arrow even when the label overlaps another shape, and Alt/Option-dragging a selected arrow by its label duplicates it. [#12957](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/12957)
+- Shape properties show the position and size of the current selection, including when you select individual elements within a group. [#13020](${URLs.GITHUB_COM_EXCALIDRAW_EXCALIDRAW_PULL}/13020)
+`,
 "2.30.0": `
 ${getYouTubeDiv("ocZ42aXcBMg")}
 

@@ -226,7 +226,7 @@ test("stencil moves keep empty files and can resume after source cleanup fails",
   } finally { globalThis.PLUGIN_VERSION = originalVersion; harness.close(); }
 });
 
-test("stencil rename changes only the owned item name in vault and legacy libraries", async () => {
+test("stencil edits preserve other items and their library ownership in vault and legacy storage", async () => {
   const harness = sourceHarness({ obsidian, "src/lang/helpers": t,
     "src/constants/constants": { restoreLibraryItems: items => items },
     "src/constants/safeUrls": { URLs: { GITHUB_COM_ZSVICZIAN_OBSIDIAN_EXCALIDRAW_PLUGIN_RELEASES_TAG: "release" } },
@@ -263,6 +263,21 @@ test("stencil rename changes only the owned item name in vault and legacy librar
     await manager.renameResourceStencil(undefined, stencil.id, "Legacy shape");
     assert.deepEqual(legacy, { type: "excalidrawlib", version: 2, custom: "keep", libraryItems: [{ ...stencil, name: "Legacy shape" }] });
     assert.equal((await manager.getResourceLibraries()).items[0].item.name, "Legacy shape");
+    await manager.deleteResourceStencils(undefined, [stencil.id]);
+    assert.deepEqual(legacy.libraryItems, []);
+    assert.equal(legacy.custom, "keep");
+
+    plugin.settings.libraryStorageMode = "vault";
+    await assert.rejects(manager.deleteResourceStencils(owner, [stencil.id], () => false), /retired/);
+    assert.equal((await read(owner)).libraryItems.length, 2);
+    await manager.deleteResourceStencils(owner, [stencil.id]);
+    assert.deepEqual(await read(owner), { ...edit, libraryItems: [remote] });
+    assert.deepEqual(await read(other), { ...edit, libraryItems: [stencil] });
+    await manager.deleteResourceStencils(other, [stencil.id]);
+    assert.deepEqual(await read(other), { ...edit, libraryItems: [] });
+    await manager.deleteResourceStencils(owner, [remote.id]);
+    await manager.deleteResourceStencils(owner, [remote.id]);
+    assert.deepEqual(await read(owner), { ...edit, libraryItems: [] });
   } finally { globalThis.PLUGIN_VERSION = originalVersion; harness.close(); }
 });
 

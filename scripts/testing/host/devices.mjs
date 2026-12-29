@@ -135,8 +135,17 @@ export async function runDeviceMatrix({
         `(()=>{const theme=${JSON.stringify(profile.theme === "dark" ? "obsidian" : "moonstone")};if(app.vault.getConfig('theme')!==theme)app.changeTheme(theme);return JSON.stringify(true);})()`,
       );
       debuggerSession = acquireDebuggerSession(cli);
-      const nativeViewport = read(`JSON.stringify((()=>{const w=${owner},win=app.workspace.containerEl.ownerDocument.defaultView;return {width:win.innerWidth,height:win.innerHeight,workArea:win.require('@electron/remote').screen.getDisplayMatching(w.getBounds()).workArea}})())`);
+      const nativeViewport = read(`JSON.stringify((()=>{
+        const w=${owner},win=app.workspace.containerEl.ownerDocument.defaultView;
+        const {workArea,scaleFactor}=win.require('@electron/remote').screen.getDisplayMatching(w.getBounds());
+        return {width:win.innerWidth,height:win.innerHeight,workArea,scaleFactor};
+      })())`);
       viewportMetrics = constrainedViewportMetrics(profile, nativeViewport);
+      const viewportZoom = viewportMetrics ? viewportMetrics.width / profile.width : 1;
+      const setZoom = zoom => evaluate(
+        `(()=>{const w=${owner};if(w.id!==${original.id})throw Error('Main owner changed');w.webContents.setZoomFactor(${zoom});return JSON.stringify(true);})()`,
+      );
+      if (viewportZoom !== 1) setZoom(viewportZoom);
       const viewportEmulated = viewportMetrics !== null;
       if (viewportMetrics) cli("dev:cdp", "method=Emulation.setDeviceMetricsOverride", "params="+JSON.stringify(viewportMetrics));
       browserSession=acquireBrowserDiagnostics(cli,profile.id);
@@ -162,7 +171,7 @@ export async function runDeviceMatrix({
             Math.abs(request.params.delta) <= 32
           ) {
             if (viewportMetrics) {
-              viewportMetrics = {...viewportMetrics, width: viewportMetrics.width + request.params.delta};
+              viewportMetrics = {...viewportMetrics, width: viewportMetrics.width + request.params.delta * viewportZoom};
               cli("dev:cdp", "method=Emulation.setDeviceMetricsOverride", "params="+JSON.stringify(viewportMetrics));
             } else evaluate(
               `(()=>{const w=${owner};if(w.id!==${original.id})throw Error('Main owner changed');const [width,height]=w.getContentSize();w.setContentSize(width+${request.params.delta},height);return JSON.stringify(true);})()`,
@@ -240,6 +249,7 @@ export async function runDeviceMatrix({
       // Clearing viewport emulation resizes the real host again. Include that
       // teardown in the quiet/error gate before starting the next profile.
       if (viewportMetrics) {cli("dev:cdp", "method=Emulation.clearDeviceMetricsOverride", "params={}");viewportMetrics=null;}
+      if (viewportZoom !== 1) setZoom(1);
       const browserIdle=await browserSession.settle();
       const errors = [
         ...debuggerSession.read(),
@@ -266,6 +276,7 @@ export async function runDeviceMatrix({
         featureIds: ["P07", "P08"],
         ...device,
         viewportTransport: viewportEmulated ? "CDP viewport fitted to constrained display" : "native window",
+        viewportZoom,
         nativeViewport,
         status: errorGatePassed ? "passed" : "failed",
         windowEvents,browserDiagnostics:classified.diagnostics,cliErrors,browserIdle,

@@ -13,7 +13,7 @@ import type ExcalidrawView from "src/view/ExcalidrawView";
 import { PenStyle } from "src/types/penTypes";
 import { PENS } from "src/utils/pens";
 import ExcalidrawPlugin from "../../../core/main";
-import { ICONS, penIcon, stringToSVG } from "../../../constants/actionIcons";
+import { ICONS, penIcon } from "../../../constants/actionIcons";
 import { UniversalInsertFileModal } from "src/shared/Dialogs/UniversalInsertFileModal";
 import { t } from "src/lang/helpers";
 import { getExcalidrawViews } from "src/utils/obsidianUtils";
@@ -23,6 +23,7 @@ import {
   getFreedrawStrokeWidthByKey,
 } from "src/utils/excalidrawAutomateUtils";
 import { ToolsPanel } from "./ToolsPanel";
+import { getScriptIcon } from "./scriptIcon";
 
 /** Aliased to the fork's canonical type (packages/excalidraw/types.ts) so
  * the two repositories cannot drift apart. */
@@ -379,9 +380,7 @@ export class ObsidianMenu {
       //pinned scripts
       const scriptProp = this.plugin.scriptEngine.scriptIconMap[key];
       const name = scriptProp?.name ?? "";
-      const icon = scriptProp?.svgString
-        ? stringToSVG(scriptProp.svgString)
-        : ICONS.cog;
+      const icon = getScriptIcon(scriptProp);
       if (!this.longpressTimeout[index]) {
         this.longpressTimeout[index] = 0;
       }

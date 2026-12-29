@@ -97,7 +97,6 @@ export async function renderMarkdownDrawingEmbed(
   const whole = parts.hasFrameref && !(parts.blockref ?? parts.sectionref);
   const template = path + (whole ? "" : parts.linkpartReference);
   settings.drawingThumbnail = !whole;
-  if (parts.hasClippedFrameref) settings.frameRendering = { enabled: true, name: false, outline: false, clip: true };
   const format = options.format ?? (plugin.settings.previewImageType === PreviewImageType.PNG ? "png" : "svg");
   const scale = options.scale ?? getDrawingEmbedScale(display.width);
   if (format === "png" && (!Number.isFinite(scale) || scale <= 0)) throw new RangeError("PNG scale must be positive and finite");

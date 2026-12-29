@@ -270,7 +270,7 @@ export async function promiseTry<TValue, TArgs extends unknown[]>(
   });
 }
 
-type TPromisePool<T, Index = number> = import("es6-promise-pool").default<
+type TPromisePool<T, Index = number> = Pool<
   [Index, T][]
 > & {
   addEventListener: (
@@ -283,6 +283,7 @@ type TPromisePool<T, Index = number> = import("es6-promise-pool").default<
   ) => void;
 };
 
+/** Runs bounded parallel loads and collects indexed results in source order. */
 export class PromisePool<T> {
   private readonly pool: TPromisePool<T>;
   private readonly entries: Record<number, T> = {};
@@ -297,7 +298,8 @@ export class PromisePool<T> {
     ) as TPromisePool<T>;
   }
 
-  public all() {
+  /** Retain partial results on rejection. CJK also reports synchronous startup failures. */
+  public all(onStartError?: (error: unknown) => void) {
     try {
       if (!this.pool) {
         return Promise.resolve(Object.values(this.entries));
@@ -324,7 +326,8 @@ export class PromisePool<T> {
           return Object.values(this.entries);
         },
       );
-    } catch {
+    } catch (error) {
+      onStartError?.(error);
       return Promise.resolve(Object.values(this.entries));
     }
   }

@@ -9,6 +9,7 @@ import { VisualResourceCollectionMenus } from "src/shared/visualResources/Visual
 import type { VisualResource } from "src/types/visualResourceTypes";
 
 type LibrarySnapshot = Awaited<ReturnType<ExcalidrawPlugin["stencilLibraryManager"]["getResourceLibraries"]>>;
+type DeleteTarget = { file: TFile | null; stencilIds: string[] };
 
 /** Native action menus shared by cards, list rows, frames, and multi-selection. */
 export class VisualResourceMenus {
@@ -64,10 +65,11 @@ export class VisualResourceMenus {
       menu.addItem(item => item.setTitle(t("VR_MOVE_LIBRARY")).onClick(() => this.run(this.move([resource]))));
       menu.addItem(item => item.setTitle(t("VR_MANAGE_LIBRARIES")).onClick(() => this.run(this.manage())));
     }
+    this.addDelete(menu, [resource], panelOpen);
     return menu;
   }
 
-  /** Bulk memberships support mixed resources. Library moves use selected stencils only. */
+  /** Apply each bulk action to the selected resources it supports. */
   public selection(selection: VisualResource[], panelOpen: () => boolean, scriptName?: string): Menu {
     const menu = new Menu();
     const view = this.target();
@@ -84,7 +86,49 @@ export class VisualResourceMenus {
       menu.addSeparator();
       menu.addItem(item => item.setTitle(t("VR_MOVE_LIBRARY")).onClick(() => this.run(this.move(stencils))));
     }
+    this.addDelete(menu, selection, panelOpen);
     return menu;
+  }
+
+  private addDelete(menu: Menu, resources: readonly VisualResource[], panelOpen: () => boolean): void {
+    const targets = new Map<string | undefined, DeleteTarget>();
+    const labels: string[] = [];
+    for (const resource of resources) {
+      const { locator } = resource;
+      if (locator.provider !== "stencil" && !(locator.provider === "vault" && locator.frame === undefined)) continue;
+      const file = this.service.sourceFile(resource);
+      if (locator.path !== undefined && !file) continue;
+      const target = targets.get(locator.path) ?? { file, stencilIds: [] };
+      if (locator.provider === "stencil") target.stencilIds.push(locator.id);
+      targets.set(locator.path, target);
+      labels.push(locator.provider === "vault" ? locator.path : locator.path ? `${resource.title} · ${locator.path}` : resource.title);
+    }
+    if (!targets.size) return;
+    menu.addSeparator();
+    menu.addItem(item => item.setTitle(t("VR_DELETE")).setIcon("trash").onClick(() =>
+      this.run(this.confirmDelete(targets, labels, panelOpen))));
+  }
+
+  private async confirmDelete(targets: ReadonlyMap<string | undefined, DeleteTarget>, labels: readonly string[], panelOpen: () => boolean): Promise<void> {
+    if (!panelOpen()) return;
+    const answer = await resourceInput(this.plugin.app, t("VR_DELETE"), {
+      message: t("VR_DELETE_RESOURCES_CONFIRM"), items: labels, danger: true,
+    });
+    if (answer === null) return;
+    const { vault, fileManager } = this.plugin.app;
+    let failed = false;
+    for (const [path, { file, stencilIds }] of targets) {
+      if (!panelOpen() || !this.plugin._loaded) break;
+      const active = () => panelOpen() && this.plugin._loaded && (path === undefined || vault.getFileByPath(path) === file);
+      try {
+        if (!active()) throw Error("Resource deletion target retired");
+        if (stencilIds.length) {
+          await this.plugin.stencilLibraryManager.deleteResourceStencils(path, stencilIds, active);
+          await this.service.collections.markStencilsMissing(path, stencilIds);
+        } else if (file) await fileManager.trashFile(file);
+      } catch { failed = true; }
+    }
+    if (failed) throw Error("Some resources could not be deleted");
   }
 
   private addReveal(menu: Menu, resource: VisualResource, file: TFile): void {

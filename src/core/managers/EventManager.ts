@@ -28,6 +28,7 @@ import {
   VIEW_TYPE_EXCALIDRAW,
 } from "src/constants/constants";
 import ExcalidrawView from "src/view/ExcalidrawView";
+import { ViewFullscreenManager } from "src/view/managers/ViewFullscreenManager";
 import { t } from "src/lang/helpers";
 import {
   getChangedTopLevelDependencyFileIDs,
@@ -45,6 +46,7 @@ declare const mainDocument: Document;
 export class EventManager {
   private plugin: ExcalidrawPlugin;
   private app: App;
+  private disposed = false;
   public leafChangeTimeout: number | null = null;
   private removeEventLisnters: (() => void)[] = []; //only used if I register an event directly, not via Obsidian's registerEvent
   private previouslyActiveLeaf: WorkspaceLeaf;
@@ -77,6 +79,7 @@ export class EventManager {
   }
 
   destroy() {
+    this.disposed = true;
     if (this.leafChangeTimeout) {
       window.clearTimeout(this.leafChangeTimeout);
       this.leafChangeTimeout = null;
@@ -106,6 +109,7 @@ export class EventManager {
 
   public async registerEvents() {
     await this.plugin.awaitInit();
+    if (this.disposed) return;
     this.registerEvent(
       this.app.workspace.on("editor-paste", (evt, editor, info) =>
         this.onPasteHandler(evt, editor, info),
@@ -287,6 +291,9 @@ export class EventManager {
   public async onActiveLeafChangeHandler(leaf: WorkspaceLeaf) {
     //https://github.com/zsviczian/obsidian-excalidraw-plugin/issues/723
 
+    if (leaf?.view?.containerEl) {
+      ViewFullscreenManager.onActiveViewChange(leaf.view.containerEl);
+    }
     if (this.debunceActiveLeafChangeHandlerTimer) {
       return;
     }

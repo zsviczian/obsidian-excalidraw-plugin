@@ -13,7 +13,7 @@ import { t } from "src/lang/helpers";
 import { EmbeddedFile } from "src/shared/EmbeddedFileLoader";
 import { insertMarkdownImage } from "src/shared/MarkdownImage";
 import { getVaultFileSuggestions } from "src/shared/Suggesters/FileSuggestionModal";
-import { getSortedLinkMatches, renderLinkSuggestion } from "src/shared/Suggesters/LinkSuggesterUtils";
+import { getLinkSuggestionText, getSortedLinkMatches, renderLinkSuggestion } from "src/shared/Suggesters/LinkSuggesterUtils";
 import { getMarkdownHeadingSubpaths } from "src/shared/Suggesters/markdownSubpathSuggester";
 import type { LinkSuggestion } from "src/types/types";
 import { errorlog } from "src/utils/coreUtils";
@@ -39,7 +39,7 @@ class VaultFilePicker extends FuzzySuggestModal<LinkSuggestion> {
   }
 
   getItems(): LinkSuggestion[] { return this.files; }
-  getItemText(item: LinkSuggestion): string { return item.path + (item.alias ? `|${item.alias}` : ""); }
+  getItemText(item: LinkSuggestion): string { return getLinkSuggestionText(item); }
   getSuggestions(query: string): FuzzyMatch<LinkSuggestion>[] { return getSortedLinkMatches(query, this.files); }
   renderSuggestion(result: FuzzyMatch<LinkSuggestion>, itemEl: HTMLElement): void {
     renderLinkSuggestion(this.plugin, result, itemEl, this.emptyStateText);

@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import NativePromisePool from "es6-promise-pool";
 import { sourceHarness } from "./sourceHarness.mjs";
 
 const faces = JSON.parse(
@@ -15,24 +14,21 @@ const selections = JSON.parse(
     new URL("../../tests/fixtures/cjk-range-selections.json", import.meta.url),
   ),
 );
-class PromisePool {
-  constructor(source, concurrency) {
-    this.pool = new NativePromisePool(source, concurrency);
-  }
-  all() {
-    return this.pool.start();
-  }
-}
-const harness = sourceHarness({
-  "./utils": {
-    PromisePool,
-    promiseTry: (callback) => Promise.resolve().then(callback),
-  },
-});
+// Use the production pool without importing the rest of the utils barrel.
+const mocks = { "src/constants/constants": { FRONTMATTER_KEYS: {} } };
+const harness = sourceHarness(mocks);
+const { PromisePool, promiseTry } = await harness.importModule(
+  "src/utils/embeddedAssetUtils.ts",
+);
+mocks["./utils"] = { PromisePool, promiseTry };
+globalThis.window = { setTimeout };
 const { preloadXiaolaiSubsets, matchesCJKRange } = await harness.importModule(
   "src/utils/CJKLoader.ts",
 );
-test.after(() => harness.close());
+test.after(() => {
+  harness.close();
+  delete globalThis.window;
+});
 
 const doc = {fonts: new Set()};
 function registry(subsets = faces, install = async (_uri, _descriptor, bytes) => Boolean(bytes)) {

@@ -17,6 +17,16 @@ test("frame selection preserves raw paths, clipping, dimensions, titles, padding
   ]) assert.equal(rewriteEmbedFrame(text, "frame-id"), expected);
   assert.equal(rewriteEmbedFrame('![[Map#^frame=Old,padding=50|200]]', null), '![[Map#^as-image,padding=50|200]]');
   assert.equal(rewriteEmbedFrame('![[Map#^clippedframe=Old,padding=50|200]]', ''), '![[Map#^frame=,padding=50|200]]');
+  const named = '![Caption](Map%20one%23%5Eframe%3DPart%2C%20One%2Cpadding%3D00%2E50 "Keep")';
+  const clipped = named.replace("%5Eframe%3D", "%5Eclippedframe%3D");
+  assert.equal(rewriteEmbedFrame(named, undefined, true), clipped);
+  assert.equal(rewriteEmbedFrame(clipped, undefined, false), named);
+  assert.equal(rewriteEmbedFrame('![[Map#^frame=|200]]', undefined, true), null);
+  assert.equal(rewriteEmbedFrame('![[Map|200]]', undefined, true), null);
+  assert.equal(rewriteEmbedFrame('![[Map#^clippedframe=id,padding=0\\|200]]', { name: "Marker,padding=50" }),
+    '![[Map#^clippedframe=Marker,padding%3D50,padding=0\\|200]]');
+  assert.equal(rewriteEmbedFrame('![200](Map%20one#^frame=id "Keep")', { name: "Frame with spaces (α)" }),
+    '![200](Map%20one#^frame=Frame%20with%20spaces%20%28%CE%B1%29 "Keep")');
   for (const ref of ['../Other', 'frame#evil', 'Name,padding=20']) assert.equal(rewriteEmbedFrame('![[Map]]', ref), null);
 });
 

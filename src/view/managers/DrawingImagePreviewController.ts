@@ -119,6 +119,7 @@ export class DrawingImagePreviewController {
         replacements.set(element.id, { ...element, fileId: data.id, version: element.version + 1 });
       }
       if (!current()) return false;
+      if (!replacements.size) return true;
       const elements = view.getViewElements();
       if (!snapshots.every(snapshot => elements.some(el => el.id === snapshot.element.id && el.type === "image" &&
         el.fileId === snapshot.element.fileId && el.version === snapshot.version && el.versionNonce === snapshot.nonce &&

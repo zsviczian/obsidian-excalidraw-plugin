@@ -112,6 +112,7 @@ export default {
   VR_DARK_BG: "Dark mode thumbnail background",
   VR_SAVE: "Save",
   VR_DELETE: "Delete",
+  VR_DELETE_RESOURCES_CONFIRM: "Delete the resources listed below?",
   VR_NAME: "Name",
   VR_PATTERN: "Filename or title regex",
   VR_FOLDER_PATTERN: "Folder path regex",
@@ -170,9 +171,28 @@ export default {
 
   PREVIEW_VIEW_HELP: "Create views by adding frames or marker frames to the source drawing and naming them. Replace the default “Frame” name.",
   PREVIEW_OUTER_PADDING: "Outer padding",
+  EMBED_AREA_SETTINGS: "Area settings",
   PREVIEW_AREA_EXPANSION: "Area expansion",
   PREVIEW_PADDING_HELP: "Add padding.",
   PREVIEW_AREA_HELP: "Include more of the surroundings",
+  CLIPPED_AREA: "Clipped Area",
+  CLIPPED_AREA_SHOW_SHAPE: "Show reference shape",
+  CLIPPED_AREA_PADDING_HELP: "Expand the clipping contour to reveal more of the drawing",
+  COPY_IMAGE_REFERENCE: "Copy image reference",
+  COPY_REFERENCE_KIND: "Reference type",
+  COPY_REFERENCE_ELEMENT: "Element",
+  COPY_REFERENCE_AREA: "Area",
+  COPY_REFERENCE_GROUP: "Group",
+  COPY_REFERENCE_FRAME: "Frame",
+  COPY_REFERENCE_CLIPPED_FRAME: "Clipped Frame",
+  COPY_REFERENCE_ALIAS: "Alias",
+  COPY_REFERENCE_CODE: "Markdown preview",
+  COPY_REFERENCE_IMAGE: "Image preview",
+  COPY_REFERENCE_LOADING: "Rendering preview…",
+  COPY_REFERENCE_UNAVAILABLE: "No drawing preview is available for this reference",
+  COPY_REFERENCE_LINK_ACTION: "Copy link",
+  COPY_REFERENCE_EMBED_ACTION: "Copy embed",
+  INSERT_LINK_TO_ELEMENT_AREA_CLIPPED: "Copy a Clipped Area link for the selected shape",
   PREVIEW_CONFIGURE: "Configure drawing preview",
   PREVIEW_CONFIGURE_HELP: "Choose the view, padding, and original-size behavior. If this drawing appears more than once, you'll choose which images to update.",
   PREVIEW_VIEW: "View",
@@ -186,6 +206,8 @@ export default {
   PREVIEW_CURRENT: "Current reference",
   FRAME_NAVIGATE: "Navigate to frame",
   FRAME_PICK: "Choose frame",
+  EMBED_CLIP_TO_FRAME: "Clip to frame",
+  EMBED_REFERENCE_FRAME_BY_NAME: "Reference by name",
   FRAME_DEFAULT: "Default thumbnail",
   FRAME_WHOLE: "Whole scene",
   FRAME_UNNAMED: "Unnamed frame",
@@ -2183,8 +2205,9 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `A newer version of Excalidraw is available in Community Plugins.\n\nYou are using ${PLUGIN_VERSION}.\nThe latest is`,
   SCRIPT_UPDATES_AVAILABLE: `Script updates available - check the script store.\n\n${DEVICE.isDesktop ? `This message is available in console.log (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}Only community scripts stored under the Downloaded folder are checked for updates. Copies elsewhere in your script folder are ignored.`,
+  ERROR_PNG_EXPORT: "Could not export PNG.",
   ERROR_PNG_TOO_LARGE:
-    "Error exporting PNG - PNG too large, try a smaller resolution",
+    "This PNG is too large to export. Try a lower scale, a smaller selection, or SVG.",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2289,6 +2312,11 @@ export default {
     "PDF config saved to plugin settings as default",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "Export PNG",
+  EXPORTDIALOG_PNG_PREPARING: "Preparing PNG export…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "Export a {width} × {height} PNG? This may take a long time, and some image viewers may be unable to open the result.",
+  EXPORTDIALOG_PNG_FULL_SIZE: "Export at full size",
+  EXPORTDIALOG_PNG_ENCODING: "Encoding PNG…",
   EXPORTDIALOG_SVGTOFILE: "Export SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG to Vault",
   EXPORTDIALOG_SVGTOVAULT: "SVG to Vault",

@@ -19,6 +19,7 @@ export async function runFrameSemanticsScenario({ cli, drawingPath, contexts = [
     { ...base, id: "frame-main", type: "frame", name: "Main, α", width: 200, height: 120, index: "a0", customData: undefined },
     { ...base, id: "inside", x: 20, y: 20, width: 60, height: 40, frameId: "frame-main", index: "a1", backgroundColor: "#00ff00" },
     { ...base, id: "frame-marker", type: "frame", frameRole: "marker", name: "Marker,padding=50", x: 300, width: 100, height: 160, index: "a2" },
+    { ...base, id: "marker-ink", x: 301, y: 1, width: 35, height: 30, backgroundColor: "#1971c2", fillStyle: "solid", index: "a2V" },
     { ...base, id: "frame-unnamed", type: "frame", name: null, x: 500, index: "a3" },
     { ...base, id: "frame-literal", type: "frame", name: "Frame", x: 650, index: "a4" },
     { ...base, id: "outside-crop", x: 210, y: 20, width: 10, height: 10, backgroundColor: "#ff0000", index: "a4V" },
@@ -150,7 +151,9 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     api.toggleSidebar({ name: "default", tab: "search", force: false });
     return { assertions: ["owner-window fuzzy picker contains regular, marker and unnamed frames", "native selection navigates to marker ID", "editing mode, scene and Search text unchanged"] };
   });
-  const note = await env.create("Embeds.md", `![[${drawing.path}|240]]\n\n![[${drawing.path}#^frame=|240]]\n\n![[${drawing.path}#^frame=frame-marker,padding=0|240]]\n\nEnd`);
+  // Give the last toolbar room to scroll clear of the mobile menu.
+  const tail = app.isMobile ? "\n".repeat(16) : "";
+  const note = await env.create("Embeds.md", `![[${drawing.path}|240]]\n\n![[${drawing.path}#^frame=|240]]\n\n![[${drawing.path}#^frame=frame-marker,padding=0|240]]\n\n${tail}End`);
   const readingNote = await env.create("Reading.md", `![[${drawing.path}|240]]\n\nEnd`);
   const root = () => [...leaf.view.contentEl.querySelectorAll(leaf.view.getMode?.() === "preview" ? ".markdown-preview-view" : ".markdown-source-view")].find(element => element.getBoundingClientRect().height > 0 && !element.closest(".internal-embed"));
   const images = () => [...root()?.querySelectorAll(".excalidraw-embedded-img") || []];
@@ -194,6 +197,12 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
       await MarkdownRenderer.render(app, `![[${drawing.path}]]`, hover, note.path, component);
       await c.waitFor(() => hover.querySelector(".excalidraw-embedded-img") && decoded(hover.querySelector(".excalidraw-embedded-img")), "hover thumbnail decodes");
       check(Math.abs(ratio(hover.querySelector(".excalidraw-embedded-img")) - 200 / 120) < .01, "hover ignored thumbnail");
+      hover.empty();
+      await MarkdownRenderer.render(app, `![[${drawing.path}#^clippedframe=Marker,padding%3D50,padding=0]]`, hover, note.path, component);
+      await c.waitFor(() => {
+        const image = hover.querySelector(".excalidraw-embedded-img");
+        return image && decoded(image) && Math.abs(ratio(image) - 100 / 160) < .01;
+      }, "rendered Markdown uses the escaped marker name and exact viewport");
     } finally { component.unload(); hover.remove(); }
     const ea = p.ea.getAPI();
     try {
@@ -219,6 +228,24 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
         const region = await render(`${drawing.path}#^${selection}`);
         check(region?.kind === "svg" && region.svg.viewBox.baseVal.width > 0 &&
           region.svg.viewBox.baseVal.width < 200, `EA region ignored ${selection}: ${region?.svg?.getAttribute("viewBox")}`);
+      }
+      const markerLink = drawing.path + "#^frame=frame-marker,padding=0";
+      const markerAlias = drawing.path + "#^clippedframe=Marker,padding%3D50,padding=0";
+      for (const link of [markerLink, markerAlias]) {
+        const svg = (await render(link))?.svg;
+        check(svg?.getAttribute("viewBox") === "0 0 100 160" && svg.outerHTML.includes("#1971c2"),
+          "both marker reference types must render the same exact viewport and visible artwork");
+        const png = (await render(link, { format: "png", scale: 1 }))?.png;
+        const bitmap = await win.createImageBitmap(png);
+        const canvas = doc.createElement("canvas");
+        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        const ctx = canvas.getContext("2d");
+        try {
+          ctx.drawImage(bitmap, 0, 0);
+          const [red, green, blue, alpha] = ctx.getImageData(5, 5, 1, 1).data;
+          check(bitmap.width === 100 && bitmap.height === 160 && red === 25 && green === 113 && blue === 194 && alpha === 255,
+            "marker artwork should start at its authored vertical offset in PNG");
+        } finally { bitmap.close(); canvas.width = 0; }
       }
       const raster = await render(`![240x144](${encodeURI(drawing.name)})`, { format: "png", scale: 2 });
       const pngHeader = raster?.kind === "png" && new DataView(await raster.png.slice(0, 24).arrayBuffer());
@@ -259,22 +286,71 @@ async function exercise(c, env, template, modifier, context, sceneExercise) {
     const items = [...doc.querySelectorAll(".menu .menu-item")];
     check(items.length === 6 && items.some(item => item.textContent.includes("frame-unnamed")), "frame menu omitted defaults or unnamed");
     await click(items.find(item => item.textContent.includes("Marker,padding=50")));
-    const changed = source.replace("#^frame=|240", "#^frame=frame-marker|240");
-    await c.waitFor(() => leaf.view.editor.getValue() === changed, "frame picker writes exact source occurrence using ID");
+    const changed = source.replace("#^frame=|240", "#^frame=Marker,padding%3D50|240");
+    await c.waitFor(() => leaf.view.editor.getValue() === changed &&
+      frames()[1]?.querySelector("svg.excalidraw-svg")?.outerHTML.includes("#1971c2"),
+      "frame picker writes and renders the selected name, including a padding-like suffix");
     leaf.view.editor.cm.focus(); await key("z", "KeyZ", 90, modifier);
     await c.waitFor(() => leaf.view.editor.getValue() === source, "frame picker single undo");
     await c.waitFor(() => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]'), "frame padding control");
-    frames()[2].querySelector('[data-excalidraw-embed-action="padding"]').focus();
-    await click(frames()[2].querySelector('[data-excalidraw-embed-action="padding"]'));
-    await c.waitFor(() => doc.querySelector(".excalidraw-embed-padding-popover input"), "frame padding slider opens");
+    const frameAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="frame"]');
+    frameAction().focus({ preventScroll: true });
+    if (app.isMobile) {
+      // Leave space for both the fixed note header and the native bottom sheet.
+      const scroller = leaf.view.editor.cm.scrollDOM;
+      frameAction().scrollIntoView({ block: "center", inline: "nearest" });
+      scroller.scrollTop += scroller.clientHeight / 4;
+    }
+    await click(frameAction);
+    await c.waitFor(() => doc.querySelector(".menu .menu-item"), "frame menu is open before changing tools");
+    const areaAction = () => frames()[2]?.querySelector('[data-excalidraw-embed-action="padding"]');
+    // A mobile bottom sheet can own every point outside its menu. Tap its
+    // real backdrop over Area and verify that the tap did not pass through.
+    const modalSheet = app.isMobile && doc.querySelector(".suggestion-bg");
+    if (modalSheet) {
+      const rect = areaAction().getBoundingClientRect();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      await c.waitFor(() => doc.elementFromPoint(x, y) === modalSheet, "mobile frame sheet covers Area");
+      await env.input("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+      await env.input("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await c.waitFor(() => !doc.querySelector(".menu .menu-item") && !modalSheet.isConnected, "mobile frame sheet dismissed");
+      check(!doc.querySelector(".excalidraw-embed-padding-popover") && leaf.view.editor.getValue() === source,
+        "dismissing the mobile frame sheet activated an underlying control");
+    }
+    areaAction().focus({ preventScroll: true });
+    await click(areaAction);
+    await c.waitFor(() => !doc.querySelector(".menu .menu-item") &&
+      doc.querySelector(".excalidraw-embed-padding-popover input"), modalSheet
+        ? "one tap opens Area after the mobile sheet closes"
+        : "one click dismisses the frame menu and opens Area settings");
     await key("Home", "Home", 36); await key("ArrowUp", "ArrowUp", 38);
     await c.waitFor(() => frames()[2].querySelector(".excalidraw-embed-padding-preview svg"), "frame padding export preview");
     await key("Escape", "Escape", 27);
     check(leaf.view.editor.getValue() === source, "canceling frame padding changed source");
+    for (const clipped of [true, false]) {
+      const trigger = frames()[2].querySelector('[data-excalidraw-embed-action="frame"]');
+      trigger.focus(); await click(trigger);
+      const option = () => [...doc.querySelectorAll(".menu .menu-item")].find(item => item.textContent.includes("Clip to frame"));
+      await c.waitFor(option, "explicit frame offers a Clip to frame checkbox");
+      await click(option());
+      const expected = clipped ? source.replace("#^frame=frame-marker", "#^clippedframe=frame-marker") : source;
+      await c.waitFor(() => leaf.view.editor.getValue() === expected &&
+        frames()[2]?.querySelector('[data-excalidraw-embed-action="frame"]'), "frame clipping switches only the explicit reference");
+    }
+    for (const byName of [true, false]) {
+      const trigger = frames()[2].querySelector('[data-excalidraw-embed-action="frame"]');
+      trigger.focus(); await click(trigger);
+      const option = () => [...doc.querySelectorAll(".menu .menu-item")].find(item => item.textContent.includes("Reference by name"));
+      await c.waitFor(option, "named frame offers the name or ID switch");
+      await click(option());
+      const expected = byName ? source.replace("#^frame=frame-marker", "#^frame=Marker,padding%3D50") : source;
+      await c.waitFor(() => leaf.view.editor.getValue() === expected &&
+        frames()[2]?.querySelector("svg.excalidraw-svg")?.outerHTML.includes("#1971c2"), "both address modes resolve to the same marker");
+    }
     await leaf.view.save();
     check(await app.vault.read(drawing) === drawingBytes, "embed controls mutated destination drawing");
     check((await yaml())["excalidraw-thumbnail"] === "Main, α", "embed frame picker changed drawing thumbnail");
-    return { assertions: ["scan-eye dropdown has defaults and all frames including unnamed", "marker name generates unambiguous ID reference", "only owning occurrence changes with one Undo", "frame padding preview and cancel leave source unchanged", "destination thumbnail unchanged"] };
+    return { assertions: ["scan-eye dropdown has defaults and all frames including unnamed", "marker selection uses its name and can switch to ID", "only owning occurrence changes with one Undo", modalSheet ? "backdrop dismisses mobile sheet without pass-through, one tap opens Area" : "one click switches from frame picker to Area settings", "frame padding preview and cancel leave source unchanged", "destination thumbnail unchanged"] };
   });
   await c.case(`native:frames:${context}:outer-padding`, ["P02","P05"], async () => {
     const outer = await env.create("Outer-padding.md", `![[${drawing.path}#^as-image,padding=0|200]]\n\n![[${drawing.path}#^as-image,padding=30|200]]\n\n![[${drawing.path}#^frame=,padding=30|200]]\n\nEnd`);

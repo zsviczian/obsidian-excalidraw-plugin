@@ -10,7 +10,7 @@ import type ExcalidrawPlugin from "src/core/main";
 import { getTextMode } from "src/shared/TextMode";
 import {
   ExcalidrawElement,
-  ExcalidrawImageElement,
+  ExcalidrawFrameElement,
   ExcalidrawTextElement,
   FileId,
   FixedPoint,
@@ -28,12 +28,12 @@ import {
   getFontFamilyString,
   getLineHeight,
   measureText,
-  nanoid,
 } from "src/constants/constants";
 import {
   //debug,
   errorlog,
   getEmbeddedFilenameParts,
+  getExportPadding,
   getLinkParts,
   getPNG,
   getSVG,
@@ -44,7 +44,6 @@ import { Mutable } from "@zsviczian/excalidraw/types/common/src/utility-types";
 import { EmbeddedFilesLoader } from "src/shared/EmbeddedFileLoader";
 import {
   ScriptSettingValue,
-  SceneArea,
   SVGColorInfo,
 } from "src/types/excalidrawAutomateTypes";
 import {
@@ -62,6 +61,9 @@ import { ColorMap, FileData } from "src/types/embeddedFileLoaderTypes";
 import { ExportSettings } from "src/types/exportUtilTypes";
 import type { StrokeWidthKey } from "@zsviczian/excalidraw/types/common/src/constants";
 import { URLs } from "src/constants/safeUrls";
+import { getClippedArea } from "./clippedAreaGeometry";
+import { getClippedAreaElements } from "./clippedAreaElements";
+import type { DrawingExportArea } from "src/types/clippedAreaTypes";
 import {
   cloneElement,
   estimateBounds,
@@ -304,9 +306,26 @@ export function _measureText(
 type DrawingTemplateOverride = {
   file: TFile;
   current: () => boolean;
+  scene?: ReturnType<ExcalidrawView["getScene"]>;
   loadAssets?: (data: ExcalidrawData, ids?: ReadonlySet<FileId>) => Promise<FileData[]>;
   mapLink?: (link: string, drawing: TFile) => string | null;
 };
+
+function getAreaFileIds(elements: readonly ExcalidrawElement[]): Set<FileId> {
+  const ids = new Set<FileId>();
+  for (const element of elements) {
+    if (element.type === "image" && element.fileId) ids.add(element.fileId);
+  }
+  return ids;
+}
+
+function selectImageFiles(files: BinaryFiles, ids: ReadonlySet<FileId>): BinaryFiles {
+  const selected: BinaryFiles = {};
+  for (const id of ids) {
+    if (files?.[id]) selected[id] = files[id];
+  }
+  return selected;
+}
 
 export async function getTemplate(
   plugin: ExcalidrawPlugin,
@@ -318,6 +337,7 @@ export async function getTemplate(
   cliFileIdAllowList?: Set<FileId>, // #3004 -- CLI export may load only images needed by its preview policy
   drawingThumbnail = false,
   override?: DrawingTemplateOverride,
+  exportPadding?: number,
 ): Promise<{
   elements: ExcalidrawElement[];
   appState: Partial<AppState>;
@@ -326,7 +346,8 @@ export async function getTemplate(
   hasSVGwithBitmap: boolean;
   plaintext: string; //markdown data above Excalidraw data and below YAML frontmatter
   thumbnailFrame?: ExportSettings["exportingFrame"];
-  area?: SceneArea;
+  area?: DrawingExportArea;
+  clippedAreaPadding?: number;
 }> {
   const app = plugin.app;
   const vault = app.vault;
@@ -338,10 +359,6 @@ export async function getTemplate(
     return { elements: [], appState: {}, frontmatter: "", files: {}, hasSVGwithBitmap, plaintext: "" };
   }
 
-  const data = (await vault.read(file))
-    .replaceAll("\r\n", "\n")
-    .replaceAll("\r", "\n");
-  const excalidrawData: ExcalidrawData = new ExcalidrawData(plugin);
   const exportLinks = (elements: ExcalidrawElement[]): ExcalidrawElement[] => {
     if (override?.mapLink) {
       return elements.map(element => element.link ? { ...element, link: override.mapLink(element.link, file) } : element);
@@ -351,26 +368,49 @@ export async function getTemplate(
   const checkCurrent = () => {
     if (override && !override.current()) throw new Error("Drawing changed during embed rendering");
   };
+  const clippedAreaPadding = filenameParts.hasClippedArearef
+    ? Math.max(0, filenameParts.padding ?? exportPadding ?? getExportPadding(plugin, file)) : undefined;
+  const unavailable = (): Awaited<ReturnType<typeof getTemplate>> =>
+    ({ elements: [], appState: {}, frontmatter: "", files: {}, hasSVGwithBitmap, plaintext: "" });
+  if (override?.scene) {
+    checkCurrent();
+    const { elements, appState, files } = override.scene;
+    const { area, content } = getDrawingReferenceContent(plugin, filenameParts, [...elements], clippedAreaPadding);
+    if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
+    return {
+      ...unavailable(), elements: exportLinks(content), appState, area, clippedAreaPadding,
+      files: area?.clip ? selectImageFiles(files, getAreaFileIds(content)) : files,
+    };
+  }
+  const data = (await vault.read(file)).replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+  const excalidrawData = new ExcalidrawData(plugin);
   try {
     checkCurrent();
     if (file.extension === "excalidraw") {
       await excalidrawData.loadLegacyData(data, file);
       checkCurrent();
       const { elements, appState } = excalidrawData.scene;
-      const area = getAreaReference(filenameParts, elements);
-      if (override?.loadAssets) {
+      const marker = getMarkerFrameArea(getReferenceFrame(filenameParts, elements));
+      const area = marker ?? getAreaReference(filenameParts, elements);
+      if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
+      const selected = marker ? getElementsInArea(elements, marker) :
+        area ? getAreaElements(elements, area, filenameParts, clippedAreaPadding) : elements;
+      const ids = area?.clip ? getAreaFileIds(selected) : undefined;
+      if (area?.clip) excalidrawData.scene.elements = selected;
+      if (override?.loadAssets && ids?.size !== 0) {
         excalidrawData.scene.files = {};
-        for (const asset of await override.loadAssets(excalidrawData)) {
+        for (const asset of await override.loadAssets(excalidrawData, ids)) {
           excalidrawData.scene.files[asset.id] = asset;
         }
         checkCurrent();
       }
       return {
-        elements: exportLinks(area ? getElementsInArea(elements, area, { margin: filenameParts.padding }) : elements),
+        elements: exportLinks(selected),
         appState,
         area,
+        clippedAreaPadding,
         frontmatter: "",
-        files: excalidrawData.scene.files,
+        files: ids ? selectImageFiles(excalidrawData.scene.files, ids) : excalidrawData.scene.files,
         hasSVGwithBitmap,
         plaintext: "",
       };
@@ -389,55 +429,9 @@ export async function getTemplate(
     const implicit = !(filenameParts.hasBlockref || filenameParts.hasSectionref) || filenameParts.blockref === "as-image";
     const thumbnail = drawingThumbnail && implicit ? resolveThumbnailFrame(scene.elements, readFrameProperty(data)) : null;
 
-    let groupElements: ExcalidrawElement[] = scene.elements;
-    if (filenameParts.hasGroupref) {
-      const el = filenameParts.hasSectionref
-        ? getTextElementsMatchingQuery(
-            scene.elements,
-            [`# ${filenameParts.sectionref}`],
-            true,
-          )
-        : scene.elements.filter(
-            (el: ExcalidrawElement) => el.id === filenameParts.blockref,
-          );
-      if (el.length > 0) {
-        groupElements = plugin.ea.getElementsInTheSameGroupWithElement(
-          el[0],
-          scene.elements,
-          true,
-        );
-      }
-    }
-    if ((filenameParts.hasFrameref || filenameParts.hasClippedFrameref) && !(filenameParts.hasFrameref && (filenameParts.blockref ?? filenameParts.sectionref) === "")) {
-      const el = getFrameBasedOnFrameNameOrId(
-        filenameParts.blockref ?? filenameParts.sectionref,
-        scene.elements,
-      );
-      if (el && el.type === "frame" && el.frameRole === "marker") {
-        const rect = cloneElement(el);
-        rect.type = "rectangle";
-        rect.id = nanoid();
-        rect.opacity = 0;
-        rect.roundness = null;
-        rect.roughness = 0;
-        rect.strokeWidth = 0.1;
-        rect.fillStyle = "solid";
-        scene.elements.push(rect);
-        groupElements = getElementsInArea(scene.elements, rect).concat(el);
-      } else {
-        groupElements = plugin.ea.getElementsInFrame(
-          el,
-          scene.elements,
-          filenameParts.hasClippedFrameref,
-        );
-      }
-    }
-    const area = getAreaReference(filenameParts, scene.elements);
-    if (area) {
-      groupElements = getElementsInArea(
-        scene.elements, area, { margin: filenameParts.padding },
-      );
-    }
+    const { area, content } = getDrawingReferenceContent(plugin, filenameParts, scene.elements, clippedAreaPadding);
+    if (filenameParts.hasClippedArearef && !area?.clip) return unavailable();
+    let groupElements = content;
 
     if (filenameParts.hasTaskbone) {
       groupElements = groupElements.filter(
@@ -451,13 +445,8 @@ export async function getTemplate(
     let fileIDWhiteList: Set<FileId>;
 
     const assetElements = thumbnail && override?.loadAssets ? getElementsInArea(groupElements, thumbnail) : groupElements;
-    if (assetElements.length < scene.elements.length) {
-      fileIDWhiteList = new Set<FileId>();
-      assetElements
-        .filter((el) => el.type === "image")
-        .forEach((el: ExcalidrawImageElement) =>
-          fileIDWhiteList.add(el.fileId),
-        );
+    if (area?.clip || assetElements.length < scene.elements.length) {
+      fileIDWhiteList = getAreaFileIds(assetElements);
     }
 
     if (cliFileIdAllowList) {
@@ -465,7 +454,10 @@ export async function getTemplate(
       fileIDWhiteList = new Set(fileIDWhiteList ? [...fileIDWhiteList].filter(id => cliFileIdAllowList.has(id)) : cliFileIdAllowList);
     }
 
-    if (loadFiles) {
+    // This is a private export snapshot. Limit the loader's equation, Mermaid,
+    // Markdown image and sizing passes to the same elements as the renderer.
+    if (area?.clip) scene.elements = groupElements;
+    if (loadFiles && !(area?.clip && fileIDWhiteList.size === 0)) {
       const addFiles = (fileArray: FileData[]) => {
         if (!fileArray?.length) return;
         for (const f of fileArray) {
@@ -492,19 +484,8 @@ export async function getTemplate(
     }
 
     const filehead = getExcalidrawMarkdownHeaderSection(data); // data.substring(0, trimLocation);
-    let files: BinaryFiles = {};
-    const sceneFilesSize = Object.values(scene.files).length;
-    if (sceneFilesSize > 0) {
-      if (fileIDWhiteList && sceneFilesSize > fileIDWhiteList.size) {
-        Object.values(scene.files)
-          .filter((f: BinaryFileData) => fileIDWhiteList.has(f.id))
-          .forEach((f: BinaryFileData) => {
-            files[f.id as string] = f;
-          });
-      } else {
-        files = scene.files;
-      }
-    }
+    const files = fileIDWhiteList && (area?.clip || Object.keys(scene.files).length > fileIDWhiteList.size)
+      ? selectImageFiles(scene.files, fileIDWhiteList) : scene.files;
 
     const frontmatter = filehead.match(/^---\n.*\n---\n/ms)?.[0] ?? filehead;
     return {
@@ -519,16 +500,69 @@ export async function getTemplate(
       hasSVGwithBitmap,
       thumbnailFrame: thumbnail ? { ...thumbnail, isDeleted: false } : undefined,
       area,
+      clippedAreaPadding,
     };
   } finally {
     excalidrawData.destroy();
   }
 }
 
+function getDrawingReferenceContent(
+  plugin: ExcalidrawPlugin,
+  reference: ReturnType<typeof getEmbeddedFilenameParts>,
+  elements: ExcalidrawElement[],
+  clippedPadding?: number,
+) {
+  const area = getAreaReference(reference, elements);
+  if (area) return { area, content: getAreaElements(elements, area, reference, clippedPadding) };
+  const id = reference.blockref ?? reference.sectionref;
+  if (reference.hasGroupref) {
+    const anchor = reference.hasSectionref
+      ? getTextElementsMatchingQuery(elements, [`# ${id}`], true)[0]
+      : elements.find(element => element.id === id);
+    if (anchor) return { area, content: plugin.ea.getElementsInTheSameGroupWithElement(anchor, elements, true) };
+  }
+  if (reference.hasClippedFrameref || (reference.hasFrameref && id !== "")) {
+    const frame = getReferenceFrame(reference, elements);
+    const marker = getMarkerFrameArea(frame);
+    if (marker) return { area: marker, content: getElementsInArea(elements, marker) };
+    return { area, content: plugin.ea.getElementsInFrame(frame, elements, reference.hasClippedFrameref) };
+  }
+  return { area, content: elements };
+}
+
+function getReferenceFrame(
+  reference: ReturnType<typeof getEmbeddedFilenameParts>, elements: ExcalidrawElement[],
+) {
+  const ref = reference.blockref ?? reference.sectionref;
+  return ref && (reference.hasFrameref || reference.hasClippedFrameref) ? getFrameBasedOnFrameNameOrId(ref, elements) : undefined;
+}
+
+/** Marker frames define a viewport without drawing a frame or applying a frame mask. */
+function getMarkerFrameArea(frame: ExcalidrawFrameElement | null | undefined): DrawingExportArea | undefined {
+  if (frame?.frameRole !== "marker") return;
+  const [left, top, right, bottom] = estimateBounds([frame]);
+  return { id: frame.id, x: left, y: top, width: right - left, height: bottom - top };
+}
+
+const clippedFrameRendering = { enabled: true, name: false, outline: false, clip: true };
+
+function getAreaElements(
+  elements: ExcalidrawElement[], area: DrawingExportArea,
+  reference: ReturnType<typeof getEmbeddedFilenameParts>, clippedPadding?: number,
+): ExcalidrawElement[] {
+  if (!area.clip) return getElementsInArea(elements, area, { margin: reference.padding });
+  return getClippedAreaElements(elements, area, clippedPadding, reference.hideShape);
+}
+
 function getAreaReference(
   reference: ReturnType<typeof getEmbeddedFilenameParts>,
   elements: ExcalidrawElement[],
-): SceneArea | undefined {
+): DrawingExportArea | undefined {
+  if (reference.hasClippedArearef) {
+    const shape = elements.find(element => element.id === (reference.blockref ?? reference.sectionref));
+    return shape && getClippedArea(shape);
+  }
   if (!reference.hasArearef) return;
   const anchor = reference.hasSectionref
     ? getTextElementsMatchingQuery(elements, [`# ${reference.sectionref}`], true)[0]
@@ -548,6 +582,29 @@ export const generatePlaceholderDataURL = (
   const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#E7E7E7" /><text x="${width / 2}" y="${height / 2}" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="${Math.min(width, height) / 5}" fill="#888">Placeholder</text></svg>`;
   return `data:image/svg+xml;base64,${btoa(svgString)}` as DataURL;
 };
+
+/** Filter optional automation overlays and file overrides using the same crop as the template. */
+function getExportContent(
+  template: Awaited<ReturnType<typeof getTemplate>> | null,
+  overlays: ExcalidrawElement[], images: BinaryFiles | undefined, overrides: BinaryFiles | undefined, format: "svg" | "png",
+) {
+  let elements = (template?.elements ?? []).concat(overlays);
+  let files = images ?? {};
+  if (template?.area?.clip) {
+    if (overlays.length) {
+      elements = getClippedAreaElements(elements, template.area, template.clippedAreaPadding, false);
+    }
+    if (images || overrides) {
+      const ids = getAreaFileIds(elements);
+      if (images) files = selectImageFiles(images, ids);
+      if (overrides) overrides = selectImageFiles(overrides, ids);
+    }
+  }
+  for (const file of Object.values(template?.files ?? {})) {
+    if (format === "svg" || !file.dataURL.startsWith("http")) files[file.id] = file;
+  }
+  return { elements, files, overrides };
+}
 
 export async function createPNG(
   templatePath: string = undefined,
@@ -570,21 +627,12 @@ export async function createPNG(
   }
   if (loader.terminate) return null;
   const filenameParts = getEmbeddedFilenameParts(templatePath);
-  padding = filenameParts.padding ?? padding ?? plugin.settings.exportPaddingSVG;
   const template = templatePath
-    ? await getTemplate(plugin, templatePath, true, loader, depth, false, undefined, exportSettings?.drawingThumbnail, drawing)
+    ? await getTemplate(plugin, templatePath, true, loader, depth, false, undefined, exportSettings?.drawingThumbnail, drawing, padding)
     : null;
-  if (loader.terminate) return null;
-  let elements = template?.elements ?? [];
-  elements = elements.concat(automateElements);
-  const files = imagesDict ?? {};
-  if (template?.files) {
-    Object.values(template.files).forEach((f: BinaryFileData) => {
-      if (!f.dataURL.startsWith("http")) {
-        files[f.id as string] = f;
-      }
-    });
-  }
+  if (loader.terminate || (filenameParts.hasClippedArearef && !template?.area?.clip)) return null;
+  padding = template?.clippedAreaPadding ?? filenameParts.padding ?? padding ?? plugin.settings.exportPaddingSVG;
+  const { elements, files, overrides } = getExportContent(template, automateElements, imagesDict, overrideFiles, "png");
 
   const png = await getPNG(
     {
@@ -607,14 +655,13 @@ export async function createPNG(
         exportSettings?.withBackground ?? plugin.settings.exportWithBackground,
       withTheme: exportSettings?.withTheme ?? plugin.settings.exportWithTheme,
       isMask: exportSettings?.isMask ?? false,
-      ...(exportSettings?.frameRendering
-        ? { frameRendering: exportSettings.frameRendering }
-        : {}),
+      frameRendering: filenameParts.hasClippedFrameref && !template?.area
+        ? clippedFrameRendering : exportSettings?.frameRendering,
       exportingFrame: template?.thumbnailFrame,
     },
     padding,
     scale,
-    overrideFiles,
+    overrides,
     filenameParts.padding !== undefined,
     template?.area,
   );
@@ -715,7 +762,6 @@ export async function createSVG(
     loader = new EmbeddedFilesLoader(plugin);
   }
   const filenameParts = getEmbeddedFilenameParts(templatePath);
-  padding = filenameParts.padding ?? padding ?? plugin.settings.exportPaddingSVG;
   if (typeof exportSettings.skipInliningFonts === "undefined") {
     exportSettings.skipInliningFonts = !embedFont;
   }
@@ -730,17 +776,12 @@ export async function createSVG(
         undefined,
         exportSettings?.drawingThumbnail,
         drawing,
+        padding,
       )
     : null;
-  if (loader.terminate) return null;
-  let elements = template?.elements ?? [];
-  elements = elements.concat(automateElements);
-  const files = imagesDict ?? {};
-  if (template?.files) {
-    Object.values(template.files).forEach((f: BinaryFileData) => {
-      files[f.id as string] = f;
-    });
-  }
+  if (loader.terminate || (filenameParts.hasClippedArearef && !template?.area?.clip)) return null;
+  padding = template?.clippedAreaPadding ?? filenameParts.padding ?? padding ?? plugin.settings.exportPaddingSVG;
+  const { elements, files, overrides } = getExportContent(template, automateElements, imagesDict, overrideFiles, "svg");
 
   const theme = (forceTheme ?? template?.appState?.theme ?? canvasTheme ?? "light") as Theme;
   const withTheme =
@@ -773,20 +814,11 @@ export async function createSVG(
       exportingFrame: template?.thumbnailFrame,
       inlineRestrictedFonts: exportSettings?.inlineRestrictedFonts,
       ...(drawing ? { skipInliningFonts: exportSettings?.skipInliningFonts } : {}),
-      ...(filenameParts?.hasClippedFrameref
-        ? {
-            frameRendering: {
-              enabled: true,
-              name: false,
-              outline: false,
-              clip: true,
-            },
-          }
-        : {}),
+      ...(filenameParts.hasClippedFrameref && !template?.area ? { frameRendering: clippedFrameRendering } : {}),
     },
     padding,
     null,
-    overrideFiles,
+    overrides,
     filenameParts.padding !== undefined,
     template?.area,
   );

@@ -3,12 +3,18 @@ import ExcalidrawView from "../../view/ExcalidrawView";
 import { t } from "../../lang/helpers";
 import ExcalidrawPlugin from "../../core/main";
 import { UniversalInsertFileModal } from "./UniversalInsertFileModal";
+import { deferredPickerRelease } from "./deferredPickerRelease";
 
 export class InsertMDDialog extends FuzzySuggestModal<TFile> {
   public plugin: ExcalidrawPlugin;
   private view: ExcalidrawView;
 
+  private readonly release = deferredPickerRelease(() => {
+    this.view = null;
+  });
+
   destroy() {
+    this.release.cancel();
     this.app = null;
     this.plugin = null;
     this.view = null;
@@ -48,15 +54,13 @@ export class InsertMDDialog extends FuzzySuggestModal<TFile> {
   }
 
   public start(view: ExcalidrawView) {
+    this.release.cancel();
     this.view = view;
     this.open();
   }
 
   onClose(): void {
-    //deley this.view destruction until onChooseItem is called
-    window.setTimeout(() => {
-      this.view = null;
-    });
+    this.release.defer();
     super.onClose();
   }
 }

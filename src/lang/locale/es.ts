@@ -112,6 +112,7 @@ export default {
   VR_DARK_BG: "Fondo de miniaturas en modo oscuro",
   VR_SAVE: "Guardar",
   VR_DELETE: "Eliminar",
+  VR_DELETE_RESOURCES_CONFIRM: "¿Eliminar los recursos de la lista?",
   VR_NAME: "Nombre",
   VR_PATTERN: "Expresión regular del nombre o título",
   VR_FOLDER_PATTERN: "Expresión regular de la ruta",
@@ -170,9 +171,28 @@ export default {
 
   PREVIEW_VIEW_HELP: "Crea vistas añadiendo marcos o marcos marcadores al dibujo de origen y asignándoles un nombre. Cambia el nombre predeterminado «Frame».",
   PREVIEW_OUTER_PADDING: "Margen exterior",
+  EMBED_AREA_SETTINGS: "Ajustes del área",
   PREVIEW_AREA_EXPANSION: "Ampliación del área",
   PREVIEW_PADDING_HELP: "Añadir margen.",
   PREVIEW_AREA_HELP: "Incluir más del entorno",
+  CLIPPED_AREA: "Área recortada",
+  CLIPPED_AREA_SHOW_SHAPE: "Mostrar la forma de referencia",
+  CLIPPED_AREA_PADDING_HELP: "Amplía el contorno de recorte para mostrar más del dibujo",
+  COPY_IMAGE_REFERENCE: "Copiar referencia de imagen",
+  COPY_REFERENCE_KIND: "Tipo de referencia",
+  COPY_REFERENCE_ELEMENT: "Elemento",
+  COPY_REFERENCE_AREA: "Área",
+  COPY_REFERENCE_GROUP: "Grupo",
+  COPY_REFERENCE_FRAME: "Marco",
+  COPY_REFERENCE_CLIPPED_FRAME: "Marco recortado",
+  COPY_REFERENCE_ALIAS: "Alias",
+  COPY_REFERENCE_CODE: "Vista previa de Markdown",
+  COPY_REFERENCE_IMAGE: "Vista previa de imagen",
+  COPY_REFERENCE_LOADING: "Generando vista previa…",
+  COPY_REFERENCE_UNAVAILABLE: "No hay una vista previa del dibujo para esta referencia",
+  COPY_REFERENCE_LINK_ACTION: "Copiar enlace",
+  COPY_REFERENCE_EMBED_ACTION: "Copiar incrustación",
+  INSERT_LINK_TO_ELEMENT_AREA_CLIPPED: "Copiar un enlace de área recortada para la forma seleccionada",
   PREVIEW_CONFIGURE: "Configurar vista previa del dibujo",
   PREVIEW_CONFIGURE_HELP: "Elige la vista, el margen y el tamaño original. Si el dibujo aparece varias veces, podrás elegir qué imágenes actualizar.",
   PREVIEW_VIEW: "Vista",
@@ -186,6 +206,8 @@ export default {
   PREVIEW_CURRENT: "Referencia actual",
   FRAME_NAVIGATE: "Ir al marco",
   FRAME_PICK: "Elegir marco",
+  EMBED_CLIP_TO_FRAME: "Recortar al marco",
+  EMBED_REFERENCE_FRAME_BY_NAME: "Usar el nombre del marco",
   FRAME_DEFAULT: "Miniatura predeterminada",
   FRAME_WHOLE: "Escena completa",
   FRAME_UNNAMED: "Marco sin nombre",
@@ -2087,8 +2109,9 @@ export default {
   //Utils.ts
   UPDATE_AVAILABLE: `Hay una versión más nueva de Excalidraw disponible en los Complementos de la Comunidad.\n\nEstás usando la versión ${PLUGIN_VERSION}.\nLa última versión es `,
   SCRIPT_UPDATES_AVAILABLE: `Hay actualizaciones de scripts disponibles; revisa la tienda de scripts.\n\n${DEVICE.isDesktop ? `Este mensaje está disponible en console.log (${DEVICE.isMacOS ? "CMD+OPT+i" : "CTRL+SHIFT+i"})\n\n` : ""}Solo se comprueban las actualizaciones de los scripts de la comunidad guardados bajo la carpeta Downloaded. Las copias situadas en otros lugares de la carpeta de scripts se ignoran.`,
+  ERROR_PNG_EXPORT: "No se pudo exportar el PNG.",
   ERROR_PNG_TOO_LARGE:
-    "Error al exportar PNG: El archivo PNG es demasiado grande, intenta una resolución más pequeña.",
+    "Este PNG es demasiado grande para exportarlo. Prueba con una escala menor, una selección más pequeña o SVG.",
 
   //modifierkeyHelper.ts
   // WebBrowserDragAction
@@ -2195,6 +2218,11 @@ export default {
     "Configuración de PDF guardada como predeterminada en los ajustes del complemento",
   // Buttons
   EXPORTDIALOG_PNGTOFILE: "Exportar PNG",
+  EXPORTDIALOG_PNG_PREPARING: "Preparando la exportación de PNG…",
+  EXPORTDIALOG_PNG_LARGE_CONFIRM:
+    "¿Exportar un PNG de {width} × {height}? Puede tardar mucho y algunos visores de imágenes podrían no abrir el archivo.",
+  EXPORTDIALOG_PNG_FULL_SIZE: "Exportar a tamaño completo",
+  EXPORTDIALOG_PNG_ENCODING: "Codificando el PNG…",
   EXPORTDIALOG_SVGTOFILE: "Exportar SVG",
   EXPORTDIALOG_PNGTOVAULT: "PNG a la bóveda",
   EXPORTDIALOG_SVGTOVAULT: "SVG a la bóveda",

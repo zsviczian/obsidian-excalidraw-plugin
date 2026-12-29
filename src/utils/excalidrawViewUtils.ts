@@ -52,6 +52,8 @@ import { CaptureUpdateAction } from "src/constants/constants";
 import { setSanitizedHtml } from "./htmlUtils";
 import { URLs } from "src/constants/safeUrls";
 import { isInstanceOfHTMLDivElement } from "./typechecks";
+import { getSceneFrames } from "./frameMetadata";
+import { resolveFrameReference } from "./frameReference";
 
 declare const mainDocument: Document;
 
@@ -297,11 +299,15 @@ export async function insertEmbeddableToView(
     (IMAGE_TYPES.contains(file.extension) || ea.isExcalidrawFile(file)) &&
     !ANIMATED_IMAGE_TYPES.contains(file.extension)
   ) {
+    const anchoredDrawing = ea.isExcalidrawFile(file) && link?.endsWith("|100%");
+    const target = anchoredDrawing
+      ? file.path + getEmbeddedFilenameParts(link).linkpartReference + "|100%"
+      : link ?? file;
     return await insertImageToView(
       ea,
       position,
-      link ?? file,
-      undefined,
+      target,
+      anchoredDrawing ? false : undefined,
       shouldInsertToView,
     );
   }
@@ -602,23 +608,11 @@ export function getFrameBasedOnFrameNameOrId(
   frameName: string,
   elements: readonly ExcalidrawElement[],
 ): ExcalidrawFrameElement | null {
-  const frames = elements
-    .filter(
-      (el: ExcalidrawElement): el is ExcalidrawFrameElement =>
-        el.type === "frame",
-    )
-    .map(
-      (
-        el,
-      ): {
-        el: ExcalidrawFrameElement;
-        id: string;
-        name: string;
-      } => ({ el, id: el.id, name: el.name ?? "Frame" }),
-    )
-    .filter((item) => item.id === frameName || item.name === frameName)
-    .map((item) => item.el);
-  return frames.length === 1 ? frames[0] : null;
+  const frames = getSceneFrames(elements);
+  const frame = resolveFrameReference(frameName, frames);
+  if (frame || frameName !== "Frame" || frames.some(item => item.name === frameName)) return frame ?? null;
+  const unnamed = frames.filter(item => item.name === null);
+  return unnamed.length === 1 ? unnamed[0] : null;
 }
 
 /**
@@ -821,13 +815,14 @@ export function isTextImageTransclusion(
   view: ExcalidrawView,
   callback: (link: string, file: TFile) => void,
 ): boolean {
-  const REG_TRANSCLUSION = /^!\[\[([^|\]]*)?.*?]]$|^!\[[^\]]*?]\((.*?)\)$/g;
+  const REG_TRANSCLUSION = /^!\[\[([^|\]]*?)(?:\\?\|([^\]]*))?]]$|^!\[[^\]]*?]\((.*?)\)$/g;
   const match: IteratorResult<RegExpMatchArray, undefined> = text
     .trim()
     .matchAll(REG_TRANSCLUSION)
     .next(); //reset the iterator
   if (match?.value?.[0]) {
-    const link = match.value[1] ?? match.value[2];
+    const [, wikiLink, alias, markdownLink] = match.value;
+    const link = wikiLink ?? markdownLink;
     const file = view.app.metadataCache.getFirstLinkpathDest(
       link?.split("#")[0],
       view.file.path,
@@ -843,15 +838,18 @@ export function isTextImageTransclusion(
       return false;
     }
     if (file && file instanceof TFile) {
+      const drawing = view.plugin.isExcalidrawFile(file);
       if (
-        view.plugin.isExcalidrawFile(file) &&
+        drawing &&
         link?.split("#")[1] &&
         !isImagePartRef(getEmbeddedFilenameParts(link))
       ) {
         return false;
       }
-      if (file.extension !== "md" || view.plugin.isExcalidrawFile(file)) {
-        callback(link, file);
+      if (file.extension !== "md" || drawing) {
+        // A trailing 100% is canvas image metadata. Other wiki aliases are display text.
+        const anchored = drawing && /(?:^|\|)100%$/.test(alias ?? "");
+        callback(anchored ? `${link}|100%` : link, file);
         return true;
       }
       new Notice(t("USE_INSERT_FILE_MODAL"), 5000);

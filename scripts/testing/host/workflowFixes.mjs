@@ -70,11 +70,31 @@ async function probeWorkflows(c,prefix,drawingPath,baseline) {
       app.workspace.setActiveLeaf(fullscreenView.leaf,{focus:true});await settle();await exercise(fullscreenView,'eighth split');
       await capture('eighth-layout');
       const second=app.workspace.createLeafBySplit(fullscreenView.leaf,'horizontal',true);
+      leaves.push(second);
       await second.openFile(draw);await wait(()=>second.view.excalidrawAPI&&second.view.isLoaded,'second drawing');
-      fullscreenView.gotoFullscreen();second.view.gotoFullscreen();
-      check(!fullscreenView.isFullscreen()&&second.view.isFullscreen(),'fullscreen ownership did not transfer');
-      await second.setViewState({type:'empty',state:{}});second.detach();
-      check(!doc.body.querySelector('.excalidraw-fullscreen-content'),'close retained fullscreen');
+      const coverSelector = ':scope > .excalidraw-native-chrome-cover';
+      const hadNativeChrome = doc.body.hasClass('has-native-chrome');
+      doc.body.addClass('has-native-chrome');
+      try {
+        fullscreenView.gotoFullscreen();
+        const cover = doc.body.querySelector(coverSelector);
+        check(cover?.getAttribute('data-covers-native-chrome') === 'true','fullscreen did not mark a direct body child');
+        const win = doc.defaultView;
+        const bounds = rect(cover);
+        check(bounds.x === 0 && bounds.y === 0 && Math.abs(bounds.width - win.innerWidth) < 1 &&
+          Math.abs(bounds.height - win.innerHeight) < 1,'native cover does not span the viewport');
+        check(win.getComputedStyle(cover).pointerEvents === 'none','native cover can intercept drawing input');
+        second.view.gotoFullscreen();
+        check(!fullscreenView.isFullscreen()&&second.view.isFullscreen(),'fullscreen ownership did not transfer');
+        check(!cover.isConnected && doc.body.querySelectorAll(coverSelector).length === 1,'native cover did not transfer');
+        await second.setViewState({type:'empty',state:{}});second.detach();
+        check(!doc.body.querySelector(coverSelector),'close retained the native cover');
+        check(!doc.body.querySelector('.excalidraw-fullscreen-content'),'close retained fullscreen');
+      } finally {
+        if (!hadNativeChrome) doc.body.removeClass('has-native-chrome');
+        second.view?.exitFullscreen?.();
+        fullscreenView.exitFullscreen();
+      }
       const popout=app.workspace.openPopoutLeaf();
       try {
         await wait(()=>popout.view.containerEl.ownerDocument!==doc,'empty popout migration');
